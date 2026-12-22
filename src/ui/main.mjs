@@ -337,6 +337,8 @@ function show(b) {
   if (b.asleep) wake(b);
   for (const id of L.ids(b.tree)) tiles.get(id).body?.wake?.();
   $('where').textContent = b.name;
+  $('here').style.setProperty('--h', b.hue);
+  $('here').title = b.dir;
   spot = null; // the light starts afresh here rather than flying across
   draw(b, { still: true });
   setFocus(b.focus);
@@ -418,7 +420,9 @@ async function ready(cover, patience = 120) {
 
 // ---------- top edge ----------
 const face = new Face(26);
-$('brand').prepend(face.el);
+$('brand').append(face.el);
+$('here').prepend(icon(ICON.folder, 16));
+$('here').onclick = () => switcher.open();
 // Pressing the face goes to whoever is waiting for an answer; otherwise it opens the projects.
 $('brand').onclick = () => {
   const t = [...tiles.values()].find((x) => x.state === 'asking' && x.id !== now?.focus);

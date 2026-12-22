@@ -25,7 +25,8 @@ export function createSwitcher({ stage, boards, numbered, keyOf, now, describe, 
     names.replaceChildren(...numbered().map((board) => {
       const b = Object.assign(document.createElement('button'), { board, tabIndex: -1 });
       const key = keyOf(board);
-      b.append(...(key ? [Object.assign(document.createElement('kbd'), { textContent: key })] : []), board.name);
+      b.append(...(key ? [Object.assign(document.createElement('kbd'), { textContent: key })] : []), icon(ICON.folder, 15), board.name);
+      b.style.setProperty('--h', board.hue);
       b.onclick = (e) => { e.stopPropagation(); go(board); };
       return b;
     }));
@@ -87,12 +88,14 @@ export function createSwitcher({ stage, boards, numbered, keyOf, now, describe, 
       }
       const x = Object.assign(document.createElement('button'), { className: 'x', ariaLabel: `Close ${board.name}`, tabIndex: -1 });
       x.append(icon(ICON.close, 12));
-      const name = Object.assign(document.createElement('strong'), { textContent: board.name });
+      const name = Object.assign(document.createElement('span'), { textContent: board.name });
+      const title = document.createElement('strong');
+      title.append(icon(ICON.folder, 26), name);
       const place = Object.assign(document.createElement('span'), { textContent: board.place });
       const label = document.createElement('div');
       label.className = 'label';
       const key = Object.assign(document.createElement('kbd'), { textContent: keyOf(board) });
-      label.append(name, ...(key.textContent ? [key] : []), place);
+      label.append(title, ...(key.textContent ? [key] : []), place);
       arm(x, c, () => drop(card), (armed) => { name.textContent = armed ? 'Close project?' : board.name; onArm(armed); });
       c.append(x, label);
       c.onclick = (e) => { e.stopPropagation(); at = cards.indexOf(card); land(); };
