@@ -24,6 +24,7 @@ let stored = {}; // terminals from last time, for projects not visited yet
 let agent = 'claude';
 let picked = false; // whether that was the user's choice
 let home = '';
+let mac = false;
 let welcome = null;
 
 const AGENT = { claude: 'Claude', codex: 'Codex', opencode: 'OpenCode', shell: 'Terminal' };
@@ -302,10 +303,10 @@ function putAway(id) {
 }
 
 // ---------- projects ----------
-function makeBoard({ id = `p-${crypto.randomUUID().slice(0, 8)}`, dir, tree = null, focus = null }) {
+function makeBoard({ id = `p-${crypto.randomUUID().slice(0, 8)}`, made = Date.now(), dir, tree = null, focus = null }) {
   const el = Object.assign(document.createElement('div'), { className: 'board', hidden: true });
   stage.append(el);
-  return { id, dir, name: dir === home ? '~' : dir.split('/').at(-1) || dir, place: tilde(dir.split('/').slice(0, -1).join('/') || '/'), hue: hueOf(dir), el, tree, focus, zoom: null, asleep: !!tree };
+  return { id, made, dir, name: dir === home ? '~' : dir.split('/').at(-1) || dir, place: tilde(dir.split('/').slice(0, -1).join('/') || '/'), hue: hueOf(dir), el, tree, focus, zoom: null, asleep: !!tree };
 }
 
 /** Projects from last time start their terminals on the first visit, not all at once. */
@@ -321,6 +322,10 @@ function wake(b) {
   for (const id of L.ids(b.tree)) if (apps.has(id)) host.call('app:open', { id });
   if (!tiles.has(b.focus)) [b.focus] = L.ids(b.tree);
 }
+
+/** In the order they were opened, so a project keeps its number however often you switch. */
+const numbered = () => [...boards].sort((a, b) => a.made - b.made);
+const keyOf = (b) => { const n = numbered().indexOf(b) + 1; return n > 9 ? '' : `${mac ? '⌘' : 'Ctrl ⇧ '}${n}`; };
 
 function show(b) {
   const from = now;
@@ -454,6 +459,8 @@ const drawer = createDrawer($('drawer'), {
 const switcher = createSwitcher({
   stage, ready, show, describe,
   boards: () => boards,
+  numbered,
+  keyOf,
   now: () => now,
   dye: (b) => dye(b.hue),
   async add() { const dir = await host.call('folder'); if (dir) openProject(dir); return !!dir; },
@@ -489,7 +496,7 @@ function keep() {
       projects: boards.map((b) => {
         let t = b.tree;
         for (const id of L.ids(b.tree)) if (tiles.get(id)?.kind === 'forming') t = L.remove(t, id);
-        return { id: b.id, dir: b.dir, tree: t, focus: b.focus };
+        return { id: b.id, made: b.made, dir: b.dir, tree: t, focus: b.focus };
       }).filter((p) => p.tree),
     });
   }, 200);
@@ -498,6 +505,7 @@ function keep() {
 host.on('do', (what) => {
   if (what === 'larger' || what === 'smaller') { scaleText(what === 'larger' ? 1 : -1); return; }
   if (what === 'close' && welcome) { if (now) welcome.onLeave(); else host.call('quit'); return; }
+  if (what === 'projects' && switcher.busy) { switcher.open(1); return; }
   if (welcome || !now || switcher.busy) return;
   if (what === 'apps') { drawer.open(); return; }
   drawer.close();
@@ -510,6 +518,12 @@ host.on('do', (what) => {
 });
 host.on('project', ({ dir }) => {
   if (welcome) welcome.go(dir); else if (!switcher.busy) { drawer.close(); openProject(dir); }
+});
+host.on('goto', (i) => {
+  const b = numbered()[i];
+  if (!b || !now || welcome) return;
+  drawer.close();
+  switcher.go(b);
 });
 host.on('agent', ({ id }) => setAgent(id));
 host.on('switch', (what) => {
@@ -555,13 +569,14 @@ addEventListener('drop', (e) => e.preventDefault());
 await Promise.all([400, 700].map((w) => document.fonts.load(`${w} 13px "Commit Mono"`)));
 const start = await host.call('init');
 home = start.home;
+mac = start.mac;
 stored = start.terms;
 start.apps.forEach((a) => apps.set(a.id, a));
 setAgent(start.agent);
-for (const p of start.projects) {
+for (const [i, p] of start.projects.entries()) {
   let { tree } = p;
   for (const id of L.ids(tree)) if (!(stored[id] || apps.has(id))) tree = L.remove(tree, id);
-  if (tree) boards.push(makeBoard({ ...p, tree }));
+  if (tree) boards.push(makeBoard({ made: i, ...p, tree }));
 }
 if (start.first) openProject(start.first.dir, start.first.agent);
 else if (boards.length) show(boards.find((b) => b.id === start.now) ?? boards[0]);

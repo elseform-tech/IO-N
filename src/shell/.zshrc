@@ -1,4 +1,5 @@
 # Ion: run the user's own .zshrc, then attach Ion to the agents in this shell.
+_ion_key=$ION_KEY; unset ION_KEY # proves to the tile that a message is from here; programs never see it
 ZDOTDIR="${ION_USER_ZDOTDIR:-$HOME}"
 [[ "$HISTFILE" == "$ION_SHELL_DIR/"* ]] && HISTFILE="$ZDOTDIR/.zsh_history" # /etc/zshrc derives it from ZDOTDIR
 [[ -r "$ZDOTDIR/.zshrc" ]] && source "$ZDOTDIR/.zshrc"
@@ -18,7 +19,7 @@ unset _ion_n
 source "$ION_SHELL_DIR/agents.sh"
 
 # Tell Ion which folder this shell is in.
-_ion_cwd() { printf '\e]7;%s\a' "$PWD" }
+_ion_cwd() { printf '\e]7;%s;%s\a' "$_ion_key" "$PWD" }
 autoload -Uz add-zsh-hook && add-zsh-hook chpwd _ion_cwd
 _ion_cwd
 [[ -o login ]] && ZDOTDIR="$ION_SHELL_DIR" # .zlogin still has to run

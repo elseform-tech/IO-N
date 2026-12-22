@@ -16,7 +16,7 @@ export class Welcome {
     this.who = h('div', { className: 'who' });
     this.gate = h('div', { className: 'need' });
     this.where = h('div', { className: 'where' });
-    this.el = h('section', { id: 'welcome', ariaLabel: 'Get started' }, this.face.el, h('h1', { className: 'wordmark', textContent: 'ION' }), this.who, this.gate, this.where);
+    this.el = h('section', { id: 'welcome', ariaLabel: 'Get started' }, this.face.el, this.who, this.gate, this.where);
     if (onLeave) {
       const x = h('button', { className: 'leave', ariaLabel: 'Back' }, icon(ICON.close, 16));
       x.onclick = onLeave;

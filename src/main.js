@@ -101,7 +101,11 @@ on('init', () => {
   const first = !state.projects.length && isDir(dir) ? { dir, agent: process.env.ION_FIRST_TILE === 'shell' ? null : state.agent ?? 'claude' } : null;
   return { home: os.homedir(), mac, first, agent: state.agent, projects: state.projects, now: state.now, terms: state.terms, apps: [...apps.all.values()].map((a) => apps.view(a)) };
 });
-on('layout', ({ projects, now }) => { Object.assign(state, { projects, now }); save(); });
+on('layout', ({ projects, now }) => {
+  Object.assign(state, { projects, now });
+  save();
+  if (named() !== listed) Menu.setApplicationMenu(menu());
+});
 on('agents', async ({ fresh }) => { if (fresh) await agents.refresh(); return agents.list(); });
 on('agent', ({ id }) => { state.agent = id === 'shell' || Object.hasOwn(AGENTS, id) ? id : state.agent; save(); });
 on('agent:menu', () => {
@@ -187,7 +191,13 @@ function serveUI(req) {
   return new Response(fs.readFileSync(file), { headers: { 'content-type': TYPES[path.extname(file)], 'content-security-policy': UI_CSP } });
 }
 
+/** Projects in the order they were opened, which is what their number keys follow. */
+const numbered = () => [...state.projects].sort((a, b) => (a.made ?? 0) - (b.made ?? 0)).slice(0, 9).map((p) => (p.dir === os.homedir() ? '~' : path.basename(p.dir) || p.dir));
+const named = () => numbered().join('\n');
+let listed = '';
+
 function menu() {
+  listed = named();
   // On Linux, plain Ctrl belongs to the shell, so Ion's keys add Shift.
   const key = (k) => (mac ? `Cmd+${k}` : `Ctrl+Shift+${k}`);
   const act = (label, accelerator, action) => ({ label, accelerator, click: () => send('do', action) });
@@ -196,7 +206,7 @@ function menu() {
     { label: 'File', submenu: [
       act('New Agent', key('N'), 'agent'), act('New Terminal', key('T'), 'shell'),
       { label: 'Open Folder…', accelerator: key('O'), click: openFolder },
-      act('Switch Project', key('P'), 'projects'), act('Apps', key('E'), 'apps'),
+      act('Apps', key('E'), 'apps'),
       { type: 'separator' }, act('Set Up Agents…', undefined, 'welcome'),
       { type: 'separator' }, act('Close Tile', key('W'), 'close'),
       ...(mac ? [] : [{ role: 'quit', accelerator: 'Ctrl+Shift+Q' }]),
@@ -204,6 +214,12 @@ function menu() {
     { label: 'Edit', submenu: [
       { role: 'copy', accelerator: key('C') }, { role: 'paste', accelerator: key('V') },
       { role: 'selectAll', accelerator: key('A') },
+    ] },
+    { label: 'Project', submenu: [
+      act('Switch Project', key('P'), 'projects'),
+      { label: `Quick Switch: hold ${mac ? '⌃' : 'Ctrl'}, tap ${mac ? '⇥' : 'Tab'}`, enabled: false },
+      { type: 'separator' },
+      ...numbered().map((name, i) => ({ label: name.replaceAll('&', '&&'), accelerator: key(i + 1), click: () => send('goto', i) })),
     ] },
     { label: 'Tile', submenu: [
       act('Fill Window', key('Return'), 'zoom'), { type: 'separator' },
@@ -222,7 +238,7 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(menu());
   win = new BrowserWindow({
     width: 1360, height: 860, ...state.bounds, minWidth: 560, minHeight: 360, title: 'Ion', backgroundColor: '#14171c', show: false,
-    ...(mac ? { titleBarStyle: 'hidden', trafficLightPosition: { x: 14, y: 13 } } : { titleBarStyle: 'hidden', titleBarOverlay: { color: '#00000000', symbolColor: '#aeb4bf', height: 38 }, autoHideMenuBar: true }),
+    ...(mac ? { titleBarStyle: 'hidden', trafficLightPosition: { x: 14, y: 13 }, titleBarOverlay: { height: 38 } /* tells the page where the window buttons are */ } : { titleBarStyle: 'hidden', titleBarOverlay: { color: '#00000000', symbolColor: '#aeb4bf', height: 38 }, autoHideMenuBar: true }),
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
   });
   // Nothing in the window needs the network. CSP covers requests; this covers WebRTC and anything else.

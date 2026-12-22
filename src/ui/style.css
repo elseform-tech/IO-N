@@ -39,8 +39,7 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 
 /* ---------- Ion's face: the n is the body, the I and the O are its eyes ---------- */
 #brand { position: absolute; left: calc(env(titlebar-area-x, 0px) + 12px); top: 1px; height: 31px; display: flex; align-items: center; gap: 9px; max-width: calc(50vw - 110px - env(titlebar-area-x, 0px)); }
-.wordmark { font-weight: 700; letter-spacing: .34em; margin-right: -.34em; color: transparent; background: linear-gradient(105deg, var(--dim) 42%, var(--light) 48%, var(--ink) 50%, var(--light) 52%, var(--dim) 58%) 100% 0 / 320% 100%; -webkit-background-clip: text; background-clip: text; animation: shimmer 7s linear infinite; }
-#where { transition: opacity .2s; color: var(--dim); margin-left: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#where { transition: opacity .2s; color: var(--dim); margin-left: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .switching #where, .welcoming #where { opacity: 0; }
 .empty #brand { visibility: hidden; }
 .face { overflow: visible; flex: none; color: var(--light); stroke-width: 2.6; transition: color .4s, transform .3s var(--settle); }
@@ -173,18 +172,32 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 /* ---------- projects ---------- */
 #switcher { position: fixed; inset: 0; z-index: 4; perspective: 1500px; outline: 0; }
 #switcher.fading { opacity: 0; transition: opacity .13s; pointer-events: none; }
-.card { position: absolute; left: 50%; top: 47%; background: var(--gutter); border-radius: 12px; transition: transform .36s var(--glide), opacity .3s; will-change: transform; }
+.card { filter: brightness(var(--lit, 1)); position: absolute; left: 50%; top: 47%; background: var(--gutter); border-radius: 12px; transition: transform .36s var(--glide), opacity .3s, filter .3s; will-change: transform; }
 #switcher.still .card { transition: none; }
 .card.front::before { content: ""; position: absolute; left: 10px; top: -8px; width: 30px; height: 2px; border-radius: 1px; background: var(--light); box-shadow: 0 0 10px 1px var(--light); animation: born .3s .16s backwards; }
 .card .piece { position: absolute; background: var(--surface); transition: none; animation: none; }
 .card .piece canvas { opacity: 1; }
 .card .piece.asking { background: var(--surface); outline: 2px solid var(--ember); outline-offset: 1px; }
 .card .piece.working::before { content: ""; position: absolute; z-index: 1; left: 6px; right: 6px; top: 0; height: 2px; width: 28%; background: linear-gradient(90deg, transparent, var(--light), transparent); animation: sweep 2.8s cubic-bezier(.5, 0, .5, 1) infinite; }
-.card .label { position: absolute; left: 0; right: 0; top: calc(100% + 16px); display: flex; flex-direction: column; align-items: center; transition: opacity .2s; }
-.card strong { font-weight: 700; font-size: 15px; }
-.card .label span { color: var(--dim); opacity: 0; transition: opacity .2s; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card.front .label span { opacity: 1; }
-#switcher:has(.front) .card:not(.front) strong { color: var(--dim); }
+/* The project's name is on the preview itself, and leaves as the preview becomes the window. */
+.card .label { position: absolute; z-index: 2; inset: auto 0 0; padding: 74px 22px 18px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 16px; border-radius: inherit; background: linear-gradient(transparent, oklch(.13 .034 var(--h) / .92) 62%); transition: opacity .14s; pointer-events: none; }
+.card.whole .label { opacity: 0; transition-delay: .1s; }
+#switcher.still .card .label { transition: none; }
+.card strong { font-weight: 700; font-size: 28px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card kbd { font: 700 17px/1 "Commit Mono", monospace; color: var(--dim); }
+.card.front kbd { color: var(--light); }
+.card:not(.front, .whole) .label span { display: none; }
+/* To the right of the front card, the outer edge is the one that shows. */
+.card.after .label { grid-template-columns: auto 1fr; }
+.card.after strong { order: 2; text-align: right; }
+.card.after kbd { order: 1; }
+#names { position: absolute; z-index: 60; left: 24px; right: 24px; top: calc(47% + var(--half) + 42px); display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; transition: opacity .15s; }
+#names button { padding: 6px 12px; border-radius: 8px; color: var(--dim); transition: color .15s, background .15s; }
+#names button:hover { color: var(--ink); }
+#names .on { color: var(--light); background: var(--surface); }
+#names kbd { font: inherit; margin-right: 9px; opacity: .65; }
+#switcher.leaving #names, #switcher.still #names { opacity: 0; }
+.card .label span { grid-column: 1 / -1; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card .x { background: var(--gutter); }
 .card.plus { display: grid; place-items: center; background: oklch(.2 .04 var(--h)); color: var(--dim); }
 .card.plus:hover { color: var(--light); }
@@ -192,7 +205,6 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 /* ---------- getting started ---------- */
 #welcome { position: fixed; inset: 38px 0 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 26px; padding: 10px 24px 34px; overflow: auto; animation: born .6s var(--glide); }
 #welcome > .face { stroke-width: 2.4; }
-#welcome h1 { margin: -8px 0 6px; padding-left: .34em; font-size: 40px; line-height: 1; }
 #welcome h2 { margin: 0 0 14px; font-size: 13px; font-weight: 400; color: var(--dim); text-align: center; }
 #welcome .row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
 #welcome .one { width: 124px; padding: 18px 8px 13px; display: flex; flex-direction: column; align-items: center; gap: 11px; border-radius: 11px; color: var(--dim); transition: background .2s, color .2s, transform .25s var(--settle); }
@@ -218,7 +230,6 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 #welcome .leave { position: absolute; right: 14px; top: 4px; width: 32px; height: 32px; display: grid; place-items: center; color: var(--dim); }
 #welcome .leave:hover { color: var(--light); }
 
-@keyframes shimmer { from { background-position: 100% 0; } 55%, to { background-position: 0 0; } }
 @keyframes caret { 55% { opacity: .12; } }
 @keyframes turn { to { transform: rotate(1turn); } }
 @keyframes hop { 0%, 60%, 100% { transform: none; } 70% { transform: scale(1.06, .9); } 82% { transform: translateY(-5px) scale(.96, 1.06); } }

@@ -28,6 +28,7 @@ test('projects: switch and land', async (t) => {
   await ctrl.tab();
   await w.locator('#switcher .card').first().waitFor();
   await wait(500); await snap('switcher');
+  assert.equal(await w.locator('.wordmark').count(), 0);
   assert.deepEqual(await w.locator('#switcher strong').allTextContents(), ['orchard', 'lantern', 'harbour']);
   assert.equal(await w.locator('.card.front strong').textContent(), 'lantern');
   await ctrl.tab();
@@ -50,5 +51,28 @@ test('projects: switch and land', async (t) => {
   await until('and forth', async () => await where() === 'harbour'); await settled();
   await ctrl.tab(); await w.locator('.card').first().waitFor(); await w.keyboard.press('Escape'); await ctrl.release(); await settled();
   assert.equal(await where(), 'harbour');
+
+  // Numbers follow the order projects were opened in, whatever was used last, and the menu names them.
+  const menu = () => app.evaluate(({ Menu }) => Menu.getApplicationMenu().items.find((i) => i.label === 'Project').submenu.items.filter((i) => /\d$/.test(i.accelerator ?? '')).map((i) => i.label));
+  await until('menu', async () => (await menu()).join() === 'harbour,lantern,orchard');
+  await app.evaluate(({ Menu }) => Menu.getApplicationMenu().items.find((i) => i.label === 'Project').submenu.items.find((i) => i.label === 'lantern').click());
+  await until('jumped', async () => await where() === 'lantern'); await settled();
+  await w.click('#projects');
+  await wait(450); await snap('switcher-title');
+  const title = w.locator('.card.front strong');
+  assert.equal(await title.textContent(), 'lantern');
+  const [a, b] = [await title.boundingBox(), await w.locator('.card.front').boundingBox()];
+  assert.ok(a.y > b.y && a.y + a.height < b.y + b.height, 'the title is on the preview');
+  assert.match(await w.locator('.card.front kbd').textContent(), /2$/);
+  assert.deepEqual(await w.locator('#names button').allTextContents(), ['⌘1harbour', '⌘2lantern', '⌘3orchard'].map((x) => (process.platform === 'darwin' ? x : x.replace('⌘', 'Ctrl ⇧ '))));
+  await w.keyboard.press('3');
+  await until('by number', async () => await where() === 'orchard'); await settled();
+
+  // The brand is clear of the Mac's window buttons, which no page screenshot shows.
+  if (process.platform === 'darwin') {
+    const free = await w.evaluate(() => navigator.windowControlsOverlay.getTitlebarAreaRect().x);
+    t.diagnostic(`window buttons end at ${free}, brand starts at ${(await w.locator('#brand').boundingBox()).x}`);
+    assert.ok(free > 60 && (await w.locator('#brand').boundingBox()).x >= free);
+  }
   assert.deepEqual(errors, []);
 });
