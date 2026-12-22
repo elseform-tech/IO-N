@@ -1,5 +1,5 @@
 // Ion's main process: the window, the menu, and the wiring between terminals, apps and Claude.
-const { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell, systemPreferences } = require('electron');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -10,6 +10,9 @@ const { Terminals, isDir, pickShell } = require('./terminals.js');
 
 const mac = process.platform === 'darwin';
 app.setPath('userData', process.env.ION_DATA || path.join(app.getPath('appData'), 'ion-workspace'));
+// Ion brings its own layout back. After a crash or force quit, macOS would otherwise hold the app at a
+// "reopen windows?" question before anything is on screen.
+if (mac) systemPreferences.setUserDefault('ApplePersistenceIgnoreState', 'boolean', true);
 if (!app.requestSingleInstanceLock()) app.exit(0);
 app.on('second-instance', () => { win?.show(); win?.focus(); });
 
