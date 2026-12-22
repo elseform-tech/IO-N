@@ -3,7 +3,7 @@
 
 /* A room dyed by its folder: --h is the hue, set on the page and again on every tile. */
 @property --h { syntax: "<number>"; inherits: true; initial-value: 220; }
-:root, .tile, .piece, .card, .app, .known {
+:root, .tile, .piece, .card, .app, .known, #here, #names button {
   --gutter: oklch(.165 .034 var(--h));
   --surface: oklch(.25 .048 var(--h));
   --raised: oklch(.32 .042 var(--h));
@@ -38,10 +38,15 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 .switching #centre, .switching #tools, .empty #centre, .empty #tools, .welcoming #centre, .welcoming #tools { opacity: 0; pointer-events: none; visibility: hidden; }
 
 /* ---------- Ion's face: the n is the body, the I and the O are its eyes ---------- */
-#brand { position: absolute; left: calc(env(titlebar-area-x, 0px) + 12px); top: 1px; height: 31px; display: flex; align-items: center; gap: 9px; max-width: calc(50vw - 110px - env(titlebar-area-x, 0px)); }
-#where { transition: opacity .2s; color: var(--dim); margin-left: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.switching #where, .welcoming #where { opacity: 0; }
-.empty #brand { visibility: hidden; }
+#corner { position: absolute; left: calc(env(titlebar-area-x, 0px) + 12px); top: 1px; height: 31px; display: flex; align-items: center; gap: 6px; max-width: calc(50vw - 110px - env(titlebar-area-x, 0px)); }
+#brand { flex: none; }
+/* The project's own mark: a folder in its colour, then its name. */
+#here { min-width: 0; height: 26px; padding: 0 10px 0 8px; display: flex; align-items: center; gap: 8px; border-radius: 7px; color: var(--ink); transition: opacity .2s, background .15s; }
+#here:hover { background: var(--surface); }
+#here svg, .card strong svg, #names svg { flex: none; color: oklch(.8 .12 var(--h)); fill: oklch(.8 .12 var(--h) / .22); }
+#where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.switching #here, .welcoming #here { opacity: 0; pointer-events: none; }
+.empty #corner { visibility: hidden; }
 .face { overflow: visible; flex: none; color: var(--light); stroke-width: 2.6; transition: color .4s, transform .3s var(--settle); }
 #brand:hover .face { transform: translateY(-1px) scale(1.08); }
 #brand:active .face { transform: scale(.92, .84) translateY(2px); }
@@ -183,21 +188,22 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 .card .label { position: absolute; z-index: 2; inset: auto 0 0; padding: 74px 22px 18px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 16px; border-radius: inherit; background: linear-gradient(transparent, oklch(.13 .034 var(--h) / .92) 62%); transition: opacity .14s; pointer-events: none; }
 .card.whole .label { opacity: 0; transition-delay: .1s; }
 #switcher.still .card .label { transition: none; }
-.card strong { font-weight: 700; font-size: 28px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card strong { font-weight: 700; font-size: 28px; line-height: 1.25; display: flex; align-items: center; gap: 13px; min-width: 0; }
+.card strong span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card kbd { font: 700 17px/1 "Commit Mono", monospace; color: var(--dim); }
 .card.front kbd { color: var(--light); }
-.card:not(.front, .whole) .label span { display: none; }
+.card:not(.front, .whole) .label > span { display: none; }
 /* To the right of the front card, the outer edge is the one that shows. */
 .card.after .label { grid-template-columns: auto 1fr; }
-.card.after strong { order: 2; text-align: right; }
+.card.after strong { order: 2; justify-content: flex-end; }
 .card.after kbd { order: 1; }
 #names { position: absolute; z-index: 60; left: 24px; right: 24px; top: calc(47% + var(--half) + 42px); display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; transition: opacity .15s; }
-#names button { padding: 6px 12px; border-radius: 8px; color: var(--dim); transition: color .15s, background .15s; }
+#names button { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 8px; color: var(--dim); transition: color .15s, background .15s; }
 #names button:hover { color: var(--ink); }
 #names .on { color: var(--light); background: var(--surface); }
-#names kbd { font: inherit; margin-right: 9px; opacity: .65; }
+#names kbd { font: inherit; opacity: .65; }
 #switcher.leaving #names, #switcher.still #names { opacity: 0; }
-.card .label span { grid-column: 1 / -1; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .label > span { grid-column: 1 / -1; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card .x { background: var(--gutter); }
 .card.plus { display: grid; place-items: center; background: oklch(.2 .04 var(--h)); color: var(--dim); }
 .card.plus:hover { color: var(--light); }
