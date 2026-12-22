@@ -9,7 +9,7 @@
     "prestart": "node -e \"require('fs').globSync('node_modules/node-pty/prebuilds/darwin-*/spawn-helper').forEach(f=>require('fs').chmodSync(f,0o755))\"",
     "start": "electron .",
     "test": "node --test test/*.test.mjs",
-    "test:app": "npm run prestart && node --test --test-concurrency=5 --test-timeout=58000 test/window/*.test.mjs",
+    "test:app": "npm run prestart && node --test --test-concurrency=6 --test-timeout=58000 test/window/*.test.mjs",
     "pack": "npm run prestart && electron-builder --dir",
     "dist": "npm run prestart && electron-builder"
   },

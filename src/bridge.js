@@ -12,9 +12,6 @@ function openBridge({ onHook, onCall }) {
   const socket = path.join(dir, 's');
   const mcp = path.join(dir, 'mcp.json');
   const settings = path.join(dir, 'settings.json');
-  // Claude gets a throwaway copy of the skill alone, never the folder holding code that Ion runs.
-  const agent = path.join(dir, 'agent');
-  fs.cpSync(path.join(__dirname, 'agent/.claude'), path.join(agent, '.claude'), { recursive: true });
   const script = path.join(__dirname, 'agent/mcp.mjs');
 
   fs.writeFileSync(mcp, JSON.stringify({ mcpServers: { ion: {
@@ -43,7 +40,7 @@ function openBridge({ onHook, onCall }) {
 
   return {
     env: {
-      ION_SOCKET: socket, ION_MCP: mcp, ION_SETTINGS: settings, ION_AGENT: agent,
+      ION_SOCKET: socket, ION_MCP: mcp, ION_SETTINGS: settings, ION_PLUGIN: path.join(__dirname, 'agent/plugin'),
       ION_NODE: process.execPath, ION_MCP_SCRIPT: script,
       ION_TOOLS: TOOLS.map((t) => `mcp__ion__${t}`).join(','),
     },
