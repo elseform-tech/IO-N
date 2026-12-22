@@ -10,6 +10,7 @@ const CSP = [
 ].join('; ');
 
 const BRIDGE = `<script>(() => {
+  for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCDataChannel', 'WebTransport']) delete window[k];
   const latest = {}, subs = {};
   const post = (m) => parent.postMessage(m, '*');
   addEventListener('message', (e) => {
@@ -42,10 +43,9 @@ const material = (hue) => `<style>${FONTS}@layer ion{
 const GLYPH = /^[MmLlHhVvCcSsQqTtAaZz0-9\s,.+-]{1,1500}$/;
 
 class Apps {
-  /** env: a promise for the environment commands run with. */
+  /** env: returns a promise for the environment commands run with. */
   constructor({ dir, send, env }) {
     this.dir = path.join(dir, 'apps');
-    this.trash = path.join(dir, 'trash');
     this.approvalsFile = path.join(dir, 'approvals.json');
     this.send = send;
     this.env = env;
@@ -131,22 +131,24 @@ class Apps {
     this.stop(a);
   }
 
-  /** Deleted apps move to a trash folder on disk, so a slip can be undone by hand. */
+  /** Permanent: the app's files and its approval both go. The window asks twice before calling this. */
   discard(a) {
     this.close(a);
+    fs.rmSync(path.join(this.dir, a.id), { recursive: true, force: true });
     this.all.delete(a.id);
-    fs.mkdirSync(this.trash, { recursive: true });
-    fs.renameSync(path.join(this.dir, a.id), path.join(this.trash, `${a.id}-${Date.now()}`));
+    if (this.approvals.delete(this.hash(a))) this.saveApprovals();
     this.send('app:gone', { id: a.id });
   }
 
   approve(a, hash) {
     if (hash !== this.hash(a)) return; // the commands changed after they were shown
     this.approvals.add(hash);
-    fs.writeFileSync(this.approvalsFile, JSON.stringify([...this.approvals]));
+    this.saveApprovals();
     this.send('app:show', { app: this.view(a) });
     this.start(a);
   }
+
+  saveApprovals() { fs.writeFileSync(this.approvalsFile, JSON.stringify([...this.approvals])); }
 
   stop(a) {
     a.run++; // late results from an earlier run are dropped
@@ -159,7 +161,7 @@ class Apps {
     a.status = {};
     if (!this.approved(a)) return;
     const run = a.run;
-    const env = await this.env;
+    const env = await this.env();
     if (run !== a.run) return;
     for (const feed of a.feeds) {
       let busy = false;

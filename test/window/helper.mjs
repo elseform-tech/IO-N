@@ -1,0 +1,63 @@
+// Drives a real Ion window with a shell and a pretend agent. Needs a display.
+// Every launch has its own data folder, so the files here can run side by side.
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { _electron } from 'playwright-core';
+
+// ION_APP tests a packaged build instead of the source.
+const packaged = process.env.ION_APP;
+const electronPath = packaged || createRequire(import.meta.url)('electron');
+const root = path.join(import.meta.dirname, '../..');
+
+export const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
+export async function until(what, fn, ms = 8000) {
+  const end = Date.now() + ms;
+  while (!(await fn())) {
+    if (Date.now() > end) throw new Error(`never happened: ${what}`);
+    await wait(60);
+  }
+}
+export const folder = (name) => { const d = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ionproj-')), name); fs.mkdirSync(d); return d; };
+
+export async function launch({ data = fs.mkdtempSync(path.join(os.tmpdir(), 'iontest-')), env = {}, expect = '.tile' } = {}) {
+  const app = await _electron.launch({ executablePath: electronPath, args: packaged ? [] : [root], env: { ...process.env, ION_DATA: data, ION_FIRST_TILE: 'shell', ...env } });
+  const w = await app.firstWindow();
+  w.setDefaultTimeout(5000);
+  const errors = [];
+  w.on('pageerror', (e) => { if (!/planned/.test(e.message)) errors.push(e.message); });
+  // Several test windows are open at once and only one can be in front, so each is told it is.
+  await (await w.context().newCDPSession(w)).send('Emulation.setFocusEmulationEnabled', { enabled: true });
+  await w.locator(expect).first().waitFor();
+  await wait(1200);
+  const snap = async (n) => { if (process.env.SHOTS) await w.screenshot({ path: path.join(process.env.SHOTS, `${n}.png`) }); };
+  // Playwright's own keyboard enters below the place where Ion listens for Ctrl+Tab; this goes the way real keys do.
+  const send = (type, keyCode, modifiers) => app.evaluate(({ BrowserWindow }, e) => BrowserWindow.getAllWindows()[0].webContents.sendInputEvent(e), { type, keyCode, modifiers });
+  const ctrl = {
+    async tab() { await send('keyDown', 'Control', ['control']); await send('keyDown', 'Tab', ['control']); await send('keyUp', 'Tab', ['control']); },
+    release: () => send('keyUp', 'Control', []),
+  };
+  return { app, w, errors, snap, data, ctrl };
+}
+
+/** Speaks to Ion's private socket the way a tile's hooks and tools do. */
+export async function tileSocket(w, dir) {
+  const out = path.join(dir, 'env.txt');
+  let asked = 0;
+  await until('shell ran', async () => {
+    // The user's own shell files can take a while, and may throw away what was typed meanwhile.
+    if (Date.now() - asked > 3500) { asked = Date.now(); await w.keyboard.press('Control+u'); await w.keyboard.type('echo "$ION_SOCKET $ION_TILE $(type claude | head -1)" > env.txt\n'); }
+    return fs.existsSync(out) && fs.readFileSync(out, 'utf8').includes('function');
+  }, 20000);
+  const [socketPath, tile] = fs.readFileSync(out, 'utf8').split(' ');
+  const post = (url, body) => new Promise((done, fail) => {
+    const r = http.request({ socketPath, path: url, method: 'POST' }, (res) => { let b = ''; res.on('data', (d) => { b += d; }).on('end', () => done(b && JSON.parse(b))); });
+    r.on('error', fail).end(JSON.stringify(body));
+  });
+  return {
+    hook: (hook_event_name, more = {}) => post(`/hook?tile=${tile}`, { hook_event_name, session_id: 's1', ...more }),
+    async call(method, params = {}) { const r = await post('/call', { method, tile, params: { dir, ...params } }); if (r.error) throw new Error(r.error); return r.result; },
+  };
+}

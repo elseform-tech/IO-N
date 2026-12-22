@@ -3,7 +3,7 @@
 
 /* A room dyed by its folder: --h is the hue, set on the page and again on every tile. */
 @property --h { syntax: "<number>"; inherits: true; initial-value: 220; }
-:root, .tile, .piece {
+:root, .tile, .piece, .card, .app, .known {
   --gutter: oklch(.165 .034 var(--h));
   --surface: oklch(.25 .048 var(--h));
   --raised: oklch(.32 .042 var(--h));
@@ -28,14 +28,46 @@ svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.6; strok
 
 /* ---------- top edge ---------- */
 header { position: fixed; inset: 0 0 auto; height: 38px; z-index: 5; -webkit-app-region: drag; }
-header button, #map { -webkit-app-region: no-drag; }
+header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; }
 #centre { position: absolute; left: 50%; top: 0; height: 38px; }
 #tools { position: absolute; right: calc(100vw - env(titlebar-area-width, 100vw) - env(titlebar-area-x, 0px) + 8px); top: 5px; display: flex; }
-#tools button, #shelf button { width: 30px; height: 28px; display: grid; place-items: center; color: var(--dim); border-radius: 6px; transition: color .15s, transform .15s var(--settle); }
-#tools button:hover, #shelf button:hover { color: var(--light); }
-#tools button:active, #shelf button:active { transform: scale(.86); }
-#shelf { position: absolute; top: 5px; display: flex; max-width: 26vw; overflow: hidden; }
-#shelf button { color: var(--faint); }
+#tools button { width: 30px; height: 28px; display: grid; place-items: center; color: var(--dim); border-radius: 6px; transition: color .15s, transform .15s var(--settle); }
+#tools button:hover { color: var(--light); }
+#tools button:active { transform: scale(.86); }
+#centre, #tools { transition: opacity .2s; }
+.switching #centre, .switching #tools, .empty #centre, .empty #tools, .welcoming #centre, .welcoming #tools { opacity: 0; pointer-events: none; visibility: hidden; }
+
+/* ---------- Ion's face: the n is the body, the I and the O are its eyes ---------- */
+#brand { position: absolute; left: calc(env(titlebar-area-x, 0px) + 12px); top: 1px; height: 31px; display: flex; align-items: center; gap: 9px; max-width: calc(50vw - 110px - env(titlebar-area-x, 0px)); }
+.wordmark { font-weight: 700; letter-spacing: .34em; margin-right: -.34em; color: transparent; background: linear-gradient(105deg, var(--dim) 42%, var(--light) 48%, var(--ink) 50%, var(--light) 52%, var(--dim) 58%) 100% 0 / 320% 100%; -webkit-background-clip: text; background-clip: text; animation: shimmer 7s linear infinite; }
+#where { transition: opacity .2s; color: var(--dim); margin-left: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.switching #where, .welcoming #where { opacity: 0; }
+.empty #brand { visibility: hidden; }
+.face { overflow: visible; flex: none; color: var(--light); stroke-width: 2.6; transition: color .4s, transform .3s var(--settle); }
+#brand:hover .face { transform: translateY(-1px) scale(1.08); }
+#brand:active .face { transform: scale(.92, .84) translateY(2px); }
+.face .n { fill: color-mix(in oklch, var(--light) 15%, transparent); stroke: color-mix(in oklch, var(--light) 38%, transparent); stroke-width: .9; }
+.face g { transform-box: fill-box; transform-origin: center; }
+.face .eyes { transform: translate(var(--gx, 0), var(--gy, 0)); transition: transform .28s var(--glide), opacity .12s; }
+.face .i, .face .o { transition: transform .16s var(--glide); }
+.face .glad { opacity: 0; transition: opacity .12s; }
+.face.blink .i, .face.blink .o { transform: scaleY(.12); transition-duration: .06s; }
+/* At work: the I types and the O turns. */
+.face.working .i { animation: caret 1.1s steps(1) infinite; }
+.face.working .o { animation: turn 1.5s linear infinite; }
+.face.working .o circle { stroke-dasharray: 72 28; }
+/* Asking: wide eyes, one brow up, and it will not keep still. */
+.face.asking { color: var(--ember); --light: var(--ember); animation: hop 1.8s var(--settle) infinite; transform-origin: 50% 100%; }
+.face.asking .i { transform: translateY(-1.5px) rotate(14deg) scale(1.1); }
+.face.asking .o { transform: scale(1.24); }
+.face.glad .eyes { opacity: 0; }
+.face.glad .glad { opacity: 1; }
+.face.glad { animation: bounce .6s var(--glide) 2; transform-origin: 50% 100%; }
+.face.worried .i, .face.worried .o { transform: scale(.72); }
+.face.worried { animation: shiver .16s linear infinite; }
+/* Asleep: both eyes are lines. */
+.face.asleep .i { transform: rotate(90deg) scaleY(.75); }
+.face.asleep .o { transform: scaleY(.04); }
 
 /* ---------- the map: a picture of the window that is also its controls ---------- */
 #map { position: absolute; transform: translateX(-50%); top: 9px; transition: width .32s var(--glide), height .32s var(--glide), top .32s var(--glide); }
@@ -51,13 +83,17 @@ header button, #map { -webkit-app-region: no-drag; }
 #map.open .piece.asking { outline: 1.5px solid var(--ember); outline-offset: 1.5px; }
 #map.open .piece.held { z-index: 2; cursor: grabbing; opacity: .92; transition: none; box-shadow: 0 10px 30px oklch(.08 .02 var(--h) / .7); }
 #map .piece.leaving { opacity: .25; }
-.piece canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: left top; opacity: 0; transition: opacity .2s; }
+.piece canvas { color: var(--dim); position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: left top; opacity: 0; transition: opacity .2s; }
 #map.open .piece canvas { opacity: 1; }
 .piece .x { position: absolute; right: 4px; top: 4px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--gutter); color: var(--ink); opacity: 0; visibility: hidden; }
 #map.open .piece:hover .x, #map.open .piece:focus-within .x { opacity: 1; visibility: visible; }
 .piece .x:hover { color: var(--light); }
 
 /* ---------- tiles ---------- */
+.board { position: absolute; inset: 0; }
+.board[hidden] { display: none; }
+.switching #stage { opacity: 0; }
+.welcoming #stage { visibility: hidden; }
 #stage { position: fixed; inset: 38px 8px 8px; }
 .tile { position: absolute; background: var(--surface); border-radius: 9px; transition: left .34s var(--glide), top .34s var(--glide), width .34s var(--glide), height .34s var(--glide), --h .7s var(--glide), opacity .2s; }
 #stage.sizing .tile, #stage.still .tile, #stage.sizing #ion { transition: none; }
@@ -102,6 +138,93 @@ header button, #map { -webkit-app-region: no-drag; }
 .gate .acts svg { width: 18px; height: 18px; }
 .gate .run svg { fill: currentColor; }
 
+/* ---------- the space an app will fill ---------- */
+.waiting { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; overflow: hidden; }
+.waiting p { margin: 0; max-width: 34ch; text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; flex: none; }
+.waiting p:empty { display: none; }
+.waiting time { color: var(--dim); font-variant-numeric: tabular-nums; }
+.waiting .bar { position: absolute; left: 14px; right: 14px; bottom: 12px; height: 2px; border-radius: 1px; background: var(--raised); overflow: hidden; }
+.waiting .bar::after { content: ""; position: absolute; inset: 0; width: 34%; background: linear-gradient(90deg, transparent, var(--light), transparent); animation: sweep 1.9s cubic-bezier(.5, 0, .5, 1) infinite; }
+
+/* ---------- apps, all under one icon ---------- */
+#drawer { position: fixed; inset: 42px 8px auto auto; width: min(440px, calc(100vw - 16px)); max-height: min(66vh, 560px); margin: 0; padding: 14px; overflow: auto; border: 0; border-radius: 16px; background: var(--gutter); color: var(--ink); box-shadow: 0 18px 60px oklch(.08 .02 var(--h) / .75); outline: 0; user-select: none; transform-origin: calc(100% - 105px) -16px; }
+#drawer[open] { animation: unfold .34s var(--glide); }
+#drawer::backdrop { background: oklch(.1 .02 var(--h) / .35); }
+#drawer .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.app { position: relative; border-radius: 10px; transition: opacity .3s, transform .3s var(--glide); }
+.app.going { opacity: 0; transform: scale(.9); }
+.app .face-of { width: 100%; height: 108px; padding: 18px 8px 8px; display: flex; flex-direction: column; align-items: center; gap: 10px; border-radius: inherit; background: var(--surface); color: var(--dim); transition: background .15s, color .15s; }
+.app .face-of svg { flex: none; transition: transform .25s var(--settle); }
+.app .face-of span { color: var(--ink); font-size: 12px; line-height: 1.35; text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.app .face-of:hover, .app .face-of:focus-visible { background: var(--raised); color: var(--light); }
+.app .face-of:hover svg { transform: scale(1.12) translateY(-1px); }
+.app.shown .face-of::before { content: ""; position: absolute; left: 12px; top: 0; width: 20px; height: 2px; border-radius: 1px; background: var(--light); }
+.app .x, .card .x { position: absolute; right: 5px; top: 5px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; color: var(--dim); opacity: 0; transition: opacity .15s, background .15s, color .15s, transform .2s var(--settle); }
+.app:hover .x, .app:focus-within .x, .card.front:hover .x { opacity: 1; }
+.card:not(.front) .x { visibility: hidden; }
+.app .x:hover, .card .x:hover { color: var(--ink); background: var(--faint); }
+.armed .x, .armed .x:hover { opacity: 1; background: var(--ember); color: var(--gutter); transform: scale(1.14); }
+.app.armed .face-of { color: var(--ember); }
+.app.armed .face-of svg { animation: shiver .16s linear infinite; }
+.app.armed .face-of span, .card.armed strong { color: var(--ember); }
+#drawer .typed { margin: 0 4px 12px; color: var(--light); }
+#drawer .none { margin: 26px 0; text-align: center; color: var(--dim); }
+
+/* ---------- projects ---------- */
+#switcher { position: fixed; inset: 0; z-index: 4; perspective: 1500px; outline: 0; }
+#switcher.fading { opacity: 0; transition: opacity .13s; pointer-events: none; }
+.card { position: absolute; left: 50%; top: 47%; background: var(--gutter); border-radius: 12px; transition: transform .36s var(--glide), opacity .3s; will-change: transform; }
+#switcher.still .card { transition: none; }
+.card.front::before { content: ""; position: absolute; left: 10px; top: -8px; width: 30px; height: 2px; border-radius: 1px; background: var(--light); box-shadow: 0 0 10px 1px var(--light); animation: born .3s .16s backwards; }
+.card .piece { position: absolute; background: var(--surface); transition: none; animation: none; }
+.card .piece canvas { opacity: 1; }
+.card .piece.asking { background: var(--surface); outline: 2px solid var(--ember); outline-offset: 1px; }
+.card .piece.working::before { content: ""; position: absolute; z-index: 1; left: 6px; right: 6px; top: 0; height: 2px; width: 28%; background: linear-gradient(90deg, transparent, var(--light), transparent); animation: sweep 2.8s cubic-bezier(.5, 0, .5, 1) infinite; }
+.card .label { position: absolute; left: 0; right: 0; top: calc(100% + 16px); display: flex; flex-direction: column; align-items: center; transition: opacity .2s; }
+.card strong { font-weight: 700; font-size: 15px; }
+.card .label span { color: var(--dim); opacity: 0; transition: opacity .2s; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card.front .label span { opacity: 1; }
+#switcher:has(.front) .card:not(.front) strong { color: var(--dim); }
+.card .x { background: var(--gutter); }
+.card.plus { display: grid; place-items: center; background: oklch(.2 .04 var(--h)); color: var(--dim); }
+.card.plus:hover { color: var(--light); }
+
+/* ---------- getting started ---------- */
+#welcome { position: fixed; inset: 38px 0 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 26px; padding: 10px 24px 34px; overflow: auto; animation: born .6s var(--glide); }
+#welcome > .face { stroke-width: 2.4; }
+#welcome h1 { margin: -8px 0 6px; padding-left: .34em; font-size: 40px; line-height: 1; }
+#welcome h2 { margin: 0 0 14px; font-size: 13px; font-weight: 400; color: var(--dim); text-align: center; }
+#welcome .row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
+#welcome .one { width: 124px; padding: 18px 8px 13px; display: flex; flex-direction: column; align-items: center; gap: 11px; border-radius: 11px; color: var(--dim); transition: background .2s, color .2s, transform .25s var(--settle); }
+#welcome .one:hover { color: var(--ink); transform: translateY(-2px); }
+#welcome .one.on { background: var(--surface); color: var(--light); }
+#welcome .one.on span { color: var(--ink); }
+#welcome .one.missing svg { stroke-dasharray: 2 3; }
+.need { display: flex; align-items: center; gap: 18px; max-width: min(760px, 100%); }
+.need:empty { display: none; }
+.need code { font: inherit; user-select: text; overflow-wrap: anywhere; }
+.need code::before { content: "$ "; color: var(--light); }
+.need .run { flex: none; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; background: var(--light); color: var(--gutter); transition: transform .2s var(--settle); }
+.need .run:hover { transform: scale(1.08); }
+.need .term { width: min(680px, calc(100vw - 120px)); height: 210px; border-radius: 9px; overflow: hidden; background: var(--surface); }
+.need .term .xterm { height: 100%; padding: 12px 8px 8px 14px; }
+.where { transition: opacity .3s; }
+#welcome:not(.ready) .where { opacity: .3; }
+.where .pick { width: 76px; height: 76px; display: grid; place-items: center; border-radius: 50%; color: var(--gutter); background: var(--light); margin: 0 10px; transition: transform .25s var(--settle), background .2s; }
+#welcome:not(.ready) .pick { background: var(--faint); }
+.where .pick:not(:disabled):hover, .where.over .pick { transform: scale(1.09); }
+.where .known { padding: 9px 13px; border-radius: 8px; background: var(--surface); color: var(--ink); max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.where .known:not(:disabled):hover { background: var(--raised); color: var(--light); }
+#welcome .leave { position: absolute; right: 14px; top: 4px; width: 32px; height: 32px; display: grid; place-items: center; color: var(--dim); }
+#welcome .leave:hover { color: var(--light); }
+
+@keyframes shimmer { from { background-position: 100% 0; } 55%, to { background-position: 0 0; } }
+@keyframes caret { 55% { opacity: .12; } }
+@keyframes turn { to { transform: rotate(1turn); } }
+@keyframes hop { 0%, 60%, 100% { transform: none; } 70% { transform: scale(1.06, .9); } 82% { transform: translateY(-5px) scale(.96, 1.06); } }
+@keyframes bounce { 0%, 100% { transform: none; } 25% { transform: scale(1.08, .86); } 60% { transform: translateY(-14%) scale(.95, 1.07); } }
+@keyframes shiver { 25% { transform: translateX(-.7px) rotate(-1deg); } 75% { transform: translateX(.7px) rotate(1deg); } }
+@keyframes unfold { from { opacity: 0; transform: scale(.7); } }
 @keyframes born { from { opacity: 0; transform: scale(.985); } }
 @keyframes breathe { 50% { opacity: .45; } }
 @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(360%); } }

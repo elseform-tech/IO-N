@@ -1,16 +1,18 @@
-// The map: a small live picture of the window. Hover to enlarge it; move a piece and the window follows.
+// The map: a small live picture of the project. Hover to enlarge it; move a piece and the window follows.
 import * as L from './layout.mjs';
 import { ICON, icon } from './look.mjs';
+import { paintTile } from './mini.mjs';
 
 const GAP = 2;
 
-export function createMap(el, { stage, describe, focus, close, commit, picture }) {
+export function createMap(el, { stage, describe, focus, close, commit, ready }) {
   const pieces = new Map(); // id -> element
   let tree = null;
   let shown = null; // the tree being drawn, which differs from `tree` while dragging
   let held = null;
   let open = false;
-  let shot = null;
+  let dragged = false; // true through the click that follows a drag
+  let painting = null;
 
   const size = () => {
     const ratio = stage.clientWidth / Math.max(1, stage.clientHeight);
@@ -19,6 +21,7 @@ export function createMap(el, { stage, describe, focus, close, commit, picture }
   };
 
   function draw() {
+    if (!tree) { shrink(); el.replaceChildren(); pieces.clear(); return; }
     const box = size();
     el.style.width = `${box.w}px`;
     el.style.height = `${box.h}px`;
@@ -38,51 +41,45 @@ export function createMap(el, { stage, describe, focus, close, commit, picture }
 
   function add(id) {
     const p = document.createElement('div');
-    const face = Object.assign(document.createElement('button'), { onclick: () => { if (!held) focus(id); } });
+    const face = Object.assign(document.createElement('button'), { onclick: () => { if (!dragged) focus(id); } });
     Object.assign(face.style, { position: 'absolute', inset: 0, width: '100%', height: '100%', cursor: 'inherit' });
     const x = Object.assign(document.createElement('button'), { className: 'x', ariaLabel: 'Close', onclick: () => close(id) });
     x.append(icon(ICON.close, 11));
     p.append(face, document.createElement('canvas'), x);
     p.children[1].style.pointerEvents = 'none';
     face.onpointerdown = (e) => grab(e, id, p, face);
+    p.onmousedown = (e) => e.preventDefault(); // the keyboard stays with the tile it is in
     pieces.set(id, p);
     el.append(p);
     return p;
   }
 
   function paint() {
-    if (!shot) return;
-    const s = stage.getBoundingClientRect();
-    const k = shot.width / innerWidth;
-    const { tiles } = L.measure(tree, { x: s.x, y: s.y, w: s.width, h: s.height }, 8);
-    for (const [id, r] of tiles) {
+    if (!open || !tree) return;
+    const box = size();
+    const k = box.h / stage.clientHeight;
+    for (const [id, r] of L.measure(shown, box, 6).tiles) {
       const c = pieces.get(id)?.children[1];
-      if (!c) continue;
-      c.width = Math.max(1, r.w * k);
-      c.height = Math.max(1, r.h * k);
-      c.getContext('2d').drawImage(shot, r.x * k, r.y * k, r.w * k, r.h * k, 0, 0, c.width, c.height);
+      if (c) paintTile(c, describe(id).tile, r.w, r.h, k);
     }
   }
 
   async function enlarge() {
-    if (open) return;
+    if (open || !tree) return;
     open = true;
-    const url = await picture().catch(() => null); // taken before the map covers the window
-    if (!open) return;
-    if (url) {
-      shot = new Image();
-      shot.src = url;
-      await shot.decode().catch(() => { shot = null; });
-    }
+    await ready(() => (open ? el.getBoundingClientRect() : null)); // at most a blink, and only when an app is on show
     if (!open) return;
     el.classList.add('open');
     draw();
     paint();
+    clearInterval(painting);
+    painting = setInterval(paint, 200); // it is a live picture, so it keeps up while it is open
   }
 
   function shrink() {
     if (held || !open) return;
     open = false;
+    clearInterval(painting);
     el.classList.remove('open');
     draw();
   }
@@ -91,9 +88,8 @@ export function createMap(el, { stage, describe, focus, close, commit, picture }
     if (e.button !== 0 || !open) return;
     const start = { x: e.clientX, y: e.clientY };
     const from = { x: p.offsetLeft, y: p.offsetTop };
-    held = { id, moved: false, out: false };
+    held = { id, moved: false, out: false, last: '' };
     face.setPointerCapture(e.pointerId);
-    let last = '';
     const move = (m) => {
       const dx = m.clientX - start.x;
       const dy = m.clientY - start.y;
@@ -115,10 +111,11 @@ export function createMap(el, { stage, describe, focus, close, commit, picture }
           : Math.abs(u - 0.5) > Math.abs(v - 0.5) ? (u < 0.5 ? 'left' : 'right') : (v < 0.5 ? 'top' : 'bottom');
       }
       const key = `${held.out}${hit?.[0]}${side}`;
-      if (key === last) return;
-      last = key;
+      if (key === held.last) return;
+      held.last = key;
       shown = held.out ? L.remove(tree, id) : !hit ? tree : side === 'swap' ? L.swap(tree, id, hit[0]) : L.move(tree, id, hit[0], side);
       draw();
+      paint();
     };
     const drop = (cancelled) => {
       face.onpointermove = null;
@@ -126,11 +123,15 @@ export function createMap(el, { stage, describe, focus, close, commit, picture }
       face.onpointercancel = null;
       const h = held;
       const next = shown;
+      // The drag is over before anything is committed, so the new arrangement is what gets drawn.
+      held = null;
       shown = tree;
-      // Clear after the click event that follows a pointerup, so a drag is not also a click.
-      setTimeout(() => { held = null; draw(); if (!el.matches(':hover')) shrink(); });
-      if (!h.moved || cancelled) return;
-      if (h.out) close(id); else if (next !== tree) commit(next);
+      dragged = h.moved;
+      setTimeout(() => { dragged = false; if (!el.matches(':hover')) shrink(); });
+      if (h.moved && !cancelled && h.out) close(id);
+      else if (h.moved && !cancelled && next !== tree) commit(next);
+      else draw();
+      paint();
     };
     face.onpointermove = move;
     face.onpointerup = () => drop(false);
@@ -142,5 +143,15 @@ export function createMap(el, { stage, describe, focus, close, commit, picture }
   el.addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) enlarge(); });
   el.addEventListener('focusout', (e) => { if (!el.contains(e.relatedTarget) && !el.matches(':hover')) shrink(); });
 
-  return { update(next) { tree = next; if (!held?.moved) shown = next; draw(); }, redraw: draw, shrink: () => { held = null; shrink(); } };
+  return {
+    update(next) {
+      tree = shown = next;
+      if (held) held.last = ''; // a tile came or went mid-drag: judge the next move afresh
+      draw();
+      paint();
+    },
+    redraw: draw,
+    repaint: paint,
+    shrink() { held = null; shrink(); },
+  };
 }

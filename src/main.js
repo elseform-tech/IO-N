@@ -1,9 +1,9 @@
 // Ion's main process: the window, the menu, and the wiring between terminals, apps and Claude.
 const { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } = require('electron');
-const { execFile } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { Agents, AGENTS } = require('./agents.js');
 const { Apps } = require('./apps.js');
 const { openBridge } = require('./bridge.js');
 const { Terminals, isDir, pickShell } = require('./terminals.js');
@@ -15,8 +15,17 @@ app.on('second-instance', () => { win?.show(); win?.focus(); });
 
 const dataDir = app.getPath('userData');
 const stateFile = path.join(dataDir, 'state.json');
-let state = { folders: [], tree: null, focus: null, terms: {}, bounds: null };
+let state = { projects: [], now: null, agent: null, folders: [], terms: {}, bounds: null };
 try { state = { ...state, ...JSON.parse(fs.readFileSync(stateFile, 'utf8')) }; } catch { /* first run */ }
+// Before projects there was one board, and Claude was the only agent.
+for (const t of Object.values(state.terms)) if (t.claude !== undefined) { t.agent = t.claude ? 'claude' : null; delete t.claude; }
+if (state.tree) {
+  const dir = state.terms[state.focus]?.dir ?? state.folders[0] ?? os.homedir();
+  state.projects = [{ id: 'p-first', dir, tree: state.tree, focus: state.focus }];
+  Object.assign(state, { now: 'p-first', agent: 'claude' });
+}
+delete state.tree;
+delete state.focus;
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'ion-ui', privileges: { standard: true, secure: true } },
@@ -31,7 +40,11 @@ const send = (channel, payload) => { if (win && !win.isDestroyed()) win.webConte
 let saving;
 function writeState() {
   clearTimeout(saving);
-  if (terminals.all.size) state.terms = terminals.snapshot();
+  // Terminals in projects not yet visited have not started, so keep what is known about them.
+  const kept = new Set();
+  const walk = (t) => { if (t?.id) kept.add(t.id); else if (t) { walk(t.a); walk(t.b); } };
+  state.projects.forEach((p) => walk(p.tree));
+  state.terms = { ...Object.fromEntries(Object.entries(state.terms).filter(([id]) => kept.has(id))), ...terminals.snapshot() };
   fs.writeFileSync(stateFile, JSON.stringify(state));
 }
 function save() {
@@ -44,17 +57,9 @@ function remember(dir) {
   save();
 }
 
-// Apps opened from the desktop get a bare PATH, so ask the user's shell for the real one.
-const commandEnv = new Promise((resolve) => {
-  const child = execFile(pickShell(), ['-ilc', 'printf "<ion>%s</ion>" "$PATH"'], { timeout: 6000 }, (_err, out) => {
-    const found = /<ion>(.*)<\/ion>/s.exec(out || '')?.[1];
-    resolve({ ...process.env, PATH: found || process.env.PATH });
-  });
-  child.stdin?.end();
-});
-
 // ---------- parts ----------
-const apps = new Apps({ dir: dataDir, send, env: commandEnv });
+const agents = new Agents(pickShell());
+const apps = new Apps({ dir: dataDir, send, env: () => agents.env });
 const bridge = openBridge({
   onHook: (tile, event) => terminals.hook(tile, event),
   onCall(method, params, tile) {
@@ -81,64 +86,82 @@ function on(channel, fn) {
 
 const tilde = (d) => (d === os.homedir() || d.startsWith(`${os.homedir()}/`) ? d.replace(os.homedir(), '~') : d);
 
-async function openFolder() {
+async function pickFolder() {
   const { canceled, filePaths } = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] });
-  if (canceled) return;
-  remember(filePaths[0]);
-  send('open', { claude: true, dir: filePaths[0] });
+  return canceled ? null : filePaths[0];
+}
+async function openFolder() {
+  const dir = await pickFolder();
+  if (dir) send('project', { dir });
 }
 
-on('init', async () => {
-  let dir = process.env.ION_DIR || state.folders[0];
-  if (!state.tree && !dir) {
-    const { canceled, filePaths } = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] });
-    dir = canceled ? os.homedir() : filePaths[0];
-  }
-  if (!isDir(dir)) dir = os.homedir();
-  remember(dir);
-  return { home: os.homedir(), mac, dir, claude: process.env.ION_FIRST_TILE !== 'shell', tree: state.tree, focus: state.focus, terms: state.terms, apps: [...apps.all.values()].map((a) => apps.view(a)) };
+on('init', () => {
+  const dir = process.env.ION_DIR;
+  // A folder given from outside opens straight away; otherwise a first run begins at the welcome screen.
+  const first = !state.projects.length && isDir(dir) ? { dir, agent: process.env.ION_FIRST_TILE === 'shell' ? null : state.agent ?? 'claude' } : null;
+  return { home: os.homedir(), mac, first, agent: state.agent, projects: state.projects, now: state.now, terms: state.terms, apps: [...apps.all.values()].map((a) => apps.view(a)) };
 });
-on('layout', ({ tree, focus }) => { Object.assign(state, { tree, focus }); save(); });
-on('term:start', (t) => { terminals.start(t); remember(terminals.all.get(t.id).dir); });
+on('layout', ({ projects, now }) => { Object.assign(state, { projects, now }); save(); });
+on('agents', async ({ fresh }) => { if (fresh) await agents.refresh(); return agents.list(); });
+on('agent', ({ id }) => { state.agent = id === 'shell' || Object.hasOwn(AGENTS, id) ? id : state.agent; save(); });
+on('agent:menu', () => {
+  Menu.buildFromTemplate([
+    ...[...Object.entries(AGENTS).map(([id, a]) => [id, a.name]), ['shell', 'Terminal']].map(([id, label]) => ({
+      label, type: 'radio', checked: id === state.agent, click: () => { state.agent = id; save(); send('agent', { id }); },
+    })),
+    { type: 'separator' }, { label: 'Set Up Agents…', click: () => send('do', 'welcome') },
+  ]).popup({ window: win });
+});
+on('folder', pickFolder);
+on('recent', () => state.folders.filter(isDir));
+on('isdir', ({ dir }) => isDir(dir));
+on('term:start', (t) => { terminals.start(t); if (!t.install) remember(terminals.all.get(t.id).dir); });
 on('term:write', ({ id, data }) => terminals.write(id, data));
 on('term:resize', ({ id, cols, rows }) => terminals.resize(id, cols, rows));
 on('term:dir', ({ id, dir }) => terminals.moved(id, dir));
+on('term:agent', ({ id, agent }) => terminals.ran(id, agent));
 on('term:close', ({ id }) => { terminals.close(id); save(); });
 on('app:open', ({ id }) => apps.open(apps.need(id)));
 on('app:close', ({ id }) => { const a = apps.all.get(id); if (a) apps.close(a); });
 on('app:approve', ({ id, hash }) => apps.approve(apps.need(id), hash));
 on('app:error', ({ id, message }) => apps.report(apps.need(id), message));
-on('app:menu', ({ id }) => {
-  const a = apps.need(id);
-  Menu.buildFromTemplate([
-    { label: a.title, enabled: false },
-    { label: 'Open', click: () => apps.open(a) },
-    { label: 'Delete', click: () => apps.discard(a) },
-  ]).popup({ window: win });
-});
+on('app:delete', ({ id }) => apps.discard(apps.need(id)));
 let asking = false;
+const hushed = new Map();
 on('app:link', async ({ id, url }) => {
   const a = apps.need(id);
-  if (asking || !/^https:\/\//.test(url)) return;
+  if (asking || Date.now() < (hushed.get(id) ?? 0) || !/^https:\/\//.test(url)) return;
   asking = true;
   try {
-    const { response } = await dialog.showMessageBox(win, { message: `Open this link from ${a.title}?`, detail: new URL(url).href, buttons: ['Open', 'Cancel'], defaultId: 0, cancelId: 1 });
+    const { response } = await dialog.showMessageBox(win, { message: `Open this link from ${a.title}?`, detail: new URL(url).href, buttons: ['Open', 'Cancel'], defaultId: 1, cancelId: 1 });
     if (response === 0) await shell.openExternal(new URL(url).href);
+    else hushed.set(id, Date.now() + 30_000); // after a no, that app cannot ask again for a while
   } finally { asking = false; }
 });
 on('link', ({ url }) => { if (/^https?:\/\//.test(url)) return shell.openExternal(new URL(url).href); });
-on('folders', () => {
-  const known = state.folders.filter(isDir);
-  if (known.length < 2) return void openFolder();
-  Menu.buildFromTemplate([
-    ...known.map((d) => ({ label: tilde(d), click: () => { remember(d); send('open', { claude: true, dir: d }); } })),
-    { type: 'separator' },
-    { label: 'Other folder…', click: openFolder },
-  ]).popup({ window: win });
+// Pictures of app tiles, in two steps: the first returns the moment the window has been read,
+// so whatever wants to cover it can start moving; the slow part, encoding, comes second.
+const shots = new Map();
+let shot = 0;
+on('shoot', async () => {
+  const id = ++shot;
+  shots.set(id, await win.webContents.capturePage());
+  setTimeout(() => shots.delete(id), 5000);
+  return id;
 });
-on('picture', async () => {
-  const image = await win.webContents.capturePage();
-  return image.resize({ width: 900 }).toDataURL();
+on('shots', ({ id, width, rects }) => {
+  const image = shots.get(id);
+  shots.delete(id);
+  if (!image) return [];
+  const size = image.getSize();
+  const k = size.width / width;
+  return rects.map((r) => {
+    const x = Math.max(0, Math.round(r.x * k));
+    const y = Math.max(0, Math.round(r.y * k));
+    const part = image.crop({ x, y, width: Math.min(size.width - x, Math.round(r.w * k)), height: Math.min(size.height - y, Math.round(r.h * k)) });
+    const small = part.getSize().width > 900 ? part.resize({ width: 900 }) : part;
+    return `data:image/jpeg;base64,${small.toJPEG(85).toString('base64')}`;
+  });
 });
 on('quit', () => win.close());
 
@@ -171,8 +194,10 @@ function menu() {
   return Menu.buildFromTemplate([
     ...(mac ? [{ role: 'appMenu' }] : []),
     { label: 'File', submenu: [
-      act('New Claude', key('N'), 'claude'), act('New Terminal', key('T'), 'shell'),
+      act('New Agent', key('N'), 'agent'), act('New Terminal', key('T'), 'shell'),
       { label: 'Open Folder…', accelerator: key('O'), click: openFolder },
+      act('Switch Project', key('P'), 'projects'), act('Apps', key('E'), 'apps'),
+      { type: 'separator' }, act('Set Up Agents…', undefined, 'welcome'),
       { type: 'separator' }, act('Close Tile', key('W'), 'close'),
       ...(mac ? [] : [{ role: 'quit', accelerator: 'Ctrl+Shift+Q' }]),
     ] },
@@ -200,9 +225,21 @@ app.whenReady().then(() => {
     ...(mac ? { titleBarStyle: 'hidden', trafficLightPosition: { x: 14, y: 13 } } : { titleBarStyle: 'hidden', titleBarOverlay: { color: '#00000000', symbolColor: '#aeb4bf', height: 38 }, autoHideMenuBar: true }),
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
   });
+  // Nothing in the window needs the network. CSP covers requests; this covers WebRTC and anything else.
+  win.webContents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
+  session.defaultSession.setProxy({ proxyRules: 'http://127.0.0.1:9', proxyBypassRules: '<-loopback>' });
   win.once('ready-to-show', () => win.show());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
+  // Hold Ctrl and tap Tab to look through projects; let go to land. Read here so it also works inside an app's frame.
+  let held = false;
+  // The Tab is not stopped here, because Chromium would then hide the release of Ctrl too; the page ignores it instead.
+  win.webContents.on('before-input-event', (_e, i) => {
+    if (i.type === 'keyDown' && i.key === 'Tab' && i.control && !i.meta && !i.alt) {
+      held = true;
+      send('switch', i.shift ? 'back' : 'next');
+    } else if (i.type === 'keyUp' && i.key === 'Control' && held) { held = false; send('switch', 'land'); }
+  });
   win.on('close', () => {
     if (quitting) return;
     if (!win.isFullScreen()) state.bounds = win.getBounds();

@@ -16,7 +16,7 @@ export function scaleText(step) {
 
 /** A shell in a tile. onDir runs when the shell changes folder. */
 export class TermTile {
-  constructor({ id, el, dir, claude, session, hue, onDir }) {
+  constructor({ id, el, dir, agent, session, install, hue, onDir, onAgent }) {
     this.id = id;
     this.el = el;
     const openLink = (_e, url) => host.call('link', { url });
@@ -28,14 +28,11 @@ export class TermTile {
     this.term.loadAddon(this.fit);
     this.term.loadAddon(new WebLinksAddon(openLink));
     this.term.open(el);
-    try {
-      const gl = new WebglAddon();
-      gl.onContextLoss(() => gl.dispose());
-      this.term.loadAddon(gl);
-    } catch { /* the DOM renderer still works */ }
+    this.wake();
     this.term.parser.registerOscHandler(7, (path) => { if (path.startsWith('/')) onDir(path); return true; });
+    this.term.parser.registerOscHandler(7777, (name) => { onAgent?.(name || null); return true; });
     this.term.onData((data) => host.call('term:write', { id, data }));
-    this.start = { id, dir, claude, session };
+    this.start = { id, dir, agent, session, install };
     this.observer = new ResizeObserver(() => this.fitSoon());
     this.observer.observe(el);
     el.addEventListener('dragover', (e) => e.preventDefault());
@@ -47,12 +44,24 @@ export class TermTile {
     open.add(this);
   }
 
+  /** The browser keeps only so many GPU contexts, so one lost while out of sight is made again on return. */
+  wake() {
+    if (this.gl) return;
+    try {
+      this.gl = new WebglAddon();
+      this.gl.onContextLoss(() => { this.gl?.dispose(); this.gl = null; });
+      this.term.loadAddon(this.gl);
+    } catch { this.gl = null; /* the DOM renderer still works */ }
+  }
+
   // Tiles glide to their size; wait for them to land so the shell only redraws once.
   fitSoon() {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       if (!this.el.clientWidth || !this.el.clientHeight) return;
       this.fit.fit();
+      const screen = this.el.querySelector('.xterm-screen');
+      this.cell = { w: screen.clientWidth / this.term.cols, h: screen.clientHeight / this.term.rows };
       const size = { cols: this.term.cols, rows: this.term.rows };
       if (this.start) {
         host.call('term:start', { ...this.start, ...size });
@@ -62,6 +71,7 @@ export class TermTile {
   }
 
   tint(hue) { this.term.options.theme = terminalTheme(hue); }
+  size() { return fontSize; }
   write(data) { this.term.write(data); }
   focus() { this.term.focus(); }
   dispose() {

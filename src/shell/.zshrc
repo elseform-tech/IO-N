@@ -1,18 +1,21 @@
-# Ion: run the user's own .zshrc, then attach Ion to claude in this shell.
+# Ion: run the user's own .zshrc, then attach Ion to the agents in this shell.
 ZDOTDIR="${ION_USER_ZDOTDIR:-$HOME}"
 [[ "$HISTFILE" == "$ION_SHELL_DIR/"* ]] && HISTFILE="$ZDOTDIR/.zsh_history" # /etc/zshrc derives it from ZDOTDIR
 [[ -r "$ZDOTDIR/.zshrc" ]] && source "$ZDOTDIR/.zshrc"
 
-# Keep whatever the user's `claude` is (alias, function or program) and call it with Ion attached.
-if (( ${+aliases[claude]} )); then
-  functions[_ion_claude]="${aliases[claude]/#claude/command claude} \"\$@\""
-  unalias claude
-elif (( ${+functions[claude]} )); then
-  functions[_ion_claude]="${functions[claude]}"
-else
-  functions[_ion_claude]='command claude "$@"'
-fi
-source "$ION_SHELL_DIR/claude.sh"
+# Keep whatever each command is for the user (alias, function or program) and call it with Ion attached.
+for _ion_n in claude codex opencode; do
+  if (( ${+aliases[$_ion_n]} )); then
+    functions[_ion_$_ion_n]="${aliases[$_ion_n]/#$_ion_n/command $_ion_n} \"\$@\""
+    unalias $_ion_n
+  elif (( ${+functions[$_ion_n]} )); then
+    functions[_ion_$_ion_n]="${functions[$_ion_n]}"
+  else
+    functions[_ion_$_ion_n]="command $_ion_n \"\$@\""
+  fi
+done
+unset _ion_n
+source "$ION_SHELL_DIR/agents.sh"
 
 # Tell Ion which folder this shell is in.
 _ion_cwd() { printf '\e]7;%s\a' "$PWD" }
