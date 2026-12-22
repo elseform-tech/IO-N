@@ -16,7 +16,7 @@ A quiet tiling workspace for coding agents. Type `/ion` and what you want to see
 - Ion's face at the top left is an n with an I and an O for eyes. It works when an agent works and turns amber when one is asking, in any project; press it to go there. Beside it is the project, a folder in its own colour; press that to switch.
 - The picture at the top centre is the board. Hover to enlarge it, click a piece to focus it, drag a piece to rearrange, drag it out or press its cross to close it.
 - Every app is under the apps icon (`Cmd+E`), with its name. Type to narrow the list. The bin deletes an app permanently, after a second press.
-- Asking for an app makes room for it at once, with what you asked for and a running clock, until the app lands there. With Codex and OpenCode the app appears only when it is ready, as they do not report prompts to Ion.
+- Asking for an app makes room for it at once, with what you asked for and a running clock, until the app lands there. Stopping Claude pauses it, and your next message wakes it. With Codex and OpenCode the app appears only when it is ready, as they do not report prompts to Ion.
 - A folder's colour is its identity. `cd` changes it.
 - The bright line marks the tile that is listening. A line sweeping along a tile means Claude is working there, amber means it is asking, and a steady line means it has finished.
 - Projects, tiles, apps and Claude conversations return after a restart. A project's terminals start when you first visit it. Codex and OpenCode start afresh.
@@ -30,7 +30,7 @@ A quiet tiling workspace for coding agents. Type `/ion` and what you want to see
 - `src/apps.js` app storage, sandbox, and approved commands on a timer
 - `src/bridge.js` the private socket, and the per-session MCP and hook settings
 - `src/shell/` runs your own zsh or bash files, then attaches Ion to `claude`, `codex` and `opencode`; global config is never changed
-- `src/agent/` the MCP server, the `/ion` command, and `design.md`, the design language apps follow
+- `src/agent/` the MCP server, the plugin that holds the `/ion` command, and `design.md`, the design language apps follow
 - `src/ui/` the interface, with its own tiling in `layout.mjs`, projects in `switcher.mjs`, live previews in `mini.mjs` and the face in `brand.mjs`
 
 Apps have no network or file access. The commands that feed them run only after the user presses run, and any change to them asks again.

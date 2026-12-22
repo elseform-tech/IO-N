@@ -150,6 +150,14 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 .waiting .bar { position: absolute; left: 14px; right: 14px; bottom: 12px; height: 2px; border-radius: 1px; background: var(--raised); overflow: hidden; }
 .waiting .bar::after { content: ""; position: absolute; inset: 0; width: 34%; background: linear-gradient(90deg, transparent, var(--light), transparent); animation: sweep 1.9s cubic-bezier(.5, 0, .5, 1) infinite; }
 
+/* Stopped: kept, but at rest. */
+.waiting p, .waiting time { transition: opacity .4s; }
+.waiting.paused p, .waiting.paused time { opacity: .6; }
+.waiting.paused .bar::after { animation: none; opacity: 0; }
+.waiting .x { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; color: var(--dim); opacity: 0; visibility: hidden; transition: opacity .3s, color .15s, background .15s; }
+.waiting.paused .x { opacity: 1; visibility: visible; }
+.waiting .x:hover { color: var(--ink); background: var(--raised); }
+
 /* ---------- apps, all under one icon ---------- */
 #drawer { position: fixed; inset: 42px 8px auto auto; width: min(440px, calc(100vw - 16px)); max-height: min(66vh, 560px); margin: 0; padding: 14px; overflow: auto; border: 0; border-radius: 16px; background: var(--gutter); color: var(--ink); box-shadow: 0 18px 60px oklch(.08 .02 var(--h) / .75); outline: 0; user-select: none; transform-origin: calc(100% - 105px) -16px; }
 #drawer[open] { animation: unfold .34s var(--glide); }

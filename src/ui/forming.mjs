@@ -1,11 +1,12 @@
 // The space an app will fill, there from the moment it is asked for. Particles circle Ion's face while
 // the agent works, beside what was asked and a running clock, then gather into the app's own icon.
 import { Face } from './brand.mjs';
+import { ICON, icon } from './look.mjs';
 
 const COUNT = 220;
 
 export class Forming {
-  constructor(el, ask = '') {
+  constructor(el, ask = '', onClose) {
     this.canvas = document.createElement('canvas');
     Object.assign(this.canvas.style, { position: 'absolute', inset: 0, width: '100%', height: '100%', borderRadius: 'inherit', pointerEvents: 'none' });
     this.face = new Face(76);
@@ -13,6 +14,9 @@ export class Forming {
     this.clock = Object.assign(document.createElement('time'), { textContent: '0:00' });
     this.wait = Object.assign(document.createElement('div'), { className: 'waiting', role: 'status', ariaLabel: `Making ${ask || 'an app'}` });
     this.wait.append(this.face.el, Object.assign(document.createElement('p'), { textContent: ask }), this.clock, Object.assign(document.createElement('i'), { className: 'bar' }));
+    const x = Object.assign(document.createElement('button'), { className: 'x', ariaLabel: 'Put this away', onclick: onClose });
+    x.append(icon(ICON.close, 16));
+    this.wait.append(x);
     el.append(this.canvas, this.wait);
     this.el = el;
     this.pen = this.canvas.getContext('2d');
@@ -21,12 +25,18 @@ export class Forming {
       a: i * 2.39996, r: Math.sqrt((i + 0.5) / COUNT), s: 0.5 + ((i * 7919) % 100) / 100, x: null, y: null, vx: 0, vy: 0,
     }));
     this.start = performance.now();
+    this.seconds = 0;
+    this.turned = 0; // how far the orbits have come, which stands still while paused
     this.ticking = setInterval(() => {
-      const s = Math.floor((performance.now() - this.start) / 1000);
-      this.clock.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      if (!this.paused) this.seconds += 1;
+      this.clock.textContent = `${Math.floor(this.seconds / 60)}:${String(this.seconds % 60).padStart(2, '0')}`;
     }, 1000);
     this.frame = requestAnimationFrame((t) => this.draw(t));
   }
+
+  /** The agent was stopped. The place is kept, asleep, for whatever is said next. */
+  pause() { this.paused = true; this.wait.classList.add('paused'); this.face.mood('asleep'); }
+  resume() { this.paused = false; this.wait.classList.remove('paused'); this.face.mood('working'); }
 
   /** Resolves once the icon has been drawn and the particles have let go. */
   gather(d) {
@@ -48,6 +58,9 @@ export class Forming {
       this.canvas.height = Math.round(h * dpr);
     }
     const t = (now - this.start) / 1000;
+    this.pace = (this.pace ?? 1) + ((this.paused ? 0 : 1) - (this.pace ?? 1)) * 0.04; // slows to a stop and gathers speed again
+    this.turned += Math.min(0.05, (now - (this.last ?? now)) / 1000) * this.pace;
+    this.last = now;
     const since = this.gathered ? (now - this.gathered) / 1000 : 0;
     const reach = Math.min(w, h) * 0.4;
     const size = Math.min(w, h, 420) * 0.4;
@@ -65,7 +78,7 @@ export class Forming {
         ty = h / 2 + (this.points[i].y / 24 - 0.5) * size;
       } else {
         // Three slow tilted orbits, kept clear of the face at their centre.
-        const turn = this.calm ? 0 : t * (0.3 + 0.35 * (1 - b.r));
+        const turn = this.calm ? 0 : this.turned * (0.3 + 0.35 * (1 - b.r));
         const tilt = ((i % 3) * Math.PI) / 3 + 0.3;
         const ox = Math.cos(b.a + turn) * reach * (0.7 + b.r * 0.5);
         const oy = Math.sin(b.a + turn) * reach * (0.7 + b.r * 0.5) * 0.36;
@@ -78,7 +91,7 @@ export class Forming {
       b.vy = (b.vy + (ty - b.y) * pull) * 0.76;
       b.x += b.vx;
       b.y += b.vy;
-      pen.globalAlpha = Math.max(0, (this.points ? 0.9 : 0.25 + 0.5 * (1 - b.r)) - leaving * 3) * Math.min(1, t * 1.5);
+      pen.globalAlpha = Math.max(0, (this.points ? 0.9 : 0.25 + 0.5 * (1 - b.r)) - leaving * 3) * Math.min(1, t * 1.5) * (this.points ? 1 : 0.35 + 0.65 * this.pace);
       const s = this.points ? 1.9 : 0.8 + b.s;
       pen.beginPath();
       pen.arc(b.x, b.y, s * (0.6 + leaving * 2), 0, 7);

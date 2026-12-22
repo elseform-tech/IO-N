@@ -6,10 +6,19 @@ const pty = require('node-pty');
 const { AGENTS } = require('./agents.js');
 
 const isDir = (d) => { try { return fs.statSync(d).isDirectory(); } catch { return false; } };
+const sizeOf = (file) => { try { return fs.statSync(file).size; } catch { return 0; } };
+function readFrom(file, start) {
+  const length = sizeOf(file) - start;
+  if (length <= 0) return '';
+  const part = Buffer.alloc(Math.min(length, 1 << 20));
+  const f = fs.openSync(file, 'r');
+  try { fs.readSync(f, part, 0, part.length, start + length - part.length); } finally { fs.closeSync(f); }
+  return part.toString('utf8');
+}
 const shellDir = path.join(__dirname, 'shell');
 
 /** Whether a prompt asks for an Ion app: /ion, or Ion by name together with a request to make something. */
-const wantsApp = (prompt) => /^\/ion(\s|$)/.test(prompt)
+const wantsApp = (prompt) => /^\/ion(:ion)?(\s|$)/.test(prompt)
   || (/\bion\b/i.test(prompt) && /\b(make|build|create|show|give|draw|design|generate|want|need|add|open)\b/i.test(prompt));
 
 function pickShell() {
@@ -54,8 +63,9 @@ class Terminals {
     const p = pty.spawn(this.shell, args, { name: 'xterm-256color', cols, rows, cwd, env });
     const t = { pty: p, dir: cwd, agent: known, session: session || null, state: null };
     this.all.set(id, t);
-    p.onData((data) => this.send('term:data', { id, data }));
+    p.onData((data) => { t.heard = Date.now(); this.send('term:data', { id, data }); });
     p.onExit(({ exitCode }) => {
+      clearInterval(t.doubting);
       if (this.all.get(id) !== t) return;
       this.all.delete(id);
       this.send('term:exit', { id, code: exitCode });
@@ -66,11 +76,26 @@ class Terminals {
     const t = this.all.get(id);
     if (!t) return;
     t.pty.write(data);
-    // Interrupting Claude fires no hook, so believe the key until a tool result says otherwise.
-    if ((data === '\x1b' || data === '\x03') && (t.state === 'working' || t.state === 'asking')) {
-      this.set(id, t, 'idle', false);
-      t.interrupted = true;
-    }
+    if ((data === '\x1b' || data === '\x03') && (t.state === 'working' || t.state === 'asking')) this.doubt(id, t);
+  }
+
+  /**
+   * Escape may have interrupted Claude, or only closed a menu, and no hook says which. So look for proof:
+   * the note Claude leaves in its transcript, or its screen, which moves all the time it works, falling still.
+   */
+  doubt(id, t) {
+    clearInterval(t.doubting);
+    const from = sizeOf(t.transcript);
+    const began = Date.now();
+    t.heard = began;
+    t.doubting = setInterval(() => {
+      const noted = readFrom(t.transcript, from).includes('[Request interrupted by user');
+      if (noted || Date.now() - t.heard > 2500) {
+        this.set(id, t, 'idle', t.forming ? 'paused' : undefined);
+        // Without the note this is only likely, so a tool result may still overrule it.
+        t.interrupted = !noted;
+      } else if (Date.now() - began > 10_000) clearInterval(t.doubting); // it is plainly still at work
+    }, 150);
   }
 
   resize(id, cols, rows) { this.all.get(id)?.pty.resize(cols, rows); }
@@ -88,16 +113,23 @@ class Terminals {
     this.changed();
   }
 
+  /** The app arrived, or its place was closed. */
+  formed(id) { const t = this.all.get(id); if (t) t.forming = false; }
+
   close(id) {
     const t = this.all.get(id);
     this.all.delete(id);
+    clearInterval(t?.doubting);
     t?.pty.kill();
   }
 
   closeAll() { for (const id of [...this.all.keys()]) this.close(id); }
 
+  /** forming: true makes room for an app, 'paused' holds it, false gives it back, undefined leaves it be. */
   set(id, t, state, forming, ask) {
+    clearInterval(t.doubting);
     t.state = state;
+    if (forming !== undefined) t.forming = forming;
     t.interrupted = false;
     this.send('claude', { id, state, forming, ask });
   }
@@ -107,6 +139,8 @@ class Terminals {
     const t = this.all.get(id);
     if (!t) return;
     const name = e.hook_event_name;
+    const known = !t.live || t.live === e.session_id;
+    if (known && e.transcript_path) t.transcript = e.transcript_path;
     if (name === 'SessionStart') {
       // A claude started by Claude itself reports here too; the first session owns the tile.
       if (t.live && t.live !== e.session_id && e.source === 'startup') return;
@@ -120,12 +154,12 @@ class Terminals {
     if (name === 'UserPromptSubmit') {
       t.session = e.session_id; // only a session with a prompt can be resumed
       const prompt = e.prompt || '';
-      this.set(id, t, 'working', wantsApp(prompt), prompt.replace(/^\/ion\s*/, '').slice(0, 160));
+      this.set(id, t, 'working', !!t.forming || wantsApp(prompt), prompt.replace(/^\/ion(:ion)?\s*/, '').slice(0, 160));
       this.changed();
     } else if (name === 'PermissionRequest' || (name === 'Notification' && e.notification_type === 'permission_prompt')) {
       if (t.state === 'working') this.set(id, t, 'asking');
     } else if (name === 'PostToolUse') {
-      if (t.state === 'asking' || t.interrupted) this.set(id, t, 'working');
+      if (t.state === 'asking' || t.interrupted) this.set(id, t, 'working', t.forming ? true : undefined);
     } else if (name === 'Stop') {
       this.set(id, t, 'done', false);
     } else if (name === 'Notification' && e.notification_type === 'idle_prompt') {

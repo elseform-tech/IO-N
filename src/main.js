@@ -127,6 +127,7 @@ on('term:write', ({ id, data }) => terminals.write(id, data));
 on('term:resize', ({ id, cols, rows }) => terminals.resize(id, cols, rows));
 on('term:dir', ({ id, dir }) => terminals.moved(id, dir));
 on('term:agent', ({ id, agent }) => terminals.ran(id, agent));
+on('term:formed', ({ id }) => terminals.formed(id));
 on('term:close', ({ id }) => { terminals.close(id); save(); });
 on('app:open', ({ id }) => apps.open(apps.need(id)));
 on('app:close', ({ id }) => { const a = apps.all.get(id); if (a) apps.close(a); });

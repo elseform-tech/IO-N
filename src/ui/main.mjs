@@ -190,13 +190,14 @@ function openTerm({ agent: who, dir, board: b = now }) {
 
 function openForming(origin, ask) {
   const id = `f-${origin}`;
-  if (tiles.has(id) || !tiles.has(origin)) return;
+  if (tiles.has(id)) { tiles.get(id).body.resume(); return; }
+  if (!tiles.has(origin)) return;
   const b = tiles.get(origin).board;
   const { tiles: rects } = measure(b);
   const at = L.hostFor(rects, isApp, origin);
   const tile = makeTile(b, id, 'forming', tiles.get(origin).dir);
   join(b, id, at, L.sideFor(rects.get(at)));
-  tile.body = new Forming(tile.fill, ask);
+  tile.body = new Forming(tile.fill, ask, () => closeTile(id));
   draw(b);
 }
 
@@ -204,6 +205,7 @@ function endForming(origin) {
   const t = tiles.get(`f-${origin}`);
   if (!t || t.landing) return;
   t.body.end();
+  host.call('term:formed', { id: origin });
   dropTile(t.id);
 }
 
@@ -220,6 +222,7 @@ function showApp({ app, origin }) {
   } else if (seed && !seed.landing) {
     // The waiting tile becomes the app: particles draw its icon, then it appears.
     seed.landing = true;
+    host.call('term:formed', { id: origin });
     tiles.delete(seed.id);
     b.tree = L.replace(b.tree, seed.id, { id: app.id });
     const particles = seed.body;
@@ -542,7 +545,8 @@ host.on('claude', ({ id, state, forming, ask }) => {
   const watching = now?.focus === id && document.hasFocus();
   if (state === 'done' && t.state !== 'done') face.feel('glad');
   setState(t, state === 'done' && watching ? 'idle' : state);
-  if (forming) openForming(id, ask);
+  if (forming === 'paused') tiles.get(`f-${id}`)?.body.pause();
+  else if (forming) openForming(id, ask);
   else if (forming === false) endForming(id);
   map.redraw();
 });

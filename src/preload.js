@@ -1,7 +1,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const CALLS = ['init', 'layout', 'agents', 'agent', 'agent:menu', 'folder', 'recent', 'isdir', 'shoot', 'shots', 'link', 'quit',
-  'term:start', 'term:write', 'term:resize', 'term:dir', 'term:agent', 'term:close',
+  'term:start', 'term:write', 'term:resize', 'term:dir', 'term:agent', 'term:formed', 'term:close',
   'app:open', 'app:close', 'app:approve', 'app:error', 'app:delete', 'app:link'];
 const EVENTS = ['do', 'project', 'agent', 'switch', 'goto', 'claude', 'feed', 'term:data', 'term:exit', 'app:show', 'app:hide', 'app:gone'];
 contextBridge.exposeInMainWorld('host', {
