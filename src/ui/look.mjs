@@ -1,0 +1,65 @@
+// Colour from folders, and the icons.
+
+/** A steady hue for a folder, skipping the olives, which turn to mud this dark. */
+export function hueOf(dir) {
+  let h = 2166136261;
+  for (const c of dir) h = Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0;
+  return (135 + (h % 300)) % 360;
+}
+
+const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+function rgb(l, c, h) {
+  pen.fillStyle = `oklch(${l} ${c} ${h})`;
+  pen.fillRect(0, 0, 1, 1);
+  return `#${[...pen.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Terminal colours: the folder's own ink, with the sixteen ANSI colours leaning slightly towards it. */
+export function terminalTheme(h) {
+  const pair = (hue, c = 0.115) => [rgb(0.75, c, hue), rgb(0.85, c * 0.9, hue)];
+  const [red, brightRed] = pair(22, 0.135);
+  const [green, brightGreen] = pair(150);
+  const [yellow, brightYellow] = pair(85);
+  const [blue, brightBlue] = pair(255);
+  const [magenta, brightMagenta] = pair(320);
+  const [cyan, brightCyan] = pair(200);
+  return {
+    background: rgb(0.25, 0.048, h), foreground: rgb(0.93, 0.022, h), cursor: rgb(0.9, 0.115, h + 55), cursorAccent: rgb(0.25, 0.048, h),
+    selectionBackground: rgb(0.42, 0.06, h), scrollbarSliderBackground: rgb(0.32, 0.04, h), scrollbarSliderHoverBackground: rgb(0.4, 0.04, h), scrollbarSliderActiveBackground: rgb(0.45, 0.04, h),
+    overviewRulerBorder: rgb(0.25, 0.048, h),
+    black: rgb(0.2, 0.03, h), brightBlack: rgb(0.62, 0.035, h), white: rgb(0.86, 0.02, h), brightWhite: rgb(0.98, 0.01, h),
+    red, brightRed, green, brightGreen, yellow, brightYellow, blue, brightBlue, magenta, brightMagenta, cyan, brightCyan,
+  };
+}
+
+export const ICON = {
+  claude: 'M12 3v6M12 15v6M3 12h6M15 12h6M5.6 5.6l4.3 4.3M14.1 14.1l4.3 4.3M18.4 5.6l-4.3 4.3M9.9 14.1l-4.3 4.3',
+  shell: 'M5 6l6 6-6 6M13 18h6',
+  folder: 'M3 18.5v-12a1 1 0 0 1 1-1h5l2.5 3H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z',
+  close: 'M6 6l12 12M18 6L6 18',
+  run: 'M8 5l11 7-11 7z',
+  every: 'M20 12a8 8 0 1 1-2.6-5.9M20 3v4h-4',
+};
+
+/** Apps without a drawn icon get an atom of their own: an orbit tilted by their id. */
+export function glyphOf(app) {
+  if (app.glyph) return app.glyph;
+  const a = (hueOf(app.id) * Math.PI) / 180;
+  const x = Math.cos(a) * 9;
+  const y = Math.sin(a) * 9;
+  const n = (v) => (12 + v).toFixed(2);
+  const tilt = hueOf(app.id);
+  return `M${n(-x)} ${n(-y)}A9 4 ${tilt} 1 0 ${n(x)} ${n(y)}A9 4 ${tilt} 1 0 ${n(-x)} ${n(-y)}M12 11.9v.2`;
+}
+
+export function icon(d, size = 16) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', size);
+  svg.setAttribute('height', size);
+  svg.setAttribute('aria-hidden', 'true');
+  const p = document.createElementNS(svg.namespaceURI, 'path');
+  p.setAttribute('d', d);
+  svg.append(p);
+  return svg;
+}

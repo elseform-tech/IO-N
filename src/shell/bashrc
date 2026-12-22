@@ -1,0 +1,31 @@
+# Ion: run the user's own startup files, then attach Ion to claude in this shell.
+case "$OSTYPE" in
+  darwin*) # macOS terminals open login shells
+    [ -r /etc/profile ] && . /etc/profile
+    for _ion_f in ~/.bash_profile ~/.bash_login ~/.profile; do [ -r "$_ion_f" ] && { . "$_ion_f"; break; }; done ;;
+  *)
+    [ -r /etc/bash.bashrc ] && . /etc/bash.bashrc
+    [ -r ~/.bashrc ] && . ~/.bashrc ;;
+esac
+unset _ion_f
+
+# Keep whatever the user's `claude` is (alias, function or program) and call it with Ion attached.
+if _ion_a=$(alias claude 2>/dev/null); then
+  eval "_ion_a=${_ion_a#alias claude=}"
+  unalias claude
+  case "$_ion_a" in claude*) _ion_a="command $_ion_a" ;; esac
+  eval "_ion_claude() { $_ion_a \"\$@\"; }"
+elif declare -F claude >/dev/null; then
+  eval "_ion_claude() $(declare -f claude | tail -n +2)"
+else
+  _ion_claude() { command claude "$@"; }
+fi
+unset _ion_a
+. "${ION_RC%/*}/claude.sh"
+
+_ion_cwd() { [ "$PWD" = "$_ion_pwd" ] || { _ion_pwd=$PWD; printf '\e]7;%s\a' "$PWD"; }; }
+PROMPT_COMMAND="_ion_cwd${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
+if [ -n "$ION_FIRST" ]; then
+  _ion_first=$ION_FIRST; unset ION_FIRST
+  _ion_cwd; eval "$_ion_first"; unset _ion_first
+fi

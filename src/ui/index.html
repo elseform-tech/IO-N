@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ion</title>
+<link rel="stylesheet" href="vendor/xterm.css">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="main.mjs"></script>
+</head>
+<body>
+<header>
+  <nav id="centre"><div id="map" role="group" aria-label="Window map"></div><div id="shelf" role="group" aria-label="Apps put away"></div></nav>
+  <div id="tools">
+    <button id="new-claude" aria-label="New Claude"></button>
+    <button id="new-shell" aria-label="New terminal"></button>
+    <button id="folders" aria-label="Open Claude in a folder"></button>
+  </div>
+</header>
+<main id="stage"><div id="ion" aria-hidden="true"></div></main>
+</body>
+</html>

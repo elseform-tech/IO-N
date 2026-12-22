@@ -1,0 +1,111 @@
+@font-face { font-family: "Commit Mono"; font-weight: 400; src: url(vendor/400.woff2); }
+@font-face { font-family: "Commit Mono"; font-weight: 700; src: url(vendor/700.woff2); }
+
+/* A room dyed by its folder: --h is the hue, set on the page and again on every tile. */
+@property --h { syntax: "<number>"; inherits: true; initial-value: 220; }
+:root, .tile, .piece {
+  --gutter: oklch(.165 .034 var(--h));
+  --surface: oklch(.25 .048 var(--h));
+  --raised: oklch(.32 .042 var(--h));
+  --faint: oklch(.4 .042 var(--h));
+  --dim: oklch(.7 .04 var(--h));
+  --ink: oklch(.93 .022 var(--h));
+  --light: oklch(.9 .115 calc(var(--h) + 55));
+  --ember: oklch(.76 .15 48);
+}
+:root {
+  color-scheme: dark;
+  --glide: cubic-bezier(.3, .9, .25, 1);
+  --settle: cubic-bezier(.34, 1.45, .5, 1);
+  transition: --h .7s var(--glide);
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; user-select: none; }
+body { background: var(--gutter); color: var(--ink); font: 13px/1.6 "Commit Mono", monospace; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; }
+:focus-visible { outline: 1.5px solid var(--light); outline-offset: 2px; }
+svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- top edge ---------- */
+header { position: fixed; inset: 0 0 auto; height: 38px; z-index: 5; -webkit-app-region: drag; }
+header button, #map { -webkit-app-region: no-drag; }
+#centre { position: absolute; left: 50%; top: 0; height: 38px; }
+#tools { position: absolute; right: calc(100vw - env(titlebar-area-width, 100vw) - env(titlebar-area-x, 0px) + 8px); top: 5px; display: flex; }
+#tools button, #shelf button { width: 30px; height: 28px; display: grid; place-items: center; color: var(--dim); border-radius: 6px; transition: color .15s, transform .15s var(--settle); }
+#tools button:hover, #shelf button:hover { color: var(--light); }
+#tools button:active, #shelf button:active { transform: scale(.86); }
+#shelf { position: absolute; top: 5px; display: flex; max-width: 26vw; overflow: hidden; }
+#shelf button { color: var(--faint); }
+
+/* ---------- the map: a picture of the window that is also its controls ---------- */
+#map { position: absolute; transform: translateX(-50%); top: 9px; transition: width .32s var(--glide), height .32s var(--glide), top .32s var(--glide); }
+#map::before { content: ""; position: absolute; inset: -9px -14px; } /* easier to reach */
+#map.open { top: 12px; z-index: 9; }
+#map.open::before { inset: -12px; background: var(--gutter); border-radius: 16px; box-shadow: 0 18px 60px oklch(.08 .02 var(--h) / .75); }
+.piece { position: absolute; border-radius: 2px; background: var(--faint); overflow: hidden; transition: left .28s var(--glide), top .28s var(--glide), width .28s var(--glide), height .28s var(--glide), background .2s, opacity .2s; }
+.piece.on { background: var(--light); }
+.piece.asking { background: var(--ember); }
+.piece.working { animation: breathe 2.4s ease-in-out infinite; }
+#map.open .piece { border-radius: 6px; background: var(--surface); animation: none; cursor: grab; }
+#map.open .piece.on { outline: 1.5px solid var(--light); outline-offset: 1.5px; }
+#map.open .piece.asking { outline: 1.5px solid var(--ember); outline-offset: 1.5px; }
+#map.open .piece.held { z-index: 2; cursor: grabbing; opacity: .92; transition: none; box-shadow: 0 10px 30px oklch(.08 .02 var(--h) / .7); }
+#map .piece.leaving { opacity: .25; }
+.piece canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: left top; opacity: 0; transition: opacity .2s; }
+#map.open .piece canvas { opacity: 1; }
+.piece .x { position: absolute; right: 4px; top: 4px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--gutter); color: var(--ink); opacity: 0; visibility: hidden; }
+#map.open .piece:hover .x, #map.open .piece:focus-within .x { opacity: 1; visibility: visible; }
+.piece .x:hover { color: var(--light); }
+
+/* ---------- tiles ---------- */
+#stage { position: fixed; inset: 38px 8px 8px; }
+.tile { position: absolute; background: var(--surface); border-radius: 9px; transition: left .34s var(--glide), top .34s var(--glide), width .34s var(--glide), height .34s var(--glide), --h .7s var(--glide), opacity .2s; }
+#stage.sizing .tile, #stage.still .tile, #stage.sizing #ion { transition: none; }
+#stage.sizing iframe { pointer-events: none; }
+.tile.born { animation: born .4s var(--glide); }
+.tile.zoomed { z-index: 3; }
+.tile > .fill { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
+.tile iframe { width: 100%; height: 100%; border: 0; color-scheme: dark; transition: opacity .5s; }
+.tile .xterm { height: 100%; padding: 12px 8px 8px 14px; }
+
+.term .xterm-viewport { background: transparent !important; }
+
+/* Claude's state lives on the tile's top edge. */
+.edge { position: absolute; left: 12px; right: 12px; top: -5px; height: 2px; border-radius: 1px; opacity: 0; transition: opacity .4s; overflow: hidden; pointer-events: none; }
+.edge.working { opacity: 1; }
+.edge.working::after { content: ""; position: absolute; inset: 0; width: 28%; background: linear-gradient(90deg, transparent, var(--dim), transparent); animation: sweep 2.8s cubic-bezier(.5, 0, .5, 1) infinite; }
+.edge.asking { opacity: 1; background: var(--ember); }
+.edge.done { opacity: 1; background: var(--dim); }
+
+.seam { position: absolute; z-index: 2; touch-action: none; }
+.seam.x { cursor: col-resize; } .seam.y { cursor: row-resize; }
+
+/* The ion: one light, always on the tile that is listening. */
+#ion { position: absolute; z-index: 4; width: 30px; height: 2px; border-radius: 1px; background: var(--light); box-shadow: 0 0 10px 1px var(--light); pointer-events: none; opacity: 0; }
+#ion.lit { opacity: 1; }
+
+/* What an app wants to run, and one way to let it. */
+.gate { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: safe center; gap: 30px; padding: 28px clamp(20px, 9%, 72px); overflow: auto; background: var(--surface); border-radius: inherit; user-select: text; }
+.gate > svg { width: 44px; height: 44px; stroke-width: 1.1; color: var(--light); flex: none; }
+.gate ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.gate li { display: grid; grid-template-columns: 1fr auto; gap: 4px 18px; align-items: start; }
+.gate .dir { grid-column: 1 / -1; color: var(--dim); }
+.gate code { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.gate code::before { content: "$ "; color: var(--light); }
+.gate .every { display: flex; align-items: center; gap: 6px; color: var(--dim); white-space: nowrap; }
+.gate .every svg { width: 13px; height: 13px; }
+.gate .acts { display: flex; gap: 14px; flex: none; }
+.gate .acts button { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; color: var(--dim); transition: transform .2s var(--settle), color .15s; }
+.gate .acts button:hover { transform: scale(1.08); color: var(--ink); }
+.gate .acts .run { background: var(--light); color: var(--gutter); }
+.gate .acts .run:hover { color: var(--gutter); }
+.gate .acts svg { width: 18px; height: 18px; }
+.gate .run svg { fill: currentColor; }
+
+@keyframes born { from { opacity: 0; transform: scale(.985); } }
+@keyframes breathe { 50% { opacity: .45; } }
+@keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(360%); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+  .edge.working::after { width: 100%; background: var(--dim); animation: none; }
+}

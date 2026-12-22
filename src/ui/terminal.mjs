@@ -1,0 +1,74 @@
+import { Terminal } from './vendor/xterm.mjs';
+import { FitAddon } from './vendor/fit.mjs';
+import { WebglAddon } from './vendor/webgl.mjs';
+import { WebLinksAddon } from './vendor/links.mjs';
+import { terminalTheme } from './look.mjs';
+
+const { host } = window;
+let fontSize = Number(localStorage.getItem('size')) || 13;
+const open = new Set();
+
+export function scaleText(step) {
+  fontSize = step ? Math.min(24, Math.max(9, fontSize + step)) : 13;
+  localStorage.setItem('size', fontSize);
+  for (const t of open) { t.term.options.fontSize = fontSize; t.fitSoon(); }
+}
+
+/** A shell in a tile. onDir runs when the shell changes folder. */
+export class TermTile {
+  constructor({ id, el, dir, claude, session, hue, onDir }) {
+    this.id = id;
+    this.el = el;
+    const openLink = (_e, url) => host.call('link', { url });
+    this.term = new Terminal({
+      fontFamily: '"Commit Mono", monospace', fontSize, lineHeight: 1.22, theme: terminalTheme(hue), cursorStyle: 'bar', cursorWidth: 2,
+      cursorInactiveStyle: 'none', scrollback: 10_000, macOptionIsMeta: true, allowProposedApi: true, linkHandler: { activate: openLink },
+    });
+    this.fit = new FitAddon();
+    this.term.loadAddon(this.fit);
+    this.term.loadAddon(new WebLinksAddon(openLink));
+    this.term.open(el);
+    try {
+      const gl = new WebglAddon();
+      gl.onContextLoss(() => gl.dispose());
+      this.term.loadAddon(gl);
+    } catch { /* the DOM renderer still works */ }
+    this.term.parser.registerOscHandler(7, (path) => { if (path.startsWith('/')) onDir(path); return true; });
+    this.term.onData((data) => host.call('term:write', { id, data }));
+    this.start = { id, dir, claude, session };
+    this.observer = new ResizeObserver(() => this.fitSoon());
+    this.observer.observe(el);
+    el.addEventListener('dragover', (e) => e.preventDefault());
+    el.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const paths = [...e.dataTransfer.files].map((f) => `'${host.pathOf(f).replaceAll("'", "'\\''")}'`);
+      if (paths.length) this.term.paste(`${paths.join(' ')} `);
+    });
+    open.add(this);
+  }
+
+  // Tiles glide to their size; wait for them to land so the shell only redraws once.
+  fitSoon() {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      if (!this.el.clientWidth || !this.el.clientHeight) return;
+      this.fit.fit();
+      const size = { cols: this.term.cols, rows: this.term.rows };
+      if (this.start) {
+        host.call('term:start', { ...this.start, ...size });
+        this.start = null;
+      } else host.call('term:resize', { id: this.id, ...size });
+    }, 90);
+  }
+
+  tint(hue) { this.term.options.theme = terminalTheme(hue); }
+  write(data) { this.term.write(data); }
+  focus() { this.term.focus(); }
+  dispose() {
+    open.delete(this);
+    clearTimeout(this.timer);
+    this.observer.disconnect();
+    this.term.dispose();
+    host.call('term:close', { id: this.id });
+  }
+}

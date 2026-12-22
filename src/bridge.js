@@ -1,0 +1,49 @@
+// A private HTTP socket that Claude's hooks and the MCP server talk to.
+const fs = require('node:fs');
+const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
+
+const TOOLS = ['create', 'update', 'open', 'close', 'get'].map((v) => `${v}_ion_app`).concat('list_ion_apps');
+const EVENTS = ['SessionStart', 'UserPromptSubmit', 'PermissionRequest', 'PostToolUse', 'Notification', 'Stop', 'SessionEnd'];
+
+function openBridge({ onHook, onCall }) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ion-')); // mode 0700: only this user can reach the socket
+  const socket = path.join(dir, 's');
+  const mcp = path.join(dir, 'mcp.json');
+  const settings = path.join(dir, 'settings.json');
+
+  fs.writeFileSync(mcp, JSON.stringify({ mcpServers: { ion: {
+    type: 'stdio', command: process.execPath, args: [path.join(__dirname, 'agent/mcp.mjs')],
+    env: { ELECTRON_RUN_AS_NODE: '1' },
+  } } }));
+  const command = 'curl -s -m 2 --unix-socket "$ION_SOCKET" --data-binary @- "http://ion/hook?tile=$ION_TILE" >/dev/null 2>&1 || true';
+  fs.writeFileSync(settings, JSON.stringify({
+    hooks: Object.fromEntries(EVENTS.map((e) => [e, [{ hooks: [{ type: 'command', command, async: true }] }]])),
+  }));
+
+  const server = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      const url = new URL(req.url, 'http://ion');
+      try {
+        const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        if (url.pathname === '/hook') { onHook(url.searchParams.get('tile'), body); res.end(); return; }
+        if (!TOOLS.includes(body.method)) throw new Error(`Unknown tool ${body.method}`);
+        res.end(JSON.stringify({ result: onCall(body.method, body.params || {}, body.tile) }));
+      } catch (e) { res.end(JSON.stringify({ error: e.message })); }
+    });
+  });
+  server.listen(socket);
+
+  return {
+    env: {
+      ION_SOCKET: socket, ION_MCP: mcp, ION_SETTINGS: settings, ION_AGENT: path.join(__dirname, 'agent'),
+      ION_TOOLS: TOOLS.map((t) => `mcp__ion__${t}`).join(','),
+    },
+    close() { server.close(); fs.rmSync(dir, { recursive: true, force: true }); },
+  };
+}
+
+module.exports = { openBridge };
