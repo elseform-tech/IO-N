@@ -1,4 +1,4 @@
-# Ion: run the user's own startup files, then attach Ion to claude in this shell.
+# Ion: run the user's own startup files, then attach Ion to the agents in this shell.
 case "$OSTYPE" in
   darwin*) # macOS terminals open login shells
     [ -r /etc/profile ] && . /etc/profile
@@ -9,19 +9,21 @@ case "$OSTYPE" in
 esac
 unset _ion_f
 
-# Keep whatever the user's `claude` is (alias, function or program) and call it with Ion attached.
-if _ion_a=$(alias claude 2>/dev/null); then
-  eval "_ion_a=${_ion_a#alias claude=}"
-  unalias claude
-  case "$_ion_a" in claude*) _ion_a="command $_ion_a" ;; esac
-  eval "_ion_claude() { $_ion_a \"\$@\"; }"
-elif declare -F claude >/dev/null; then
-  eval "_ion_claude() $(declare -f claude | tail -n +2)"
-else
-  _ion_claude() { command claude "$@"; }
-fi
-unset _ion_a
-. "${ION_RC%/*}/claude.sh"
+# Keep whatever each command is for the user (alias, function or program) and call it with Ion attached.
+for _ion_n in claude codex opencode; do
+  if _ion_a=$(alias "$_ion_n" 2>/dev/null); then
+    eval "_ion_a=${_ion_a#alias "$_ion_n"=}"
+    unalias "$_ion_n"
+    case "$_ion_a" in "$_ion_n"*) _ion_a="command $_ion_a" ;; esac
+    eval "_ion_$_ion_n() { $_ion_a \"\$@\"; }"
+  elif declare -F "$_ion_n" >/dev/null; then
+    eval "_ion_$_ion_n() $(declare -f "$_ion_n" | tail -n +2)"
+  else
+    eval "_ion_$_ion_n() { command $_ion_n \"\$@\"; }"
+  fi
+done
+unset _ion_a _ion_n
+. "${ION_RC%/*}/agents.sh"
 
 _ion_cwd() { [ "$PWD" = "$_ion_pwd" ] || { _ion_pwd=$PWD; printf '\e]7;%s\a' "$PWD"; }; }
 PROMPT_COMMAND="_ion_cwd${PROMPT_COMMAND:+; $PROMPT_COMMAND}"

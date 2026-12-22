@@ -1,33 +1,38 @@
 # Ion
 
-A quiet tiling workspace for Claude Code. Type `/ion` and what you want to see; Claude builds it as a small live app beside the terminal.
+A quiet tiling workspace for coding agents. Type `/ion` and what you want to see; the agent builds it as a small live app beside the terminal.
 
     npm install
     npm start        # run from source
     npm run pack     # Ion.app (or an unpacked Linux build) in release/
     npm run dist     # dmg or AppImage
-    npm test         # tiling
-    npm run test:app # drives the real window
+    npm test         # tiling, and when to make room for an app
+    npm run test:app # drives real windows, side by side
 
 ## How it behaves
 
-- The picture at the top centre is the window. Hover to enlarge it, click a piece to focus it, drag a piece to rearrange, drag it out or press its cross to close it.
-- Closed apps wait beside the picture as their own icons. Right-click one to delete it; deleted apps go to `trash/` in the data folder.
-- A folder's colour is its identity. `cd` changes it. The folder icon opens Claude somewhere else.
+- There is no default project. The first screen asks who builds (Claude Code, Codex, OpenCode or a plain terminal) and where. A missing agent can be installed there: its official install command is shown, and runs only when you press run.
+- A project is a folder with its own board of tiles. Hold `Ctrl` and tap `Tab` to look through projects, latest first, and let go to land. `Cmd+P` or the icon at the right opens the same row and keeps it open. Projects out of sight keep running.
+- Ion's face at the top left is an n with an I and an O for eyes. It works when an agent works and turns amber when one is asking, in any project; press it to go there.
+- The picture at the top centre is the board. Hover to enlarge it, click a piece to focus it, drag a piece to rearrange, drag it out or press its cross to close it.
+- Every app is under the apps icon (`Cmd+E`), with its name. Type to narrow the list. The bin deletes an app permanently, after a second press.
+- Asking for an app makes room for it at once, with what you asked for and a running clock, until the app lands there. With Codex and OpenCode the app appears only when it is ready, as they do not report prompts to Ion.
+- A folder's colour is its identity. `cd` changes it.
 - The bright line marks the tile that is listening. A line sweeping along a tile means Claude is working there, amber means it is asking, and a steady line means it has finished.
-- Tiles, apps and Claude conversations return after a restart.
+- Projects, tiles, apps and Claude conversations return after a restart. A project's terminals start when you first visit it. Codex and OpenCode start afresh.
 - Keyboard shortcuts are in the menu bar.
 
 ## How it works
 
 - `src/main.js` window, menu, wiring
 - `src/terminals.js` shells, and Claude's state from its hooks
+- `src/agents.js` the agents Ion knows, whether they are installed, and how to install them
 - `src/apps.js` app storage, sandbox, and approved commands on a timer
 - `src/bridge.js` the private socket, and the per-session MCP and hook settings
-- `src/shell/` runs your own zsh or bash files, then attaches Ion to `claude`; global config is never changed
+- `src/shell/` runs your own zsh or bash files, then attaches Ion to `claude`, `codex` and `opencode`; global config is never changed
 - `src/agent/` the MCP server, the `/ion` command, and `design.md`, the design language apps follow
-- `src/ui/` the interface, with its own tiling in `layout.mjs`
+- `src/ui/` the interface, with its own tiling in `layout.mjs`, projects in `switcher.mjs`, live previews in `mini.mjs` and the face in `brand.mjs`
 
 Apps have no network or file access. The commands that feed them run only after the user presses run, and any change to them asks again.
 
-Data lives in `~/Library/Application Support/ion-workspace` or `~/.config/ion-workspace`. `prototype/` is the earlier throwaway version.
+Data lives in `~/Library/Application Support/ion-workspace` or `~/.config/ion-workspace`.

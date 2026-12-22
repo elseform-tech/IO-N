@@ -3,6 +3,8 @@ import { ICON, glyphOf, icon } from './look.mjs';
 const { host } = window;
 const h = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const plain = /^[\w./:=,@%+-]+$/;
+// Characters that are invisible, or that reorder text, are spelled out so a command cannot look like another.
+const honest = (s) => s.replace(/[^\x20-\x7e]/gu, (c) => (/[\p{L}\p{N}\p{P}\p{S}]/u.test(c) ? c : `\\u{${c.codePointAt(0).toString(16)}}`));
 const pace = (s) => (s < 90 ? `${s}s` : s < 5400 ? `${Math.round(s / 60)}m` : `${Math.round(s / 3600)}h`);
 
 /** A sandboxed app in a tile. */
@@ -39,8 +41,8 @@ export class AppTile {
     return h('div', { className: 'gate' },
       icon(glyphOf(app)),
       h('ol', {}, ...app.feeds.map((f, i) => h('li', {},
-        ...(i ? [] : [h('span', { className: 'dir', textContent: dir })]),
-        h('code', { textContent: f.command.map((c) => (plain.test(c) ? c : JSON.stringify(c))).join(' ') }),
+        ...(i ? [] : [h('span', { className: 'dir', textContent: honest(dir) })]),
+        h('code', { textContent: honest(f.command.map((c) => (plain.test(c) ? c : JSON.stringify(c))).join(' ')) }),
         h('span', { className: 'every' }, icon(ICON.every), pace(f.every))))),
       h('div', { className: 'acts' }, run, no));
   }
