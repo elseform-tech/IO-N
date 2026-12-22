@@ -9,7 +9,7 @@ claude() {
 }
 
 # Tells the tile which agent is running in it, then that it has ended.
-_ion_ran() { printf '\e]7777;%s\a' "$1"; }
+_ion_ran() { printf '\e]7777;%s;%s\a' "$_ion_key" "$1"; }
 
 codex() {
   local r

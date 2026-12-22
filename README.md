@@ -12,7 +12,7 @@ A quiet tiling workspace for coding agents. Type `/ion` and what you want to see
 ## How it behaves
 
 - There is no default project. The first screen asks who builds (Claude Code, Codex, OpenCode or a plain terminal) and where. A missing agent can be installed there: its official install command is shown, and runs only when you press run.
-- A project is a folder with its own board of tiles. Hold `Ctrl` and tap `Tab` to look through projects, latest first, and let go to land. `Cmd+P` or the icon at the right opens the same row and keeps it open. Projects out of sight keep running.
+- A project is a folder with its own board of tiles. Hold `Ctrl` and tap `Tab` to look through projects, latest first, and let go to land. `Cmd+1` to `Cmd+9` go straight to a project, in the order they were opened. `Cmd+P` or the icon at the right opens the same row and keeps it open. Projects out of sight keep running.
 - Ion's face at the top left is an n with an I and an O for eyes. It works when an agent works and turns amber when one is asking, in any project; press it to go there.
 - The picture at the top centre is the board. Hover to enlarge it, click a piece to focus it, drag a piece to rearrange, drag it out or press its cross to close it.
 - Every app is under the apps icon (`Cmd+E`), with its name. Type to narrow the list. The bin deletes an app permanently, after a second press.

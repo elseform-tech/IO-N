@@ -1,4 +1,5 @@
 # Ion: run the user's own startup files, then attach Ion to the agents in this shell.
+_ion_key=$ION_KEY; unset ION_KEY # proves to the tile that a message is from here; programs never see it
 case "$OSTYPE" in
   darwin*) # macOS terminals open login shells
     [ -r /etc/profile ] && . /etc/profile
@@ -25,7 +26,7 @@ done
 unset _ion_a _ion_n
 . "${ION_RC%/*}/agents.sh"
 
-_ion_cwd() { [ "$PWD" = "$_ion_pwd" ] || { _ion_pwd=$PWD; printf '\e]7;%s\a' "$PWD"; }; }
+_ion_cwd() { [ "$PWD" = "$_ion_pwd" ] || { _ion_pwd=$PWD; printf '\e]7;%s;%s\a' "$_ion_key" "$PWD"; }; }
 PROMPT_COMMAND="_ion_cwd${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
 if [ -n "$ION_FIRST" ]; then
   _ion_first=$ION_FIRST; unset ION_FIRST

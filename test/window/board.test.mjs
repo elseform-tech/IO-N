@@ -62,6 +62,11 @@ test('board: the map follows, seams, colour, restart', async (t) => {
   await w.keyboard.type('cd /usr\n');
   await until('new hue', async () => (await hue()) !== h1);
   await wait(900); await snap('hue');
+  // A program cannot pretend to be the shell.
+  const h2 = await hue();
+  await w.keyboard.type("printf '\\e]7;/tmp\\a\\e]7;x;/tmp\\a'; env | grep -c ION_KEY\n");
+  await wait(900);
+  assert.equal(await hue(), h2);
 
   const count = await w.locator('.tile').count();
   await wait(700);

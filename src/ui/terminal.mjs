@@ -29,10 +29,13 @@ export class TermTile {
     this.term.loadAddon(new WebLinksAddon(openLink));
     this.term.open(el);
     this.wake();
-    this.term.parser.registerOscHandler(7, (path) => { if (path.startsWith('/')) onDir(path); return true; });
-    this.term.parser.registerOscHandler(7777, (name) => { onAgent?.(name || null); return true; });
+    // Only Ion's part of the shell holds this key, so text printed by a program cannot pose as the shell.
+    const key = crypto.randomUUID();
+    const trusted = (said) => (said.startsWith(`${key};`) ? said.slice(key.length + 1) : null);
+    this.term.parser.registerOscHandler(7, (said) => { const path = trusted(said); if (path?.startsWith('/')) onDir(path); return true; });
+    this.term.parser.registerOscHandler(7777, (said) => { const name = trusted(said); if (name !== null) onAgent?.(name || null); return true; });
     this.term.onData((data) => host.call('term:write', { id, data }));
-    this.start = { id, dir, agent, session, install };
+    this.start = { id, dir, agent, session, install, key };
     this.observer = new ResizeObserver(() => this.fitSoon());
     this.observer.observe(el);
     el.addEventListener('dragover', (e) => e.preventDefault());

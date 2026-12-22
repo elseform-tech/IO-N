@@ -27,9 +27,9 @@ class Terminals {
     this.shell = pickShell();
   }
 
-  start({ id, dir, agent, session, install, cols, rows }) {
+  start({ id, dir, agent, session, install, key, cols, rows }) {
     const cwd = isDir(dir) ? dir : os.homedir();
-    const env = { ...process.env, ...this.env, ION_TILE: id, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'ion' };
+    const env = { ...process.env, ...this.env, ION_TILE: id, ION_KEY: key, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'ion' };
     for (const k of ['CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_SSE_PORT', 'ELECTRON_RUN_AS_NODE', 'INIT_CWD']) delete env[k];
     env.ION_OPENCODE = JSON.stringify({ mcp: { ion: {
       type: 'local', command: [env.ION_NODE, env.ION_MCP_SCRIPT],
@@ -44,7 +44,7 @@ class Terminals {
       args = ['-lc', AGENTS[install].install]; // only ever a command from our own list, shown before it runs
     } else if (path.basename(this.shell) === 'zsh') {
       Object.assign(env, { ZDOTDIR: shellDir, ION_SHELL_DIR: shellDir, ION_USER_ZDOTDIR: process.env.ZDOTDIR || os.homedir() });
-      args = first ? ['-lic', `${first}; ZDOTDIR="$ION_SHELL_DIR" exec "$0" -li`, this.shell] : ['-li'];
+      args = first ? ['-lic', `${first}; ION_KEY="$_ion_key" ZDOTDIR="$ION_SHELL_DIR" exec "$0" -li`, this.shell] : ['-li'];
     } else {
       const rc = path.join(shellDir, 'bashrc');
       env.ION_RC = rc;
