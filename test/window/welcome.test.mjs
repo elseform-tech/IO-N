@@ -36,9 +36,10 @@ case "$1" in --version) echo 2.1.9 ;; auth) [ -f ${bin}/signed ] && echo '{"logg
   await until('it looks like Codex', () => w.locator('.likeness.codex').count());
   await until('codex is asked in words', async () => await typed() === 'make an Ion app: a tide clock');
   assert.match(await w.locator('.t-parts .on').textContent(), /make an Ion app/);
-  await w.locator('.t-parts button').filter({ hasText: 'Answer' }).click();
+  await w.locator('.t-parts button').filter({ hasText: 'needs you' }).click();
   await until('the small face asks', () => w.locator('.t-top .face.asking').count());
-  assert.equal(await w.locator('.likeness.codex').count(), 0, 'only Claude tells Ion that it is asking');
+  assert.equal(await w.locator('.t-top span').textContent(), 'greenhouse', 'the one asking is in another project');
+  await until('taken there', async () => await w.locator('.t-top span').textContent() === 'harbour' && await w.locator('.t-tile.asking').count());
   assert.equal(await w.locator('.t-parts .on').count(), 1);
 
   await w.locator('.one').filter({ hasText: 'Codex' }).click();
@@ -86,7 +87,7 @@ test('getting started holds still for those who ask for less motion', async (t) 
   await w.locator('.t-screen .tide').waitFor();
   await wait(1500);
   assert.match(await w.locator('.t-parts .on').textContent(), /Ask for an app/);
-  for (const part of ['Arrange', 'Switch', 'Answer', 'Ask']) await w.locator('.t-parts button').filter({ hasText: part }).click();
+  for (const part of ['Arrange', 'Switch', 'needs you', 'Ask']) await w.locator('.t-parts button').filter({ hasText: part }).click();
   await w.locator('.t-screen .tide').waitFor();
   assert.deepEqual(errors, []);
 });

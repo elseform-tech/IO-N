@@ -73,7 +73,7 @@ export class Welcome {
     if (a.signedOut) return { say: `${a.name} is installed. Sign in with your ${account} account to use it.`, act: a.signin && 'Sign in', task: 'signin', command: a.signin };
     if (a.failed) return { say: `The update did not work: ${a.failed}`, act: 'Try again', task: 'update' };
     if (a.behind) return { say: `${a.name} is ready to use. Version ${a.latest} is out.`, act: 'Update', task: 'update' };
-    return { say: `${a.name} is ready to use.` };
+    return { say: `${a.name} is ready to use.${a.id === 'codex' ? ' The first time, it asks whether to trust Ion’s hooks. They tell Ion when it is working or needs you.' : ''}` };
   }
 
   /** What stands under each agent's name. */

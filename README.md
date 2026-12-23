@@ -18,16 +18,17 @@ A quiet tiling workspace for coding agents. Type `/ion` and what you want to see
 - Every app is under the apps icon (`Cmd+E`), with its name. Type to narrow the list. The bin deletes an app permanently, after a second press.
 - Claude, Codex and a plain terminal each have an icon at the top right. `Cmd+N` starts the agent you used last.
 - The pulse icon (`Cmd+I`) shows each agent's version and what it is doing. It lights up when a newer version is out; Ion only looks, and the update runs when you press Update.
-- Asking for an app makes room for it at once, with what you asked for and a running clock, until the app lands there. Stopping Claude pauses it, and your next message wakes it. With Codex the app appears only when it is ready, as it does not report prompts to Ion.
+- Asking for an app makes room for it at once, with what you asked for and a running clock, until the app lands there. Stopping the agent pauses it, and your next message wakes it.
+- Codex asks once whether to trust Ion's hooks, which it passes for the session only. Without them Codex and its Ion tools still work, but Ion cannot tell when it is working or asking.
 - A folder's colour is its identity. `cd` changes it.
-- The bright line marks the tile that is listening. A line sweeping along a tile means Claude is working there, amber means it is asking, and a steady line means it has finished.
-- Projects, tiles, apps and Claude conversations return after a restart. A project's terminals start when you first visit it. Codex starts afresh.
+- The bright line marks the tile that is listening. A line sweeping along a tile means an agent is working there, amber means it is asking, and a steady line means it has finished.
+- Projects, tiles, apps and conversations with Claude and Codex return after a restart. A project's terminals start when you first visit it.
 - Keyboard shortcuts are in the menu bar.
 
 ## How it works
 
 - `src/main.js` window, menu, wiring
-- `src/terminals.js` shells, and Claude's state from its hooks
+- `src/terminals.js` shells, and what the agents report through their hooks
 - `src/agents.js` the agents Ion knows, their versions, and how to install or update them
 - `src/apps.js` app storage, sandbox, and approved commands on a timer
 - `src/bridge.js` the private socket, and the per-session MCP and hook settings

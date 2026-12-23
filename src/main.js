@@ -68,7 +68,7 @@ function remember(dir) {
 const agents = new Agents(pickShell(), (all) => send('agents', all));
 const apps = new Apps({ dir: dataDir, send, env: () => agents.env });
 const bridge = openBridge({
-  onHook: (tile, event) => terminals.hook(tile, event),
+  onHook: (tile, event, agent) => terminals.hook(tile, event, agent),
   onCall(method, params, tile) {
     const dir = isDir(params.dir) ? params.dir : os.homedir();
     switch (method) {

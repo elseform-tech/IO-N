@@ -42,7 +42,8 @@ class Terminals {
     for (const k of ['CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_SSE_PORT', 'ELECTRON_RUN_AS_NODE', 'INIT_CWD']) delete env[k];
     // The agent runs first when asked for, then the same tile carries on as a normal shell.
     const known = Object.hasOwn(AGENTS, agent ?? '') ? agent : null;
-    const first = known === 'claude' && /^[\w-]+$/.test(session || '') ? `claude --resume ${session}` : known;
+    const first = known === 'claude' && /^[\w-]+$/.test(session || '') ? `claude --resume ${session}`
+      : known === 'codex' && /^[\w-]+$/.test(session || '') ? `codex resume ${session}` : known;
     let args;
     if (install) {
       if (!Object.hasOwn(AGENTS, install)) throw new Error('unknown agent');
@@ -73,7 +74,7 @@ class Terminals {
     const t = this.all.get(id);
     if (!t) return;
     t.pty.write(data);
-    if ((data === '\x1b' || data === '\x03') && (t.state === 'working' || t.state === 'asking')) this.doubt(id, t);
+    if ((data === '\x1b' || data === '\x03') && t.agent !== 'codex' && (t.state === 'working' || t.state === 'asking')) this.doubt(id, t);
   }
 
   /**
@@ -102,10 +103,11 @@ class Terminals {
     if (t && isDir(dir)) { t.dir = dir; this.changed(); }
   }
 
-  /** Codex has no hooks here; the shell says when it starts and stops. */
+  /** The shell says when Codex starts and stops, which holds even if its hooks were not allowed. */
   ran(id, agent) {
     const t = this.all.get(id);
-    if (!t || t.live) return;
+    if (!t || (t.live && t.agent !== 'codex')) return;
+    if (!agent && t.agent === 'codex') { Object.assign(t, { live: null, session: null }); this.set(id, t, null, false); }
     t.agent = Object.hasOwn(AGENTS, agent) ? agent : null;
     this.changed();
   }
@@ -128,21 +130,22 @@ class Terminals {
     t.state = state;
     if (forming !== undefined) t.forming = forming;
     t.interrupted = false;
-    this.send('claude', { id, state, forming, ask });
+    this.send('claude', { id, agent: t.agent, state, forming, ask });
   }
 
-  /** Events from Claude Code's hooks. */
-  hook(id, e) {
+  /** Events from the hooks of Claude Code and Codex, which are alike. Only Codex reports an interruption. */
+  hook(id, e, agent = 'claude') {
     const t = this.all.get(id);
     if (!t) return;
     const name = e.hook_event_name;
     const known = !t.live || t.live === e.session_id;
     if (known && e.transcript_path) t.transcript = e.transcript_path;
+    if (agent === 'codex' && !t.live && name !== 'SessionEnd') Object.assign(t, { live: e.session_id, agent });
     if (name === 'SessionStart') {
       // A claude started by Claude itself reports here too; the first session owns the tile.
       if (t.live && t.live !== e.session_id && e.source === 'startup') return;
       t.live = e.session_id;
-      t.agent = 'claude';
+      t.agent = agent;
       this.set(id, t, 'idle', false);
       this.changed();
       return;
@@ -151,12 +154,14 @@ class Terminals {
     if (name === 'UserPromptSubmit') {
       t.session = e.session_id; // only a session with a prompt can be resumed
       const prompt = e.prompt || '';
-      this.set(id, t, 'working', !!t.forming || wantsApp(prompt), prompt.replace(/^\/ion(:ion)?\s*/, '').slice(0, 160));
+      this.set(id, t, 'working', !!t.forming || wantsApp(prompt), prompt.replace(/^\/ion(:ion)?\s*|^(please\s+)?(make|build|create)\s+(me\s+)?an?\s+ion\s+app(\s*:|\s+(for|of|that\s+shows))?\s*/i, '').slice(0, 160));
       this.changed();
     } else if (name === 'PermissionRequest' || (name === 'Notification' && e.notification_type === 'permission_prompt')) {
       if (t.state === 'working') this.set(id, t, 'asking');
     } else if (name === 'PostToolUse') {
       if (t.state === 'asking' || t.interrupted) this.set(id, t, 'working', t.forming ? true : undefined);
+    } else if (name === 'Interrupt') {
+      this.set(id, t, 'idle', t.forming ? 'paused' : undefined);
     } else if (name === 'Stop') {
       this.set(id, t, 'done', false);
     } else if (name === 'Notification' && e.notification_type === 'idle_prompt') {
