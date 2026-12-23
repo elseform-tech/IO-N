@@ -83,6 +83,7 @@ case "$1" in --version) echo 2.1.9 ;; auth) [ -f ${bin}/signed ] && echo '{"logg
   // The first project needs no more than Enter. A name cannot lead anywhere else.
   const name = w.locator('.where input');
   assert.equal(await name.inputValue(), 'default');
+  assert.equal(await w.getByLabel('Name your project').inputValue(), 'default', 'and it says what that is');
   assert.doesNotMatch(await w.locator('.setup').innerText(), /[/~$]/, 'no path and no command');
   await name.fill('../out');
   await name.press('Enter');

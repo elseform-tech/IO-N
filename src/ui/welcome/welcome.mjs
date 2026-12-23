@@ -116,7 +116,7 @@ export class Welcome {
 
   /** What the project is called, which is all that Ion needs. A folder of one's own is there for who wants it. */
   places() {
-    const name = h('input', { value: this.name, placeholder: 'Project name', spellcheck: false, autocomplete: 'off', maxLength: 100, ariaLabel: 'Project name' });
+    const name = h('input', { id: 'project-name', value: this.name, placeholder: 'my-project', spellcheck: false, autocomplete: 'off', maxLength: 100 });
     const said = h('p', { className: 'said' });
     said.setAttribute('role', 'status');
     const start = h('button', { className: 'run', textContent: 'Start' });
@@ -141,7 +141,7 @@ export class Welcome {
     });
     const pick = h('button', { className: 'pick', ariaLabel: 'Choose another folder' }, icon(ICON.folder, 16), h('span', { textContent: 'Other folder' }));
     pick.onclick = async () => { const dir = await host.call('folder'); if (dir) this.go(dir); };
-    this.where.replaceChildren(form, said, h('div', { className: 'row' }, ...known, pick));
+    this.where.replaceChildren(h('label', { htmlFor: 'project-name', textContent: 'Name your project' }), form, said, h('div', { className: 'row' }, ...known, pick));
   }
 
   /** Installing and signing in both run in plain sight, in a terminal. */
