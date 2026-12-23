@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { createRequire } from 'node:module';
 
-const { Apps, ties } = createRequire(import.meta.url)('../src/apps.js');
+const { Apps, ties } = createRequire(import.meta.url)('../src/main/apps.js');
 const fresh = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ionapps-'));
 const make = (dir, sent = []) => new Apps({ dir, send: (c, p) => sent.push([c, p]), env: async () => process.env });
 const settle = () => new Promise((r) => { setTimeout(r, 300); });

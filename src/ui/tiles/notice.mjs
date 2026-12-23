@@ -1,5 +1,5 @@
 // What an app cannot show, said by Ion, so that no app fails in silence. Drawn outside the sandbox.
-import { ICON, glyphOf, icon } from './look.mjs';
+import { ICON, glyphOf, icon } from '../look.mjs';
 
 const CRACK = 'M-2 12.4L5.3 11l4.3 2.7 4.1-4.3 3.6 2.6 8.7-1.4';
 // Browsers report these though nothing the user would miss has gone wrong.

@@ -9,14 +9,14 @@ things in Ion**. Where an agent cannot do something itself, Ion makes up the dif
 
 | What the user gets | How it works |
 |---|---|
-| A button, setup, install, sign-in, version, update | The catalog, `src/agents.js` |
+| A button, setup, install, sign-in, version, update | The catalog, `src/main/agents.js` |
 | Ion's six tools, with no permission question | The wrapper, `src/shell/agents.sh`, passes the MCP server (`src/agent/mcp.mjs`) and pre-approves those tools only |
-| Apps that work in any project, a warning when one looks tied to where it was made, and its own version for a project that needs one | The tool descriptions and results, `src/agent/mcp.mjs` and `ties` in `src/apps.js`. A tool acts on the project its tile is in |
+| Apps that work in any project, a warning when one looks tied to where it was made, and its own version for a project that needs one | The tool descriptions and results, `src/agent/mcp.mjs` and `ties` in `src/main/apps.js`. A tool acts on the project its tile is in |
 | `/ion a tide clock` | A command where the agent allows one; otherwise `slash` in the catalog |
-| Working, asking and finished: the face, the tile's edge, the inbox, notifications | Hooks, `src/bridge.js`, read in `src/terminals.js`. The inbox shows the agent's own screen and passes on what is typed (`src/ui/peek.mjs`), so any kind of question can be answered there |
+| Working, asking and finished: the face, the tile's edge, the inbox, notifications | Hooks, `src/main/bridge.js`, read in `src/main/terminals.js`. The inbox shows the agent's own screen and passes on what is typed (`src/ui/panels/peek.mjs`), so any kind of question can be answered there |
 | Room for an app from the moment it is asked for, which rests when the agent is stopped | The prompt and interrupt hooks |
 | The conversation back after a restart | `resume` in the catalog, with the session id from the hooks |
-| Its likeness in Getting Started | `src/ui/likeness.mjs` |
+| Its likeness in Getting Started | `src/ui/welcome/likeness.mjs` |
 
 ## How the agents differ
 
@@ -38,7 +38,7 @@ things in Ion**. Where an agent cannot do something itself, Ion makes up the dif
 
 ## Adding one
 
-1. **`src/agents.js`**: add an entry. The id is the name of its command.
+1. **`src/main/agents.js`**: add an entry. The id is the name of its command.
 
    | Field | |
    |---|---|
@@ -56,7 +56,7 @@ things in Ion**. Where an agent cannot do something itself, Ion makes up the dif
    | `note` | One line for setup, if its first start asks the user something |
 
 2. **`src/shell/agents.sh`**: add a wrapper function with its name. Call `_ion_ran <id>` before and `_ion_ran ''` after, and call the real program as `_ion_<id>`. The zsh and bash files pick up new ids by themselves.
-3. **`src/bridge.js`**: make its hooks run `tell('<id>')`, which posts the event's JSON to Ion. Ion expects `hook_event_name`, `session_id`, and:
+3. **`src/main/bridge.js`**: make its hooks run `tell('<id>')`, which posts the event's JSON to Ion. Ion expects `hook_event_name`, `session_id`, and:
 
    | Event | Fields used |
    |---|---|
@@ -69,7 +69,7 @@ things in Ion**. Where an agent cannot do something itself, Ion makes up the dif
    | `SessionEnd` | |
 
    If the agent uses other names, translate them in its own hook or plugin, not in `terminals.js`.
-4. **`src/ui/look.mjs`** and **`src/ui/likeness.mjs`**: its icon (one path, 24 by 24) and how it looks. Colours of its own go under "Likenesses" in `style.css`.
+4. **`src/ui/look.mjs`** and **`src/ui/welcome/likeness.mjs`**: its icon (one path, 24 by 24) and how it looks. Colours of its own go under "Likenesses" in `style.css`.
 5. **This file**: a row under "How the agents differ".
 6. **Tests**: run `npm test`, add the id to the loop in `test/window/inbox.test.mjs`, then run `npm run test:app`.
 7. **Try the real program**, which no test here does. In a tile: ask for an app with `/ion`; make it ask permission while you are in another project; press Esc while an app is being made; quit Ion and open it again; start it from its button and by typing its name. Use a separate settings folder for the agent, such as `CODEX_HOME`, so that your own is not touched.

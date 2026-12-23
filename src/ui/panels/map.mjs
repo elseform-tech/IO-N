@@ -1,7 +1,7 @@
 // The map: a small live picture of the project. Hover to enlarge it; move a piece and the window follows.
-import * as L from './layout.mjs';
-import { ICON, icon } from './look.mjs';
-import { paintTile } from './mini.mjs';
+import * as L from '../layout.mjs';
+import { ICON, icon } from '../look.mjs';
+import { paintTile } from '../mini.mjs';
 
 const GAP = 2;
 

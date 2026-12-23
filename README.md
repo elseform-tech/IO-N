@@ -30,14 +30,14 @@ A quiet tiling workspace for coding agents. Type `/ion` and what you want to see
 
 [docs/architecture.md](docs/architecture.md) shows the parts and how they talk to each other. In short: the window in `src/ui/` draws, the main process has the power, and agents reach Ion through a private socket.
 
-An app cannot fail in silence. Ion knows when a command fails, a site does not answer or a script breaks, and says why in plain words, whatever the app does. With nothing to show, the app's own icon cracks in two with the reason under it, and closes again once things work. When only a part is missing, one line under the app says so. An app can add what only it knows, with `ion.trouble`. The wording is in `src/trouble.js` and the drawing in `src/ui/notice.mjs`.
+An app cannot fail in silence. Ion knows when a command fails, a site does not answer or a script breaks, and says why in plain words, whatever the app does. With nothing to show, the app's own icon cracks in two with the reason under it, and closes again once things work. When only a part is missing, one line under the app says so. An app can add what only it knows, with `ion.trouble`. The wording is in `src/main/trouble.js` and the drawing in `src/ui/tiles/notice.mjs`.
 
 To add another coding agent, see [docs/agents.md](docs/agents.md). To change Ion itself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Apps run in a sandbox with no network or file access of their own. What they can have:
 
-- **Sites.** `ion.fetch` reaches only the sites an app lists, through Ion (`src/net.js`), once you have allowed them. Each says whether it only reads or also sends.
-- **API keys.** You type a key into Ion, not into the app or the chat. It is kept encrypted (`src/keys.js`) and added to requests for its site as they leave, so the app and the agent never have it.
+- **Sites.** `ion.fetch` reaches only the sites an app lists, through Ion (`src/main/net.js`), once you have allowed them. Each says whether it only reads or also sends.
+- **API keys.** You type a key into Ion, not into the app or the chat. It is kept encrypted (`src/main/keys.js`) and added to requests for its site as they leave, so the app and the agent never have it.
 - **Commands.** Feeds run a command on a timer and hand its output to the app.
 - **Their own notes.** `ion.save` and `ion.load`, so an app can open with what it last knew when there is no connection. They are the same in every project, except that an app with commands keeps separate notes in each. An app that gives up all its sites and commands starts with empty notes; the old ones come back when you allow it again.
 

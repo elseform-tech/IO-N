@@ -1,9 +1,9 @@
 // Moving between projects. The board condenses into a card among the others; the room takes the colour
 // of whichever is in front; landing on one opens it back out to fill the window.
-import * as L from './layout.mjs';
-import { arm } from './arm.mjs';
-import { ICON, icon } from './look.mjs';
-import { paintTile } from './mini.mjs';
+import * as L from '../layout.mjs';
+import { arm } from '../arm.mjs';
+import { ICON, icon } from '../look.mjs';
+import { paintTile } from '../mini.mjs';
 
 const EDGE = 8; // the window's own margin around a board
 

@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "A quiet tiling workspace for Claude Code and the small apps it makes",
-  "main": "src/main.js",
+  "main": "src/main/main.js",
   "scripts": {
     "prestart": "node -e \"require('fs').globSync('node_modules/node-pty/prebuilds/darwin-*/spawn-helper').forEach(f=>require('fs').chmodSync(f,0o755))\"",
     "start": "electron .",

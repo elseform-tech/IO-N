@@ -1,6 +1,6 @@
 // A terminal's own screen, live, somewhere other than its tile. What is typed here goes to that terminal,
 // so an agent in any project can be answered without leaving this one.
-import { hex, palette } from './mini.mjs';
+import { hex, palette } from '../mini.mjs';
 
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const KEYS = { Enter: '\r', Backspace: '\x7f', Tab: '\t', ArrowUp: 'A', ArrowDown: 'B', ArrowRight: 'C', ArrowLeft: 'D' };

@@ -3,8 +3,8 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import agents from '../src/agents.js';
-import bridge from '../src/bridge.js';
+import agents from '../src/main/agents.js';
+import bridge from '../src/main/bridge.js';
 
 test('versions compare by number, and an unknown one is never newer', () => {
   assert.equal(agents.newer('0.180.0', '0.179.0'), true);
@@ -21,7 +21,7 @@ const events = ['SessionStart', 'UserPromptSubmit', 'PermissionRequest', 'PostTo
 
 for (const [id, a] of Object.entries(agents.AGENTS)) {
   test(`${id} has everything an agent needs`, () => {
-    for (const k of ['name', 'short', 'account', 'install', 'signin', 'login', 'update', 'feed', 'resume']) assert.ok(a[k], `src/agents.js: ${k}`);
+    for (const k of ['name', 'short', 'account', 'install', 'signin', 'login', 'update', 'feed', 'resume']) assert.ok(a[k], `src/main/agents.js: ${k}`);
     assert.match(a.resume('abc'), new RegExp(`^${id} .*abc`), 'resume starts the agent by its own name');
 
     const b = bridge.openBridge({ onHook() {}, onCall() {} });
@@ -37,14 +37,14 @@ for (const [id, a] of Object.entries(agents.AGENTS)) {
     assert.ok(b.env.ION_AGENT_IDS.split(' ').includes(id));
 
     const hooks = Object.values(b.env).concat(b.settings).filter((v) => v.includes(`agent=${id}`)).join('\n');
-    for (const e of events.concat(a.interrupts ? 'Interrupt' : [])) assert.ok(hooks.includes(e), `src/bridge.js: ${e} reaches Ion`);
+    for (const e of events.concat(a.interrupts ? 'Interrupt' : [])) assert.ok(hooks.includes(e), `src/main/bridge.js: ${e} reaches Ion`);
 
     if (a.plugin) {
       const { version } = JSON.parse(read(`agent/${a.plugin.files}/plugins/ion/.codex-plugin/plugin.json`));
-      assert.equal(a.plugin.version, version, 'src/agents.js: the version of its plugin');
+      assert.equal(a.plugin.version, version, 'src/main/agents.js: the version of its plugin');
     }
     assert.match(read('ui/look.mjs'), new RegExp(`^  ${id}: 'M`, 'm'), 'src/ui/look.mjs: an icon');
-    assert.match(read('ui/likeness.mjs'), new RegExp(`^  ${id}: \\{`, 'm'), 'src/ui/likeness.mjs: how it looks in the guide');
+    assert.match(read('ui/welcome/likeness.mjs'), new RegExp(`^  ${id}: \\{`, 'm'), 'src/ui/welcome/likeness.mjs: how it looks in the guide');
     assert.match(fs.readFileSync(path.join(src, '../docs/agents.md'), 'utf8'), new RegExp(`\\| ${a.name} \\|`), 'docs/agents.md: a row in the table');
   });
 }

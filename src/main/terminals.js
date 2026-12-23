@@ -15,7 +15,7 @@ function readFrom(file, start) {
   try { fs.readSync(f, part, 0, part.length, start + length - part.length); } finally { fs.closeSync(f); }
   return part.toString('utf8');
 }
-const shellDir = path.join(__dirname, 'shell');
+const shellDir = path.join(__dirname, '../shell');
 
 /** Whether a prompt asks for an Ion app: /ion, @ion, "ion a clock", or Ion by name together with a request to make something. */
 const wantsApp = (prompt) => /^[/@]ion(:ion)?(\s|$)/i.test(prompt) || /^ion(\s*:|,?\s+(an?|the|my|some)\s)/i.test(prompt)

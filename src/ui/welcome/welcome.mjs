@@ -1,8 +1,8 @@
 // Getting started. Ion has no default project: it shows how it works, then asks who builds, and where. Agents that are missing
 // can be installed here, in plain sight and only after the command has been shown.
-import { Face } from './brand.mjs';
-import { ICON, hueOf, icon } from './look.mjs';
-import { TermTile } from './terminal.mjs';
+import { Face } from '../brand.mjs';
+import { ICON, hueOf, icon } from '../look.mjs';
+import { TermTile } from '../tiles/terminal.mjs';
 import { Tour } from './tour.mjs';
 
 const { host } = window;

@@ -8,6 +8,7 @@ const { openKeys } = require('./keys.js');
 const { Apps } = require('./apps.js');
 const { openBridge } = require('./bridge.js');
 const { Terminals, isDir, pickShell } = require('./terminals.js');
+const { uiFile } = require('./ui-files.js');
 
 const mac = process.platform === 'darwin';
 app.setPath('userData', process.env.ION_DATA || path.join(app.getPath('appData'), 'ion-workspace'));
@@ -215,24 +216,12 @@ on('waiting', ({ count }) => { if (!background) app.setBadgeCount(count); });
 on('quiet', ({ quiet }) => { state.quiet = !!quiet; save(); });
 
 // ---------- window ----------
-const UI = path.join(__dirname, 'ui');
-const packageDir = (name) => path.dirname(require.resolve(`${name}/package.json`));
-const VENDOR = {
-  'xterm.mjs': [packageDir('@xterm/xterm'), 'lib/xterm.mjs'], 'xterm.css': [packageDir('@xterm/xterm'), 'css/xterm.css'],
-  'fit.mjs': [packageDir('@xterm/addon-fit'), 'lib/addon-fit.mjs'], 'webgl.mjs': [packageDir('@xterm/addon-webgl'), 'lib/addon-webgl.mjs'],
-  'links.mjs': [packageDir('@xterm/addon-web-links'), 'lib/addon-web-links.mjs'],
-  '400.woff2': [packageDir('@fontsource/commit-mono'), 'files/commit-mono-latin-400-normal.woff2'],
-  '700.woff2': [packageDir('@fontsource/commit-mono'), 'files/commit-mono-latin-700-normal.woff2'],
-};
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.mjs': 'text/javascript', '.woff2': 'font/woff2' };
 const UI_CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src data: blob:; frame-src ion-app:";
 
 function serveUI(req) {
-  const name = new URL(req.url).pathname.slice(1) || 'index.html';
-  const file = name.startsWith('vendor/')
-    ? Object.hasOwn(VENDOR, name.slice(7)) && path.join(...VENDOR[name.slice(7)])
-    : /^[\w-]+\.(html|css|mjs)$/.test(name) && path.join(UI, name);
-  if (!file || !fs.existsSync(file)) return new Response('', { status: 404 });
+  const file = uiFile(new URL(req.url).pathname);
+  if (!file) return new Response('', { status: 404 });
   return new Response(fs.readFileSync(file), { headers: { 'content-type': TYPES[path.extname(file)], 'content-security-policy': UI_CSP } });
 }
 

@@ -45,11 +45,11 @@
 **Interfaces:** Produces `uiFile(pathname: string) -> string | null` in `src/main/ui-files.js`: the absolute path of a
 UI or vendor file, or null. It does not need Electron, so it can be tested on its own.
 
-- [ ] Failing test, `the window is given only its own files`: `/`, `/style.css`, `/tiles/terminal.mjs` and
+- [x] Failing test, `the window is given only its own files`: `/`, `/style.css`, `/tiles/terminal.mjs` and
   `/vendor/xterm.mjs` give files that exist; `/../main/main.js`, `/%2e%2e/main/main.js`, `/tiles/../../main/main.js`,
   `/other/x.mjs`, `/tiles/x/y.mjs` and `/vendor/other.mjs` give null.
-- [ ] `git mv` the files; fix `package.json`, `__dirname` paths, imports, tests and docs. Write `uiFile`.
-- [ ] Both suites pass. `npm run pack`, then the window tests with `ION_APP`. Commit, merge.
+- [x] `git mv` the files; fix `package.json`, `__dirname` paths, imports, tests and docs. Write `uiFile`.
+- [x] Both suites pass. `npm run pack`, then the window tests with `ION_APP`. Commit, merge.
 
 ### Task 3: Split `main.js` (branch `split-main`)
 

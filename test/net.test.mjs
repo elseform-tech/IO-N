@@ -8,9 +8,9 @@ import zlib from 'node:zlib';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { request, isHost, isNear } = require('../src/net.js');
-const { openKeys } = require('../src/keys.js');
-const { Apps } = require('../src/apps.js');
+const { request, isHost, isNear } = require('../src/main/net.js');
+const { openKeys } = require('../src/main/keys.js');
+const { Apps } = require('../src/main/apps.js');
 
 async function server(t) {
   const seen = [];

@@ -1,6 +1,6 @@
 // Everything waiting for you, from any project: agents with a question first, then those that have finished.
 // Each opens where it is, showing that agent's own screen, so it can be answered without leaving this project.
-import { ICON, icon } from './look.mjs';
+import { ICON, icon } from '../look.mjs';
 import { createPeek } from './peek.mjs';
 
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
