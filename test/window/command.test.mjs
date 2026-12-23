@@ -39,3 +39,25 @@ test('ion <folder> before the first setup offers it as the folder', async (t) =>
   await until('its project', async () => await w.locator('#where').textContent() === 'orchard');
   assert.deepEqual(errors, []);
 });
+
+test('with every agent removed since, whatever needs one leads to installing it', async (t) => {
+  const [one, two] = ['harbour', 'lantern'].map(folder);
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'iontest-'));
+  fs.writeFileSync(path.join(data, 'state.json'), JSON.stringify({ agent: 'claude', now: 'p', projects: [{ id: 'p', dir: one, tree: { id: 't-1' }, focus: 't-1' }], terms: { 't-1': { dir: one, agent: null } } }));
+  const { app, w, errors } = await launch({ data, env: { ION_DIR: '' }, expect: '#welcome .one' });
+  t.after(() => app.close());
+  const menu = (channel, what) => app.evaluate(({ BrowserWindow }, [c, x]) => BrowserWindow.getAllWindows()[0].webContents.send(c, x), [channel, what]);
+  const asked = () => until('asked to install', async () => await w.locator('#welcome .need .run').textContent() === 'Install Claude Code');
+  await asked();
+  for (const [channel, what] of [['do', 'agent'], ['project', { dir: two }]]) {
+    await w.click('#welcome .leave');
+    await until('back in the project', async () => await w.locator('#welcome').count() === 0);
+    await menu(channel, what);
+    await asked();
+  }
+  assert.equal(await w.locator('.tile').count(), 1, 'nothing was started that is not there');
+  await w.click('#welcome .leave');
+  await menu('do', 'shell');
+  await until('a plain terminal still opens', async () => await w.locator('.tile').count() === 2);
+  assert.deepEqual(errors, []);
+});

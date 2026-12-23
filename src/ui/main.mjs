@@ -168,14 +168,21 @@ host.on('do', (what) => {
   const sheet = { apps: drawer, agents: status, inbox }[what];
   if (sheet) { for (const x of [drawer, status, inbox]) if (x !== sheet) x.close(); sheet.open(); return; }
   putDown();
-  if (what === 'agent' || what === 'shell') B.openTerm({ agent: what === 'agent' ? agent : null });
+  if (what === 'agent') { if (agent === 'shell') B.openTerm({ agent: null }); else launch(agent); } else if (what === 'shell') B.openTerm({ agent: null });
   else if (what === 'welcome') begin();
   else if (what === 'projects') switcher.open();
   else if (what === 'close') B.closeTile(B.now.focus, 'user');
   else if (what === 'zoom') B.zoom();
   else { const n = L.neighbour(B.measure(B.now).tiles, B.now.focus, what); if (n) B.setFocus(n); }
 });
-const visitFolder = ({ dir }) => { if (welcome) welcome.go(dir); else if (!switcher.busy) { putDown(); openProject(dir); } };
+function visitFolder({ dir }) {
+  if (!welcome && switcher.busy) return;
+  // With its agent gone, the folder waits in Getting Started until there is one again.
+  if (!welcome && status.missing(agent) && !B.boards.some((b) => b.dir === dir)) begin(agent);
+  if (welcome) { welcome.go(dir); return; }
+  putDown();
+  openProject(dir);
+}
 host.on('project', visitFolder);
 host.on('visit', ({ id }) => { putDown(); visit(id); });
 host.on('goto', (i) => {
@@ -229,6 +236,13 @@ if (start.first) openProject(start.first.dir, start.first.agent);
 else if (B.boards.length) B.show(B.boards.find((b) => b.id === start.now) ?? B.boards[0]);
 else begin();
 if (start.asked) visitFolder({ dir: start.asked });
+// Projects are back, but every agent may have been removed since. Their terminals still work, so this can be left.
+if (!welcome && !start.first) {
+  host.call('agents', {}).then((found) => {
+    status.heard(found);
+    if (agent !== 'shell' && !found.some((a) => a.installed)) begin(agent);
+  });
+}
 // Only ever a look: updating is the user's to start.
 setTimeout(status.look, 3000);
 setInterval(status.look, 6 * 3600_000);
