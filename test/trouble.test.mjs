@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { createRequire } from 'node:module';
 
-const { why } = createRequire(import.meta.url)('../src/trouble.js');
+const { why } = createRequire(import.meta.url)('../src/main/trouble.js');
 
 test('a command that gives nothing is explained in words', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'iontrouble-'));

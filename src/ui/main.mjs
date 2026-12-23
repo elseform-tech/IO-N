@@ -1,15 +1,15 @@
 import * as L from './layout.mjs';
 import { ICON, glyphOf, hueOf, icon } from './look.mjs';
-import { AppTile } from './app-tile.mjs';
+import { AppTile } from './tiles/app-tile.mjs';
 import { Face } from './brand.mjs';
-import { createDrawer } from './drawer.mjs';
-import { Forming } from './forming.mjs';
-import { createInbox } from './inbox.mjs';
-import { createMap } from './map.mjs';
-import { createStatus } from './status.mjs';
-import { createSwitcher } from './switcher.mjs';
-import { TermTile, scaleText } from './terminal.mjs';
-import { Welcome } from './welcome.mjs';
+import { createDrawer } from './panels/drawer.mjs';
+import { Forming } from './tiles/forming.mjs';
+import { createInbox } from './panels/inbox.mjs';
+import { createMap } from './panels/map.mjs';
+import { createStatus } from './panels/status.mjs';
+import { createSwitcher } from './panels/switcher.mjs';
+import { TermTile, scaleText } from './tiles/terminal.mjs';
+import { Welcome } from './welcome/welcome.mjs';
 
 const { host } = window;
 const $ = (id) => document.getElementById(id);

@@ -1,4 +1,4 @@
-import { ICON, glyphOf, icon } from './look.mjs';
+import { ICON, glyphOf, icon } from '../look.mjs';
 import { Notice } from './notice.mjs';
 
 const { host } = window;

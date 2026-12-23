@@ -1,7 +1,7 @@
 // The space an app will fill, there from the moment it is asked for. Particles circle Ion's face while
 // the agent works, beside what was asked and a running clock, then gather into the app's own icon.
-import { Face } from './brand.mjs';
-import { ICON, icon } from './look.mjs';
+import { Face } from '../brand.mjs';
+import { ICON, icon } from '../look.mjs';
 
 const COUNT = 220;
 

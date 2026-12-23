@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import test from 'node:test';
-import bridge from '../src/bridge.js';
-import terminals from '../src/terminals.js';
+import bridge from '../src/main/bridge.js';
+import terminals from '../src/main/terminals.js';
 
 function tile() {
   const said = [];

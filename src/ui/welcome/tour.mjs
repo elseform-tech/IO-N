@@ -1,9 +1,9 @@
 // How Ion works, shown by a small Ion that plays itself: asking for an app, arranging, switching projects,
 // and answering an agent in another project. It uses the real face and the real particles, so what it shows is what happens.
-import { Face } from './brand.mjs';
-import { Forming } from './forming.mjs';
+import { Face } from '../brand.mjs';
+import { Forming } from '../tiles/forming.mjs';
 import { LOOKS, Likeness } from './likeness.mjs';
-import { ICON, icon } from './look.mjs';
+import { ICON, icon } from '../look.mjs';
 
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const TIDE = 'M3 15c2-2.4 4-2.4 6 0s4 2.4 6 0 4-2.4 6 0M12 4a6.5 6.5 0 0 1 6.5 6.5M12 4a6.5 6.5 0 0 0-6.5 6.5M12 10.5V7';

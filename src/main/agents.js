@@ -112,7 +112,7 @@ class Agents {
       const file = await this.find(id);
       const files = path.join(this.dataDir, `${id}-plugin`);
       fs.rmSync(files, { recursive: true, force: true });
-      fs.cpSync(path.join(__dirname, 'agent', plugin.files), files, { recursive: true });
+      fs.cpSync(path.join(__dirname, '../agent', plugin.files), files, { recursive: true });
       let said = '';
       for (const args of plugin.add) said = await this.ask(file, args.map((x) => (x === '{files}' ? files : x)));
       it.listed = await this.listed(file, plugin);

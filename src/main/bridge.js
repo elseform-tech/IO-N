@@ -15,7 +15,7 @@ function openBridge({ onHook, onCall }) {
   const socket = path.join(dir, 's');
   const mcp = path.join(dir, 'mcp.json');
   const settings = path.join(dir, 'settings.json');
-  const script = path.join(__dirname, 'agent/mcp.mjs');
+  const script = path.join(__dirname, '../agent/mcp.mjs');
 
   fs.writeFileSync(mcp, JSON.stringify({ mcpServers: { ion: {
     type: 'stdio', command: process.execPath, args: [script],
@@ -46,7 +46,7 @@ function openBridge({ onHook, onCall }) {
   return {
     settings: claudeSettings,
     env: {
-      ION_AGENT_IDS: Object.keys(AGENTS).join(' '), ION_SOCKET: socket, ION_MCP: mcp, ION_SETTINGS: settings, ION_PLUGIN: path.join(__dirname, 'agent/plugin'),
+      ION_AGENT_IDS: Object.keys(AGENTS).join(' '), ION_SOCKET: socket, ION_MCP: mcp, ION_SETTINGS: settings, ION_PLUGIN: path.join(__dirname, '../agent/plugin'),
       ION_NODE: process.execPath, ION_MCP_SCRIPT: script,
       ION_CODEX_HOOKS: `hooks={${CODEX_EVENTS.map((e) => `${e}=[{hooks=[{type="command",command=${JSON.stringify(tell('codex'))},timeout=3}]}]`).join(',')}}`,
       ION_TOOLS: TOOLS.map((t) => `mcp__ion__${t}`).join(','),

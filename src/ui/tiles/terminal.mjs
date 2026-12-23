@@ -1,8 +1,8 @@
-import { Terminal } from './vendor/xterm.mjs';
-import { FitAddon } from './vendor/fit.mjs';
-import { WebglAddon } from './vendor/webgl.mjs';
-import { WebLinksAddon } from './vendor/links.mjs';
-import { terminalTheme } from './look.mjs';
+import { Terminal } from '../vendor/xterm.mjs';
+import { FitAddon } from '../vendor/fit.mjs';
+import { WebglAddon } from '../vendor/webgl.mjs';
+import { WebLinksAddon } from '../vendor/links.mjs';
+import { terminalTheme } from '../look.mjs';
 
 const { host } = window;
 let fontSize = Number(localStorage.getItem('size')) || 13;

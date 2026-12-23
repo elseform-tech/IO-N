@@ -20,7 +20,7 @@ To leave your own projects and apps alone, give Ion another data folder:
 | To change | Look in |
 |---|---|
 | How something looks or behaves on screen | `src/ui/` |
-| Shells, files, the network, approvals | `src/main.js` and the files beside it |
+| Shells, files, the network, approvals | `src/main/main.js` and the files beside it |
 | What an agent is told, and its tools | `src/agent/` |
 | Which agents Ion knows, or adding one | [docs/agents.md](docs/agents.md) |
 

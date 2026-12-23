@@ -1,7 +1,7 @@
 // Every app under one icon, each with its name. Type to narrow it down.
-import { arm } from './arm.mjs';
-import { dissolve } from './forming.mjs';
-import { ICON, glyphOf, hueOf, icon } from './look.mjs';
+import { arm } from '../arm.mjs';
+import { dissolve } from '../tiles/forming.mjs';
+import { ICON, glyphOf, hueOf, icon } from '../look.mjs';
 
 export function createDrawer(el, { ask, list, open, versions, revert, remove, onArm, onClose }) {
   let typed = '';

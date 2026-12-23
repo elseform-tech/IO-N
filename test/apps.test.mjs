@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { createRequire } from 'node:module';
 
-const { Apps } = createRequire(import.meta.url)('../src/apps.js');
+const { Apps } = createRequire(import.meta.url)('../src/main/apps.js');
 
 test('an agent cannot restart commands the user once approved; the user can', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ionapps-'));

@@ -22,19 +22,20 @@ Ion has no AI of its own.
 
 ## The parts
 
-- `src/main.js` window, menu, wiring
-- `src/terminals.js` shells, and what the agents report through their hooks
-- `src/agents.js` the agents Ion knows, their versions, and how to install or update them
-- `src/apps.js` app storage, sandbox, and approved commands on a timer
-- `src/net.js` requests made for apps, to the sites the user allowed
-- `src/keys.js` the user's API keys, encrypted
-- `src/trouble.js` why a command failed, in plain words
-- `src/bridge.js` the private socket, and the per-session MCP and hook settings
-- `src/preload.js` the only calls the window can make to the main process
+- `src/main/main.js` window, menu, wiring
+- `src/main/terminals.js` shells, and what the agents report through their hooks
+- `src/main/ui-files.js` the only files the window can load
+- `src/main/agents.js` the agents Ion knows, their versions, and how to install or update them
+- `src/main/apps.js` app storage, sandbox, and approved commands on a timer
+- `src/main/net.js` requests made for apps, to the sites the user allowed
+- `src/main/keys.js` the user's API keys, encrypted
+- `src/main/trouble.js` why a command failed, in plain words
+- `src/main/bridge.js` the private socket, and the per-session MCP and hook settings
+- `src/main/preload.js` the only calls the window can make to the main process
 - `src/shell/` runs the user's own zsh or bash files, then attaches Ion to `claude` and `codex`; global config is never changed
 - `src/agent/` the MCP server, the plugins that hold the `/ion` command, and `design.md`, the design language apps follow
-- `src/ui/` the interface, with its own tiling in `layout.mjs`, projects in `switcher.mjs`, live previews in `mini.mjs`,
-  the face in `brand.mjs`, and what an app cannot show in `notice.mjs`
+- `src/ui/` the interface: tiling in `layout.mjs`, colours and icons in `look.mjs`, small live drawings in `mini.mjs`, the
+  face in `brand.mjs`, what fills a tile in `tiles/`, what opens over the board in `panels/`, and Getting Started in `welcome/`
 
 ## How an agent and Ion talk
 

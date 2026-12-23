@@ -1,5 +1,5 @@
 // How the coding agents are: version, whether a newer one is out, and what they are doing now.
-import { ICON, icon } from './look.mjs';
+import { ICON, icon } from '../look.mjs';
 
 const h = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
