@@ -1,8 +1,9 @@
-// Getting started. Ion has no default project: it asks who builds, and where. Agents that are missing
+// Getting started. Ion has no default project: it shows how it works, then asks who builds, and where. Agents that are missing
 // can be installed here, in plain sight and only after the command has been shown.
 import { Face } from './brand.mjs';
 import { ICON, hueOf, icon } from './look.mjs';
 import { TermTile } from './terminal.mjs';
+import { Tour } from './tour.mjs';
 
 const { host } = window;
 const h = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -16,7 +17,9 @@ export class Welcome {
     this.who = h('div', { className: 'who' });
     this.gate = h('div', { className: 'need' });
     this.where = h('div', { className: 'where' });
-    this.el = h('section', { id: 'welcome', ariaLabel: 'Get started' }, this.face.el, this.who, this.gate, this.where);
+    this.el = h('section', { id: 'welcome', ariaLabel: 'Get started' }, h('div', { className: 'setup' }, this.face.el, this.who, this.gate, this.where));
+    this.tour = new Tour(agent === 'codex' ? 'codex' : 'claude');
+    this.el.prepend(this.tour.el);
     if (onLeave) {
       const x = h('button', { className: 'leave', ariaLabel: 'Back' }, icon(ICON.close, 16));
       x.onclick = onLeave;
@@ -53,6 +56,7 @@ export class Welcome {
       b.onclick = () => { if (this.term) return; this.chosen = a.id; this.draw(); this.face.feel('glad', 700); };
       return b;
     })));
+    this.tour.for(this.chosen);
     const { installed, install, id } = this.agent;
     this.el.classList.toggle('ready', installed);
     if (installed) this.gate.replaceChildren();
@@ -110,5 +114,5 @@ export class Welcome {
   }
 
   focus() { (this.el.querySelector('.one.on') ?? this.el).focus(); }
-  dispose() { this.term?.dispose(); this.face.end(); this.el.remove(); }
+  dispose() { this.term?.dispose(); this.tour.end(); this.face.end(); this.el.remove(); }
 }
