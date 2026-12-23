@@ -5,7 +5,7 @@ ZDOTDIR="${ION_USER_ZDOTDIR:-$HOME}"
 [[ -r "$ZDOTDIR/.zshrc" ]] && source "$ZDOTDIR/.zshrc"
 
 # Keep whatever each command is for the user (alias, function or program) and call it with Ion attached.
-for _ion_n in claude codex; do
+for _ion_n in ${=ION_AGENT_IDS}; do
   if (( ${+aliases[$_ion_n]} )); then
     functions[_ion_$_ion_n]="${aliases[$_ion_n]/#$_ion_n/command $_ion_n} \"\$@\""
     unalias $_ion_n

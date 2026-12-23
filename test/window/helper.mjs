@@ -27,15 +27,20 @@ const nobody = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ionbin-')), 'age
 fs.writeFileSync(nobody, JSON.stringify({ claude: { name: 'Claude Code', install: 'true' }, codex: { name: 'Codex', install: 'true' } }));
 
 export async function launch({ data = fs.mkdtempSync(path.join(os.tmpdir(), 'iontest-')), env = {}, expect = '.tile' } = {}) {
-  const app = await _electron.launch({ executablePath: electronPath, args: packaged ? [] : [root], env: { ...process.env, ION_DATA: data, ION_FIRST_TILE: 'shell', ION_AGENTS: nobody, ...env } });
+  // Projects opened by a test get a plain terminal, not a real agent.
+  if (expect === '.tile' && !fs.existsSync(path.join(data, 'state.json'))) fs.writeFileSync(path.join(data, 'state.json'), '{"agent":"shell"}');
+  const app = await _electron.launch({ executablePath: electronPath, args: packaged ? [] : [root], env: { ...process.env, ION_DATA: data, ION_FIRST_TILE: 'shell', ION_BACKGROUND: '1', ION_AGENTS: nobody, ...env } });
   const w = await app.firstWindow();
   w.setDefaultTimeout(5000);
   const errors = [];
   w.on('pageerror', (e) => { if (!/planned/.test(e.message)) errors.push(e.message); });
+  // Notifications are noted down rather than shown.
+  await app.evaluate(({ Notification }) => { globalThis.notices = []; Notification.prototype.show = function show() { globalThis.notices.push(this); }; });
   // Someone may be using the computer: their pointer must not wander into a test. Playwright's own still works.
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setIgnoreMouseEvents(true));
   // Several test windows are open at once and only one can be in front, so each is told it is.
   await (await w.context().newCDPSession(w)).send('Emulation.setFocusEmulationEnabled', { enabled: true });
+  const front = (on) => w.evaluate((v) => { document.hasFocus = () => v; }, on);
   await w.locator(expect).first().waitFor();
   await wait(1200);
   const snap = async (n) => { if (process.env.SHOTS) await w.screenshot({ path: path.join(process.env.SHOTS, `${n}.png`) }); };
@@ -45,7 +50,7 @@ export async function launch({ data = fs.mkdtempSync(path.join(os.tmpdir(), 'ion
     async tab() { await send('keyDown', 'Control', ['control']); await send('keyDown', 'Tab', ['control']); await send('keyUp', 'Tab', ['control']); },
     release: () => send('keyUp', 'Control', []),
   };
-  return { app, w, errors, snap, data, ctrl };
+  return { app, w, errors, snap, data, ctrl, front };
 }
 
 /** Speaks to Ion's private socket the way a tile's hooks and tools do. */
@@ -63,7 +68,7 @@ export async function tileSocket(w, dir) {
     r.on('error', fail).end(JSON.stringify(body));
   });
   return {
-    hook: (hook_event_name, more = {}) => post(`/hook?tile=${tile}`, { hook_event_name, session_id: 's1', ...more }),
+    hook: (hook_event_name, more = {}, agent = 'claude') => post(`/hook?tile=${tile}&agent=${agent}`, { hook_event_name, session_id: 's1', ...more }),
     async call(method, params = {}) { const r = await post('/call', { method, tile, params: { dir, ...params } }); if (r.error) throw new Error(r.error); return r.result; },
   };
 }

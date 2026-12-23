@@ -11,7 +11,7 @@ esac
 unset _ion_f
 
 # Keep whatever each command is for the user (alias, function or program) and call it with Ion attached.
-for _ion_n in claude codex; do
+for _ion_n in $ION_AGENT_IDS; do
   if _ion_a=$(alias "$_ion_n" 2>/dev/null); then
     eval "_ion_a=${_ion_a#alias "$_ion_n"=}"
     unalias "$_ion_n"

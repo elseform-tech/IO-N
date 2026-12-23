@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { folder, launch, tileSocket, until, wait } from './helper.mjs';
+
+// Behaves like Codex's message box: it refuses commands it does not know, unless a space comes first.
+const BOX = `const fs = require('fs'); let text = '', at = 0;
+const draw = () => process.stdout.write('\\r\\x1b[K\\u203a ' + text + '\\r\\x1b[' + (at + 2) + 'C');
+process.stdin.setRawMode(true); process.stdin.on('data', (d) => { for (const c of d.toString()) {
+  if (c === '\\x04') process.exit();
+  if (c === '\\x01') at = 0;
+  else if (c === '\\r') { fs.appendFileSync('sent.txt', (text.startsWith('/') ? 'refused ' : 'sent ') + text.trim() + '\\n'); text = ''; at = 0; }
+  else { text = text.slice(0, at) + c + text.slice(at); at++; } } draw(); }); draw();`;
+
+for (const agent of ['claude', 'codex']) {
+  test(`${agent}: the inbox and notifications`, async (t) => {
+    const [one, two] = ['harbour', 'lantern'].map(folder);
+    const { app, w, errors, snap, front } = await launch({ env: { ION_DIR: one } });
+    t.after(() => app.close());
+    const { hook: post } = await tileSocket(w, one);
+    const hook = (name, more) => post(name, more, agent);
+    const notices = () => app.evaluate(() => globalThis.notices.map((n) => [n.title, n.body]));
+    const name = agent === 'claude' ? 'Claude' : 'Codex';
+
+    await w.click('#brand');
+    await until('empty', async () => /Nothing is waiting/.test(await w.locator('#inbox').innerText()));
+    await w.keyboard.press('Escape');
+
+    await hook('SessionStart', { source: 'startup' });
+    await hook('UserPromptSubmit', { prompt: 'mend the pier' });
+    await app.evaluate(({ BrowserWindow }, dir) => BrowserWindow.getAllWindows()[0].webContents.send('project', { dir }), two);
+    await until('away', async () => await w.locator('#where').textContent() === 'lantern');
+    await hook('PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'rm -r pier' } });
+    await until('counted', async () => await w.locator('#brand.urgent .count').textContent() === '1');
+    assert.deepEqual(await notices(), [], 'none while Ion is in front');
+    await hook('PostToolUse');
+    await until('nothing left', async () => !(await w.locator('#brand.waiting-for-you').count()));
+
+    // With Ion behind other windows it calls, and pressing the call goes there.
+    await front(false);
+    await hook('Stop', { last_assistant_message: 'The pier is **mended**.\nDetails follow.' });
+    await until('called', async () => (await notices()).length === 1);
+    assert.deepEqual(await notices(), [[`${name} has finished in harbour`, 'The pier is mended.']]);
+    await front(true);
+    await w.click('#brand');
+    assert.match(await w.locator('.letter.done').innerText(), /harbour[\s\S]*The pier is mended\./);
+    await wait(300); await snap(`inbox-${agent}`);
+    await w.click('.bell');
+    assert.match(await w.locator('.bell').innerText(), /off/);
+    await w.keyboard.press('Escape');
+    await app.evaluate(() => { globalThis.notices[0].emit('click'); });
+    await until('taken there', async () => await w.locator('#where').textContent() === 'harbour');
+    await until('read', async () => !(await w.locator('#brand.waiting-for-you').count()));
+
+    await front(false);
+    await hook('UserPromptSubmit', { prompt: 'and the light' });
+    await hook('PermissionRequest', { tool_name: 'Bash' });
+    await wait(300);
+    assert.equal((await notices()).length, 1, 'the bell is off');
+    assert.deepEqual(errors, []);
+  });
+}
+
+test('/ion reaches an agent that refuses commands it does not know', async (t) => {
+  const dir = folder('box');
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ionbin-'));
+  fs.writeFileSync(path.join(bin, 'box.js'), BOX);
+  fs.writeFileSync(path.join(bin, 'codex'), `#!/bin/sh\nexec node ${bin}/box.js\n`, { mode: 0o755 });
+  const { app, w, errors } = await launch({ env: { ION_DIR: dir } });
+  t.after(() => app.close());
+  await tileSocket(w, dir);
+  await w.keyboard.type(`export PATH=${bin}:$PATH; codex\n`);
+  await until('box', async () => { await w.keyboard.type('hi\n'); await wait(400); return fs.existsSync(path.join(dir, 'sent.txt')); });
+  const sent = () => fs.readFileSync(path.join(dir, 'sent.txt'), 'utf8').trim().split('\n').filter((l) => !/\bhi$/.test(l));
+  for (const [i, line] of ['/ion a tide clock', '/model', '/ionic', 'see /ion here', '/ion'].entries()) {
+    await w.keyboard.type(line, { delay: 5 });
+    await wait(150);
+    await w.keyboard.press('Enter');
+    await until(line, () => sent().length === i + 1);
+    await wait(150);
+  }
+  // Typing on without a pause must not get into the message before it.
+  await w.keyboard.type('/ion a lamp');
+  await wait(150);
+  await w.keyboard.press('Enter');
+  await w.keyboard.type('next');
+  await wait(400);
+  await w.keyboard.press('Enter');
+  await until('both', () => sent().length === 7);
+  assert.deepEqual(sent().splice(5), ['sent /ion a lamp', 'sent next']);
+  assert.deepEqual(sent().slice(0, 5), ['sent /ion a tide clock', 'refused /model', 'refused /ionic', 'sent see /ion here', 'sent /ion']);
+  assert.deepEqual(errors, []);
+});

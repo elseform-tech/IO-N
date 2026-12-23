@@ -3,7 +3,7 @@
 
 /* A room dyed by its folder: --h is the hue, set on the page and again on every tile. */
 @property --h { syntax: "<number>"; inherits: true; initial-value: 220; }
-:root, .tile, .t-screen, .t-board, .piece, .card, .app, .known, #here, #names button {
+:root, .tile, .t-screen, .t-board, .letter, .piece, .card, .app, .known, #here, #names button {
   --gutter: oklch(.165 .034 var(--h));
   --surface: oklch(.25 .048 var(--h));
   --raised: oklch(.32 .042 var(--h));
@@ -182,8 +182,27 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 #drawer .typed { margin: 0 4px 12px; color: var(--light); }
 #drawer .none { margin: 26px 0; text-align: center; color: var(--dim); }
 
+/* ---------- the inbox, under Ion's face ---------- */
+#brand { position: relative; }
+#brand .count { position: absolute; right: -5px; top: 0; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: var(--light); color: var(--gutter); font: 700 10px/14px "Commit Mono", monospace; text-align: center; transform: scale(0); transition: transform .25s var(--settle); }
+#brand.waiting-for-you .count { transform: none; }
+#brand.urgent .count { background: var(--ember); }
+#inbox { inset: 42px auto auto calc(env(titlebar-area-x, 0px) + 6px); width: min(420px, calc(100vw - 16px)); padding: 8px; transform-origin: 20px -16px; }
+.letter { width: 100%; padding: 12px; display: grid; grid-template-columns: 20px 1fr auto; gap: 2px 14px; align-items: center; text-align: left; border-radius: 10px; }
+.letter:hover, .letter:focus-visible { background: var(--surface); }
+.letter > svg { grid-row: 1 / 3; color: var(--light); }
+.letter.asking > svg { color: var(--ember); }
+.letter .from { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--dim); }
+.letter .from svg { color: oklch(.8 .12 var(--h)); fill: oklch(.8 .12 var(--h) / .22); }
+.letter time { font-size: 12px; color: var(--dim); }
+.letter .says { grid-column: 2 / 4; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+#inbox .none { margin: 24px 0 20px; text-align: center; color: var(--dim); }
+#inbox .bell { margin: 6px 0 2px; padding: 8px 12px; display: flex; align-items: center; gap: 14px; font-size: 12px; border-radius: 8px; color: var(--dim); }
+#inbox .bell:hover { color: var(--ink); }
+#inbox .bell.off svg { opacity: .4; }
+
 /* ---------- how the agents are ---------- */
-#status { width: min(400px, calc(100vw - 16px)); padding: 6px 18px; transform-origin: calc(100% - 165px) -16px; }
+#status { width: min(400px, calc(100vw - 16px)); padding: 6px 18px; transform-origin: calc(100% - 45px - 30px * var(--tools, 4)) -16px; }
 #tools .news { position: relative; color: var(--light); }
 #tools .news::after { content: ""; position: absolute; right: 4px; top: 4px; width: 5px; height: 5px; border-radius: 50%; background: var(--light); box-shadow: 0 0 8px 1px var(--light); }
 .agent { position: relative; min-height: 76px; padding: 14px 0; display: grid; grid-template-columns: 26px auto 1fr auto; align-items: center; column-gap: 12px; }
@@ -323,6 +342,11 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 .t-pointer svg { fill: var(--ink); stroke: var(--gutter); transition: transform .15s; transform-origin: 20% 10%; }
 .t-pointer.shown { opacity: 1; }
 .t-pointer.down svg { transform: scale(.8); }
+.t-inbox { position: absolute; z-index: 2; left: 1.2cqw; top: 8.5cqh; width: 46cqw; padding: 2cqh 1.8cqw; border-radius: 10px; background: var(--gutter); box-shadow: 0 10px 40px 1cqw oklch(.08 .02 var(--h) / .8); font-size: max(10px, 1.7cqw); animation: born .3s var(--glide); }
+.t-inbox p { margin: 0; }
+.t-inbox .from { display: flex; align-items: center; gap: 1cqw; color: var(--dim); }
+.t-inbox .from svg { color: oklch(.8 .12 285); fill: oklch(.8 .12 285 / .22); }
+.t-top { z-index: 1; }
 .t-keys { position: absolute; z-index: 2; left: 50%; bottom: 5cqh; display: flex; gap: 1cqw; transform: translateX(-50%); opacity: 0; transition: opacity .25s; }
 .t-keys.shown { opacity: 1; }
 .t-keys kbd { padding: .8cqh 1.8cqw; border-radius: 6px; font: inherit; font-size: max(11px, 2cqw); background: var(--raised); color: var(--dim); transition: transform .12s, background .12s, color .12s; }

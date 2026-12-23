@@ -1,9 +1,9 @@
 // Ion's main process: the window, the menu, and the wiring between terminals, apps and Claude.
-const { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell, systemPreferences } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, Notification, protocol, session, shell, systemPreferences } = require('electron');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { Agents, AGENTS } = require('./agents.js');
+const { Agents, AGENTS, face } = require('./agents.js');
 const { Apps } = require('./apps.js');
 const { openBridge } = require('./bridge.js');
 const { Terminals, isDir, pickShell } = require('./terminals.js');
@@ -13,12 +13,15 @@ app.setPath('userData', process.env.ION_DATA || path.join(app.getPath('appData')
 // Ion brings its own layout back. After a crash or force quit, macOS would otherwise hold the app at a
 // "reopen windows?" question before anything is on screen.
 if (mac) systemPreferences.setUserDefault('ApplePersistenceIgnoreState', 'boolean', true);
+// Tests open many windows; they must never take the keyboard from whoever is using the computer.
+const background = !!process.env.ION_BACKGROUND;
+if (background && mac) app.setActivationPolicy('accessory');
 if (!app.requestSingleInstanceLock()) app.exit(0);
 app.on('second-instance', () => { win?.show(); win?.focus(); });
 
 const dataDir = app.getPath('userData');
 const stateFile = path.join(dataDir, 'state.json');
-let state = { projects: [], now: null, agent: null, folders: [], terms: {}, bounds: null };
+let state = { projects: [], now: null, agent: null, folders: [], terms: {}, bounds: null, quiet: false };
 try { state = { ...state, ...JSON.parse(fs.readFileSync(stateFile, 'utf8')) }; } catch { /* first run */ }
 // Before projects there was one board, and Claude was the only agent.
 for (const t of Object.values(state.terms)) if (t.claude !== undefined) { t.agent = t.claude ? 'claude' : null; delete t.claude; }
@@ -106,7 +109,7 @@ on('init', () => {
   const dir = process.env.ION_DIR;
   // A folder given from outside opens straight away; otherwise a first run begins at the welcome screen.
   const first = !state.projects.length && isDir(dir) ? { dir, agent: process.env.ION_FIRST_TILE === 'shell' ? null : state.agent ?? 'claude' } : null;
-  return { home: os.homedir(), mac, first, agent: state.agent, projects: state.projects, now: state.now, terms: state.terms, apps: [...apps.all.values()].map((a) => apps.view(a)) };
+  return { agents: Object.entries(AGENTS).map(face), home: os.homedir(), mac, quiet: state.quiet, first, agent: state.agent, projects: state.projects, now: state.now, terms: state.terms, apps: [...apps.all.values()].map((a) => apps.view(a)) };
 });
 on('layout', ({ projects, now }) => {
   Object.assign(state, { projects, now });
@@ -174,6 +177,19 @@ on('shots', ({ id, width, rects }) => {
   });
 });
 on('quit', () => win.close());
+// One notification per tile, taken back once it no longer holds. Pressing it goes to the tile.
+const notices = new Map();
+on('notify', ({ id, title, body }) => {
+  notices.get(id)?.close();
+  notices.delete(id);
+  if (!title || state.quiet || !Notification.isSupported()) return;
+  const n = new Notification({ title: String(title).slice(0, 120), body: String(body ?? '').slice(0, 200), silent: false });
+  n.on('click', () => { win.show(); win.focus(); send('visit', { id }); });
+  notices.set(id, n);
+  n.show();
+});
+on('waiting', ({ count }) => { if (!background) app.setBadgeCount(count); });
+on('quiet', ({ quiet }) => { state.quiet = !!quiet; save(); });
 
 // ---------- window ----------
 const UI = path.join(__dirname, 'ui');
@@ -212,7 +228,7 @@ function menu() {
     { label: 'File', submenu: [
       act('New Agent', key('N'), 'agent'), act('New Terminal', key('T'), 'shell'),
       { label: 'Open Folder…', accelerator: key('O'), click: openFolder },
-      act('Apps', key('E'), 'apps'), act('Agents', key('I'), 'agents'),
+      act('Apps', key('E'), 'apps'), act('Inbox', key('J'), 'inbox'), act('Agents', key('I'), 'agents'),
       { type: 'separator' }, act('Getting Started…', undefined, 'welcome'),
       { type: 'separator' }, act('Close Tile', key('W'), 'close'),
       ...(mac ? [] : [{ role: 'quit', accelerator: 'Ctrl+Shift+Q' }]),
@@ -250,7 +266,7 @@ app.whenReady().then(() => {
   // Nothing in the window needs the network. CSP covers requests; this covers WebRTC and anything else.
   win.webContents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
   session.defaultSession.setProxy({ proxyRules: 'http://127.0.0.1:9', proxyBypassRules: '<-loopback>' });
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => (background ? win.showInactive() : win.show()));
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   // Hold Ctrl and tap Tab to look through projects; let go to land. Read here so it also works inside an app's frame.
