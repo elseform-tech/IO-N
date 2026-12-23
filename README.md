@@ -39,6 +39,13 @@ A quiet tiling workspace for coding agents. Type `/ion` and what you want to see
 
 To add another coding agent, see [docs/agents.md](docs/agents.md).
 
-Apps have no network or file access. The commands that feed them run only after the user presses run, and any change to them asks again.
+Apps run in a sandbox with no network or file access of their own. What they can have:
+
+- **Sites.** `ion.fetch` reaches only the sites an app lists, through Ion (`src/net.js`), once you have allowed them. Each says whether it only reads or also sends.
+- **API keys.** You type a key into Ion, not into the app or the chat. It is kept encrypted (`src/keys.js`) and added to requests for its site as they leave, so the app and the agent never have it.
+- **Commands.** Feeds run a command on a timer and hand its output to the app.
+- **Their own notes.** `ion.save` and `ion.load`, so an app can open with what it last knew when there is no connection.
+
+Sites and commands wait until you press run, and any change to them asks again. So does any change to the code of an app that has a key, may send, or has both a command and a site.
 
 Data lives in `~/Library/Application Support/ion-workspace` or `~/.config/ion-workspace`.

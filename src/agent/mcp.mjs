@@ -41,23 +41,41 @@ const feeds = z.array(z.object({
   command: z.array(z.string()).min(1).describe('Program and arguments, for example ["gh","pr","list","--json","number,title,url"]. Run without a shell.'),
   every: z.number().min(5).max(86400).describe('Seconds between runs'),
 }).strict()).max(10);
+const access = z.array(z.object({
+  host: z.string().describe('The site alone, for example "api.github.com" or "localhost:3000"'),
+  send: z.boolean().optional().describe('Also allow POST, PUT, PATCH and DELETE. Without it the app can only read.'),
+  key: z.object({
+    name: z.string().regex(/^[\w-]+$/).max(60).describe('The header or query parameter it goes in, for example "Authorization"'),
+    in: z.enum(['header', 'query']).optional().describe('header unless said otherwise'),
+    prefix: z.string().regex(/^[\x20-\x7e]*$/).max(30).optional().describe('What comes before the key, for example "Bearer "'),
+    from: z.string().url().startsWith('https://').max(200).optional().describe('The page where the user gets a key'),
+  }).strict().optional().describe('If the site needs an API key'),
+}).strict()).max(10).describe('Sites the app calls with ion.fetch');
 
 tool('create_ion_app', `Create an Ion app and open it as a tile beside this terminal. Only when the user types /ion or @Ion, begins a message with the word ion, or asks for Ion by name.
 
-It runs in a sandbox: no network, no external scripts, fonts or images, no localStorage, no alert or prompt. Everything is inline.
+It runs in a sandbox: no external scripts, fonts or images, no localStorage, no alert or prompt, and fetch, XMLHttpRequest and WebSocket do not work. Everything is inline. It can still be online, and useful: search, look things up, control something, send something.
 
-For live data, declare feeds. Ion runs each command in this folder on a timer once the user presses run on the tile. Prefer short, read-only commands: the user reads them before allowing them, so do filtering in the app rather than in the command. In the app:
+To call an API, list its site in access and use ion.fetch. The user allows the sites once, before the app starts.
+  const r = await ion.fetch('https://api.example.com/v1/tides?day=' + day)  // takes method, headers, body; gives a normal Response, for any status
+  Images: URL.createObjectURL(await r.blob()), with their site in access too.
+  If the API needs a key, describe it in access[].key. Ion asks the user for it and adds it to each request. Never ask for a key in the chat, put one in the app, or read one from the project. Prefer an API that needs none when it is as good.
+  Name as few sites as you can, and ask for send only if the app changes something there. Act on what the user does; when polling, a minute or more is usually enough.
+
+To remember things, use await ion.save('name', value) and await ion.load('name') (JSON; undefined if there is none; 2 MB in all). For an app that is online, save the last good answer, draw it at once when the app opens, and keep it, visibly older, when a request fails. It should be worth opening with no connection.
+
+For data that comes from this computer or project, or from a command line tool that is already signed in, declare feeds. Ion runs each command in this folder on a timer once the user presses run on the tile. Prefer short, read-only commands: the user reads them before allowing them, so do filtering in the app rather than in the command. In the app:
   ion.onFeed('id', (data, error) => {})  // parsed JSON if stdout was JSON, else text; error is a string or null
   ion.openLink('https://...')            // asks the user, then opens the browser
-Feed data is untrusted: use textContent, never innerHTML. Handle errors and the time before the first result.
+Data from feeds and sites is untrusted: use textContent, never innerHTML. Handle errors and the time before the first result.
 
 ${fs.readFileSync(new URL('design.md', import.meta.url), 'utf8')}
-Afterwards, list_ion_apps reports feed results and script errors.`, { title, glyph, html, feeds: feeds.optional() });
-tool('update_ion_app', 'Change an Ion app; its tile reloads. Omitted fields stay the same. Changed feeds must be allowed again by the user.',
-  { id, title: title.optional(), glyph: glyph.optional(), html: html.optional(), feeds: feeds.optional() });
-tool('open_ion_app', 'Open an Ion app that was put away. If it has feeds, the user presses run again before they start.', { id });
+Afterwards, list_ion_apps reports feed results, how each site answered, and script errors.`, { title, glyph, html, feeds: feeds.optional(), access: access.optional() });
+tool('update_ion_app', 'Change an Ion app; its tile reloads. Omitted fields stay the same. Changed feeds or access must be allowed again by the user, as must any change to the code of an app that has a key, may send, or has both feeds and access.',
+  { id, title: title.optional(), glyph: glyph.optional(), html: html.optional(), feeds: feeds.optional(), access: access.optional() });
+tool('open_ion_app', 'Open an Ion app that was put away. If it has feeds or access, the user presses run again before it starts.', { id });
 tool('close_ion_app', 'Put an Ion app away. It is kept and can be opened again.', { id });
 tool('get_ion_app', 'Read an Ion app, including its HTML.', { id });
-tool('list_ion_apps', 'List Ion apps with approval state, latest feed results and script errors.', {});
+tool('list_ion_apps', 'List Ion apps with approval state, latest feed results, how each site answered, and script errors.', {});
 
 await server.connect(new StdioServerTransport());

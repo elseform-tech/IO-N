@@ -27,7 +27,7 @@ test('apps: waiting tile, approval, sandbox, agent state, drawer, deletion', asy
     setTimeout(() => { throw new Error('planned'); }, 50);
   </script>`;
   const made = await call('create_ion_app', { title: 'Probe', html, glyph: 'M12 3a9 9 0 1 0 9 9M12 12l6-6', feeds: [{ id: 'n', command: ['/bin/sh', '-c', 'echo "{\\"n\\":$(date +%s)}"'], every: 5 }] });
-  assert.match(made.feedApproval, /waiting/);
+  assert.match(made.approval, /waiting/);
   assert.equal(await w.locator('.tile').count(), 2);
   await wait(850); await snap('gather');
   await wait(1400); await snap('gate');
@@ -40,7 +40,7 @@ test('apps: waiting tile, approval, sandbox, agent state, drawer, deletion', asy
   assert.equal(await frame().locator('#s').textContent(), '{"fetch":"no","parent":"no","store":"no","host":"undefined"}');
   const [info] = await call('list_ion_apps');
   assert.match(info.recentErrors[0], /planned/);
-  assert.match((await call('update_ion_app', { id: made.id, feeds: [{ id: 'n', command: ['whoami'], every: 5 }] })).feedApproval, /waiting/);
+  assert.match((await call('update_ion_app', { id: made.id, feeds: [{ id: 'n', command: ['whoami'], every: 5 }] })).approval, /waiting/);
   await assert.rejects(call('update_ion_app', { id: made.id, glyph: '"><script>' }), /glyph/);
 
   // Claude's state shows on its tile.
