@@ -44,3 +44,7 @@ Apps run in a sandbox with no network or file access of their own. What they can
 Sites and commands wait until you press run, and any change to them asks again, going back a version included. Commands are allowed for one project at a time, since the same command reads other files in another folder; sites are allowed once for all. So does any change to the code of an app that has a key, may send, or has both a command and a site.
 
 Data lives in `~/Library/Application Support/ion-workspace` or `~/.config/ion-workspace`.
+
+## License
+
+[MIT](LICENSE)

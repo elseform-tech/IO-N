@@ -3,6 +3,7 @@
   "productName": "Ion",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "A quiet tiling workspace for Claude Code and the small apps it makes",
   "main": "src/main/main.js",
   "scripts": {

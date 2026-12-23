@@ -137,9 +137,9 @@ pictures. `main.mjs` keeps the toolbar, the panels, events and start.
 
 ## Before the first push
 
-- **License.** The owner's choice. MIT is suggested: short, well known, and few conditions.
+- **License.** MIT.
 - **Author email.** Every commit carried a name made from the owner's computer. The history was rewritten on
-  23 December 2026 to use `cutedandelion@ion-dev`, before anything was pushed.
+  23 December 2026 to use `cutedandelion <cutedandelion@ion-dev>`, before anything was pushed.
 
 ## Afterwards, each on its own
 
