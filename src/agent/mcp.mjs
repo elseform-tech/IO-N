@@ -55,7 +55,7 @@ ${fs.readFileSync(new URL('design.md', import.meta.url), 'utf8')}
 Afterwards, list_ion_apps reports feed results and script errors.`, { title, glyph, html, feeds: feeds.optional() });
 tool('update_ion_app', 'Change an Ion app; its tile reloads. Omitted fields stay the same. Changed feeds must be allowed again by the user.',
   { id, title: title.optional(), glyph: glyph.optional(), html: html.optional(), feeds: feeds.optional() });
-tool('open_ion_app', 'Open an Ion app that was put away.', { id });
+tool('open_ion_app', 'Open an Ion app that was put away. If it has feeds, the user presses run again before they start.', { id });
 tool('close_ion_app', 'Put an Ion app away. It is kept and can be opened again.', { id });
 tool('get_ion_app', 'Read an Ion app, including its HTML.', { id });
 tool('list_ion_apps', 'List Ion apps with approval state, latest feed results and script errors.', {});

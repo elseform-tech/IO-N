@@ -77,7 +77,7 @@ const bridge = openBridge({
     switch (method) {
       case 'create_ion_app': return apps.describe(apps.create({ ...params, dir, origin: tile }));
       case 'update_ion_app': return apps.describe(apps.update({ ...params, origin: tile }));
-      case 'open_ion_app': { const a = apps.need(params.id); if (!a.open) apps.open(a, tile); return apps.describe(a); }
+      case 'open_ion_app': { const a = apps.need(params.id); if (!a.open) apps.open(a, tile, true); return apps.describe(a); }
       case 'close_ion_app': { const a = apps.need(params.id); send('app:hide', { id: a.id }); return apps.describe(a); }
       case 'get_ion_app': { const a = apps.need(params.id); return { ...apps.describe(a), glyph: a.glyph, html: a.html }; }
       default: return [...apps.all.values()].map((a) => apps.describe(a));
