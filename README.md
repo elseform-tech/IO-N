@@ -28,18 +28,11 @@ A quiet tiling workspace for coding agents. Type `/ion` and what you want to see
 
 ## How it works
 
-- `src/main.js` window, menu, wiring
-- `src/terminals.js` shells, and what the agents report through their hooks
-- `src/agents.js` the agents Ion knows, their versions, and how to install or update them
-- `src/apps.js` app storage, sandbox, and approved commands on a timer
-- `src/bridge.js` the private socket, and the per-session MCP and hook settings
-- `src/shell/` runs your own zsh or bash files, then attaches Ion to `claude` and `codex`; global config is never changed
-- `src/agent/` the MCP server, the plugin that holds the `/ion` command, and `design.md`, the design language apps follow
-- `src/ui/` the interface, with its own tiling in `layout.mjs`, projects in `switcher.mjs`, live previews in `mini.mjs` and the face in `brand.mjs`
+[docs/architecture.md](docs/architecture.md) shows the parts and how they talk to each other. In short: the window in `src/ui/` draws, the main process has the power, and agents reach Ion through a private socket.
 
 An app cannot fail in silence. Ion knows when a command fails, a site does not answer or a script breaks, and says why in plain words, whatever the app does. With nothing to show, the app's own icon cracks in two with the reason under it, and closes again once things work. When only a part is missing, one line under the app says so. An app can add what only it knows, with `ion.trouble`. The wording is in `src/trouble.js` and the drawing in `src/ui/notice.mjs`.
 
-To add another coding agent, see [docs/agents.md](docs/agents.md).
+To add another coding agent, see [docs/agents.md](docs/agents.md). To change Ion itself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Apps run in a sandbox with no network or file access of their own. What they can have:
 

@@ -1,0 +1,57 @@
+# Contributing to Ion
+
+Thank you for helping. Small, clear changes are the easiest to take in. For anything large, open an issue first.
+
+## Set up
+
+You need Node 22 or later, on macOS or Linux. Ion is developed on macOS; Linux is less tested.
+
+    npm install
+    npm start
+
+To leave your own projects and apps alone, give Ion another data folder:
+
+    ION_DATA=/tmp/ion-dev npm start
+
+## Where things are
+
+[docs/architecture.md](docs/architecture.md) explains the parts and how they talk to each other.
+
+| To change | Look in |
+|---|---|
+| How something looks or behaves on screen | `src/ui/` |
+| Shells, files, the network, approvals | `src/main.js` and the files beside it |
+| What an agent is told, and its tools | `src/agent/` |
+| Which agents Ion knows, or adding one | [docs/agents.md](docs/agents.md) |
+
+## Before you send a change
+
+    npm test           # quick, no window
+    npm run test:app   # drives real windows, about a minute, needs a display
+
+- Add a test for what you change.
+- Every agent must do the same things in Ion. Where one cannot, [docs/agents.md](docs/agents.md) says so.
+- An app's code, and anything a tile sends, is untrusted. Read "What is trusted" in the architecture guide before
+  changing approvals, the sandbox, requests or keys.
+- Ion has no framework and few dependencies. Please ask before adding one.
+
+If a window test fails, run its file alone (`node --test test/window/board.test.mjs`). They can run out of time on a busy computer.
+
+## Reporting a problem
+
+Say what you did, what you expected and what happened, with your system and the versions of Ion and the agent.
+For a security problem, do not open a public issue; write to the owner privately.
+
+## Variables
+
+For development and tests. Nobody needs them to use Ion.
+
+| Variable | |
+|---|---|
+| `ION_DATA` | The data folder |
+| `ION_DIR` | The folder to open when there is no project yet |
+| `ION_FIRST_TILE` | `shell` opens that folder with a plain terminal instead of an agent |
+| `ION_AGENTS` | A file of pretend agents, so nothing real is installed or updated |
+| `ION_BACKGROUND` | Windows never take the keyboard |
+| `ION_APP` | Run the window tests on a packaged build: the path of its program |
+| `SHOTS` | A folder where the window tests save pictures |

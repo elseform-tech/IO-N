@@ -1,0 +1,77 @@
+# How Ion is built
+
+Ion is an Electron app. It tiles real terminals running coding agents, beside small apps those agents make.
+Ion has no AI of its own.
+
+```
+┌─ Window (src/ui) ────────────────────────────────┐
+│  tiling, projects, inbox, terminals (xterm.js)   │
+│  ┌─ An Ion app ────────────┐                     │
+│  │ a sandboxed frame       │                     │
+│  └──────────┬──────────────┘                     │
+└─────────────┼────────────────────────────────────┘
+              │ messages, then calls through preload.js
+┌─ Main process ───────────────────────────────────┐
+│  shells, files, network, keys, approvals         │
+└──────┬──────────────────────────▲────────────────┘
+       │ a terminal (pty)         │ hooks and tools, over a private socket
+┌──────▼──────────────────────────┴────────────────┐
+│  zsh or bash → claude or codex → agent/mcp.mjs   │
+└──────────────────────────────────────────────────┘
+```
+
+## The parts
+
+- `src/main.js` window, menu, wiring
+- `src/terminals.js` shells, and what the agents report through their hooks
+- `src/agents.js` the agents Ion knows, their versions, and how to install or update them
+- `src/apps.js` app storage, sandbox, and approved commands on a timer
+- `src/net.js` requests made for apps, to the sites the user allowed
+- `src/keys.js` the user's API keys, encrypted
+- `src/trouble.js` why a command failed, in plain words
+- `src/bridge.js` the private socket, and the per-session MCP and hook settings
+- `src/preload.js` the only calls the window can make to the main process
+- `src/shell/` runs the user's own zsh or bash files, then attaches Ion to `claude` and `codex`; global config is never changed
+- `src/agent/` the MCP server, the plugins that hold the `/ion` command, and `design.md`, the design language apps follow
+- `src/ui/` the interface, with its own tiling in `layout.mjs`, projects in `switcher.mjs`, live previews in `mini.mjs`,
+  the face in `brand.mjs`, and what an app cannot show in `notice.mjs`
+
+## How an agent and Ion talk
+
+Both ways use the same socket, which only the user can reach.
+
+- **Hooks** tell Ion what the agent is doing: a prompt was sent, permission is needed, it has finished. `terminals.js`
+  turns them into the states seen on tiles, the face and the inbox.
+- **Tools** let the agent act: create, update, open, close, get and list Ion apps.
+
+[agents.md](agents.md) has the details.
+
+## When an app is asked for
+
+1. The prompt hook fires. Ion sees that an app is wanted and makes room for it.
+2. The agent writes the app and calls `create_ion_app`.
+3. `mcp.mjs` passes it on through the socket, and `apps.js` saves it.
+4. The window shows it in a sandboxed frame.
+5. If it needs commands or sites, it waits until the user presses run.
+6. Its commands then run on a timer in the project's folder, and what they print is sent to the app.
+
+## What is trusted
+
+- **An app's code is not.** It has no network and no files. It can only ask Ion, which checks every request.
+- **Whatever comes from a tile is not.** Any program there can write to the socket.
+- **An approval covers exactly what was shown:** the commands, how often, the folder and the sites. Any change asks
+  again. Where an app has a key, may send, or has both commands and a site, its code is covered too.
+- **An agent cannot approve.** When an agent opens an app that needs leave, it waits for the user.
+- **Keys are added as a request leaves.** Neither the app nor the agent sees them.
+- **Terminals are not sandboxed.** An agent there can do what the user can, within its own permission questions.
+
+## What is kept
+
+In `~/Library/Application Support/ion-workspace`, or `~/.config/ion-workspace` on Linux:
+
+| | |
+|---|---|
+| `state.json` | Projects, tiles, sessions, and the few preferences |
+| `apps/<id>/` | An app's code, what it needs, its notes, and up to ten earlier versions |
+| `approvals.json` | What the user has allowed |
+| `keys.json` | API keys, encrypted by the system |
