@@ -1,0 +1,34 @@
+#!/bin/sh
+# Opens a folder as a project in Ion, in the window that is already there if Ion is running.
+usage='ion             open Ion
+ion <folder>    open a folder as a project, for example: ion .
+ion --version'
+
+self=$0
+while [ -L "$self" ]; do
+  to=$(readlink "$self")
+  case $to in /*) self=$to ;; *) self=$(dirname "$self")/$to ;; esac
+done
+app=$(cd "$(dirname "$self")/../.." && pwd -P) || exit 1
+
+[ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
+case ${1-} in
+  -h|--help) echo "$usage"; exit ;;
+  -v|--version) sed -n 's/^  "version": "\(.*\)",$/\1/p' "$app/package.json"; exit ;;
+  -*) echo "$usage" >&2; exit 2 ;;
+  '') ;;
+  *)
+    dir=$(cd -- "$1" 2>/dev/null && pwd -P) || { echo "ion: there is no folder $1" >&2; exit 1; }
+    set -- "--folder=$dir" ;;
+esac
+
+if [ -d "$app/../../MacOS" ]; then
+  exec open -n -a "$(cd "$app/../../.." && pwd -P)" --args "$@" # a second Ion only passes the folder on to the first
+elif [ -x "$app/../../ion-workspace" ]; then
+  set -- "$app/../../ion-workspace" "$@"
+elif [ -x "$app/node_modules/.bin/electron" ]; then
+  set -- "$app/node_modules/.bin/electron" "$app" "$@"
+else
+  echo 'ion: Ion is not where this command expects it' >&2; exit 1
+fi
+nohup "$@" >/dev/null 2>&1 &

@@ -212,4 +212,10 @@ class Terminals {
   }
 }
 
-module.exports = { Terminals, wantsApp, noteOf, opening, isDir, pickShell };
+/** The folder Ion was asked for on its command line, as src/shell/ion passes it. */
+function folderIn(argv) {
+  const dir = argv.find((x) => x.startsWith('--folder='))?.slice('--folder='.length);
+  return path.isAbsolute(dir ?? '') && isDir(dir) ? dir : null;
+}
+
+module.exports = { folderIn, Terminals, wantsApp, noteOf, opening, isDir, pickShell };

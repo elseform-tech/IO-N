@@ -110,7 +110,7 @@ export class Welcome {
     }
     const pick = h('button', { className: 'pick', ariaLabel: 'Choose a project folder' }, icon(ICON.folder, 40));
     pick.onclick = async () => { const dir = await host.call('folder'); if (dir) this.go(dir); };
-    const known = this.recent.slice(0, 4).map((dir) => {
+    const known = [...new Set([...(this.asked ? [this.asked] : []), ...this.recent])].slice(0, 4).map((dir) => {
       const b = h('button', { className: 'known', title: dir, ariaLabel: dir }, h('span', { textContent: dir === this.home ? '~' : dir.split('/').at(-1) }));
       b.style.setProperty('--h', hueOf(dir));
       b.onclick = () => this.go(dir);
@@ -174,7 +174,8 @@ export class Welcome {
   }
 
   go(dir) {
-    if (!this.agent?.installed) return;
+    // Asked for before there is anyone to work in it: it is kept, as the first to choose from.
+    if (!this.agent?.installed) { this.asked = dir; if (this.agent) this.draw(); return; }
     host.call('agent', { id: this.chosen });
     this.onDone(dir, this.chosen);
   }

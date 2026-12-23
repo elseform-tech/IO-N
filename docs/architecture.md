@@ -38,7 +38,7 @@ Ion has no AI of its own.
 - `src/main/trouble.js` why a command failed, in plain words
 - `src/main/bridge.js` the private socket, and the per-session MCP and hook settings
 - `src/main/preload.js` the only calls the window can make to the main process
-- `src/shell/` runs the user's own zsh or bash files, then attaches Ion to `claude` and `codex`; global config is never changed
+- `src/shell/` runs the user's own zsh or bash files, then attaches Ion to `claude` and `codex`; global config is never changed. `ion` there opens a folder from any terminal
 - `src/agent/` the MCP server, the plugins that hold the `/ion` command, and `design.md`, the design language apps follow
 - `src/ui/` the interface. `main.mjs` is the top edge and what arrives from the main process; `board.mjs` holds the projects
   and their tiles, and is the only file that changes them; `previews.mjs` takes pictures of apps. Then there is tiling in `layout.mjs`, colours and icons in `look.mjs`, small live drawings in `mini.mjs`, the
