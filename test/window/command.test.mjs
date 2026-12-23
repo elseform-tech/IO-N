@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import { again, folder, launch, until } from './helper.mjs';
 
@@ -26,10 +29,12 @@ test('ion <folder>: opens it at the start, and in the window that is there', asy
 
 test('ion <folder> before the first setup offers it as the folder', async (t) => {
   const dir = folder('orchard');
-  const { app, w, errors } = await launch({ args: [`--folder=${dir}`], expect: '#welcome', env: { ION_DIR: '' } });
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ionbin-'));
+  fs.writeFileSync(path.join(bin, 'claude'), '#!/bin/sh\necho 2.1.9\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'agents.json'), JSON.stringify({ claude: { name: 'Claude Code', install: 'true' } }));
+  const { app, w, errors } = await launch({ args: [`--folder=${dir}`], expect: '#welcome', env: { ION_DIR: '', ION_AGENTS: path.join(bin, 'agents.json') } });
   t.after(() => app.close());
   await until('welcome', async () => await w.locator('#welcome').count() === 1);
-  await w.locator('.one').last().click(); // a plain terminal, as no agent is installed here
   await w.locator('.known').first().click();
   await until('its project', async () => await w.locator('#where').textContent() === 'orchard');
   assert.deepEqual(errors, []);

@@ -120,7 +120,7 @@ const switcher = createSwitcher({
   keyOf: B.keyOf,
   now: () => B.now,
   dye: (b) => B.dye(b.hue),
-  async add() { const dir = await host.call('folder'); if (dir) openProject(dir); return !!dir; },
+  async add() { setTimeout(begin); return true; }, // once the row has gone
   remove: B.closeBoard,
   onArm: (armed) => { if (armed) face.feel('worried', 4000); else face.feel(null, 0); },
 });
@@ -221,7 +221,7 @@ await Promise.all([400, 700].map((w) => document.fonts.load(`${w} 13px "Commit M
 const start = await host.call('init');
 known = start.agents;
 agentButtons();
-home = start.home;
+({ home } = start);
 inbox.quiet = start.quiet;
 setAgent(start.agent);
 B.restore(start);

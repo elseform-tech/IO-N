@@ -11,10 +11,9 @@ function buildMenu({ names, send, openFolder, showLog }) {
   return Menu.buildFromTemplate([
     ...(mac ? [{ role: 'appMenu' }] : []),
     { label: 'File', submenu: [
-      act('New Agent', key('N'), 'agent'), act('New Terminal', key('T'), 'shell'),
+      act('New Project…', mac ? 'Cmd+Shift+N' : 'Ctrl+Alt+N', 'welcome'), act('New Agent', key('N'), 'agent'), act('New Terminal', key('T'), 'shell'),
       { label: 'Open Folder…', accelerator: key('O'), click: openFolder },
       act('Apps', key('E'), 'apps'), act('Inbox', key('J'), 'inbox'), act('Agents', key('I'), 'agents'),
-      { type: 'separator' }, act('Getting Started…', undefined, 'welcome'),
       { type: 'separator' }, act('Close Tile', key('W'), 'close'),
       ...(mac ? [] : [{ role: 'quit', accelerator: 'Ctrl+Shift+Q' }]),
     ] },

@@ -8,5 +8,6 @@ export default {
   ignorePatterns: ['release', 'dist', 'coverage', 'reports', '.cache', '.remember', 'docs'],
   reporters: ['clear-text', 'html', 'json'],
   clearTextReporter: { logTests: false, reportTests: false },
+  thresholds: { high: 80, low: 70, break: 65 }, // 69 when this began; raise it as the tests improve
   tempDirName: '.stryker-tmp',
 };

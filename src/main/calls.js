@@ -3,6 +3,7 @@ const { app, dialog, ipcMain, Notification, shell } = require('electron');
 const os = require('node:os');
 const path = require('node:path');
 const { AGENTS, face } = require('./agents.js');
+const { openNamed } = require('./projects.js');
 const { isDir } = require('./terminals.js');
 
 const mac = process.platform === 'darwin';
@@ -35,11 +36,12 @@ function answerCalls({ win, send, store, agents, apps, terminals, background, re
   on('agents:update', ({ id }) => agents.update(id));
   on('agent', ({ id }) => { state.agent = id === 'shell' || Object.hasOwn(AGENTS, id) ? id : state.agent; save(); });
   on('folder', pickFolder);
+  on('named', async ({ name }) => { try { return await openNamed(name, await agents.env); } catch (e) { return { error: e.message }; } });
   on('recent', () => state.folders.filter(isDir));
   on('isdir', ({ dir }) => isDir(dir));
   on('term:start', async (t) => {
     const PATH = t.install && [...await agents.dirs(), process.env.PATH].join(path.delimiter);
-    terminals.start({ ...t, PATH });
+    terminals.start({ ...t, PATH, then: t.install && t.task === 'install' ? agents.adding(t.install) : '' });
     if (!t.install) store.remember(terminals.all.get(t.id).dir);
   });
   on('term:write', ({ id, data }) => terminals.write(id, data));
