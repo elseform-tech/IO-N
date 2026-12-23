@@ -4,6 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const pty = require('node-pty');
 const { AGENTS } = require('./agents.js');
+const { log } = require('./log.js');
 
 const isDir = (d) => { try { return fs.statSync(d).isDirectory(); } catch { return false; } };
 const sizeOf = (file) => { try { return fs.statSync(file).size; } catch { return 0; } };
@@ -87,6 +88,7 @@ class Terminals {
       this.running.delete(p);
       then?.();
       clearInterval(t.doubting);
+      if (install && exitCode) log('warn', `${task === 'signin' ? 'Signing in to' : 'Installing'} ${install} failed (${exitCode})`);
       if (this.all.get(id) !== t) return;
       this.all.delete(id);
       this.send('term:exit', { id, code: exitCode });

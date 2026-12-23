@@ -2,6 +2,7 @@
 const { BrowserWindow, session } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const { log } = require('./log.js');
 const { uiFile } = require('./ui-files.js');
 
 const mac = process.platform === 'darwin';
@@ -39,6 +40,9 @@ function openWindow({ bounds, background, send }) {
       send('switch', i.shift ? 'back' : 'next');
     } else if (i.type === 'keyUp' && i.key === 'Control' && held) { held = false; send('switch', 'land'); }
   });
+  // Mistakes in Ion's own page. What an app's page says is the app's, and may hold what it received.
+  win.webContents.on('console-message', (e) => { if (e.level === 'error' && e.frame === win.webContents.mainFrame) log('error', `window: ${e.message} (${e.sourceId}:${e.lineNumber})`); });
+  win.webContents.on('render-process-gone', (_e, { reason }) => log('error', `The window stopped: ${reason}`));
   win.loadURL('ion-ui://ion/');
   return win;
 }

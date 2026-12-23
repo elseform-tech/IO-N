@@ -28,6 +28,8 @@ Ion has no AI of its own.
 - `src/main/calls.js` everything the window may ask for
 - `src/main/state.js` projects, tiles and preferences, kept between runs
 - `src/main/terminals.js` shells, and what the agents report through their hooks
+- `src/main/files.js` saving that a crash cannot spoil, and what to do with a damaged file
+- `src/main/log.js` the log, and what must never be in it
 - `src/main/ui-files.js` the only files the window can load
 - `src/main/agents.js` the agents Ion knows, their versions, and how to install or update them
 - `src/main/apps.js` app storage, sandbox, and approved commands on a timer
@@ -80,3 +82,5 @@ In `~/Library/Application Support/ion-workspace`, or `~/.config/ion-workspace` o
 | `apps/<id>/` | An app's code, what it needs, its notes, and up to ten earlier versions |
 | `approvals.json` | What the user has allowed |
 | `keys.json` | API keys, encrypted by the system |
+| `ion.log` | What went wrong, for bug reports. It is never sent anywhere |
+| `*.damaged` | A file Ion could not read, moved aside so that nothing is lost |

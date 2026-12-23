@@ -1,14 +1,13 @@
 // The user's API keys, one per app and site, encrypted with a key the system keeps for Ion.
 // Nothing here is ever sent to a window, an app or an agent; net.js adds a key to a request as it leaves.
-const fs = require('node:fs');
 const path = require('node:path');
+const files = require('./files.js');
 
 function openKeys(dir, safe) {
   const file = path.join(dir, 'keys.json');
-  let kept = {}; // app -> site -> encrypted key
+  const kept = files.read(file) ?? {}; // app -> site -> encrypted key
   const plain = new Map(); // what has been used or entered since Ion started
-  try { kept = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none yet */ }
-  const write = () => fs.writeFileSync(file, JSON.stringify(kept), { mode: 0o600 });
+  const write = () => files.write(file, JSON.stringify(kept), { mode: 0o600 });
   const name = (app, host) => `${app} ${host}`;
   return {
     /** Without unlocking it, which can make the system ask the user. */

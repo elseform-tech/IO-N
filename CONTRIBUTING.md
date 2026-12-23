@@ -40,6 +40,7 @@ If a window test fails, run its file alone (`node --test test/window/board.test.
 ## Reporting a problem
 
 Say what you did, what you expected and what happened, with your system and the versions of Ion and the agent.
+Help > Show Log finds the log, which holds no prompts, terminal contents or keys. Read it before you attach it.
 For a security problem, do not open a public issue; write to the owner privately.
 
 ## Variables
