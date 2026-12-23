@@ -1,0 +1,89 @@
+// A terminal's own screen, live, somewhere other than its tile. What is typed here goes to that terminal,
+// so an agent in any project can be answered without leaving this one.
+import { hex, palette } from './mini.mjs';
+
+const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const KEYS = { Enter: '\r', Backspace: '\x7f', Tab: '\t', ArrowUp: 'A', ArrowDown: 'B', ArrowRight: 'C', ArrowLeft: 'D' };
+const SETTLE = 350; // the key that opened it, or answered the one before, must not answer this one too
+
+/** One line of the screen, as pieces of text that share a look. */
+function line(term, y, theme) {
+  const b = term.buffer.active;
+  const row = b.getLine(b.baseY + y);
+  const el = h('div');
+  if (!row) return el;
+  const whole = row.translateToString(true);
+  if (/^\s*([─━═╌-])\1{20,}\s*$/.test(whole)) { el.className = 'rule'; return el; } // drawn for another width
+  const at = b.cursorY === y ? b.cursorX : -1;
+  const end = Math.max([...whole].length ? row.translateToString(true).length : 0, at + 1);
+  const c = b.getNullCell();
+  let last = '';
+  let run = null;
+  for (let x = 0; x < Math.min(term.cols, end); x += 1) {
+    if (!row.getCell(x, c)) break;
+    if (!c.getWidth()) continue;
+    const colour = (named, rgb, n, none) => (named ? palette(theme, n) : rgb ? hex(n) : none);
+    let fg = colour(c.isFgPalette(), c.isFgRGB(), c.getFgColor(), '');
+    let bg = colour(c.isBgPalette(), c.isBgRGB(), c.getBgColor(), '');
+    if (c.isInverse()) [fg, bg] = [bg || theme.background, fg || theme.foreground];
+    if (c.isDim()) fg = theme.brightBlack;
+    const look = [fg, bg, c.isBold(), x === at].join();
+    if (look !== last || !run) {
+      run = h('span', { className: x === at ? 'at' : '' });
+      Object.assign(run.style, { color: fg, background: bg, fontWeight: c.isBold() ? 700 : '' });
+      el.append(run);
+      last = look;
+    }
+    run.textContent += c.getChars() || ' ';
+  }
+  return el;
+}
+
+/** body: the terminal's tile. onBack: Escape was pressed, which leaves the question as it is. */
+export function createPeek(body, { onBack, label }) {
+  const { term } = body;
+  const el = h('div', { className: 'peek', tabIndex: 0, ariaLabel: label });
+  el.setAttribute('role', 'textbox');
+  const born = performance.now();
+  let soon = 0;
+
+  function draw() {
+    soon = 0;
+    const { theme } = term.options;
+    const lines = Array.from({ length: term.rows }, (_, y) => line(term, y, theme));
+    const said = (l) => l.className === 'rule' || l.textContent.trim();
+    while (lines.length && !said(lines[0])) lines.shift();
+    while (lines.length && !said(lines.at(-1))) lines.pop();
+    // Empty space that only fills the tile says nothing here.
+    const plain = (l) => l && !said(l) && !l.querySelector('.at') && ![...l.children].some((s) => s.style.background);
+    const kept = lines.filter((l, i) => !(plain(l) && plain(lines[i - 1])));
+    const low = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
+    el.replaceChildren(...kept);
+    if (low) el.scrollTop = el.scrollHeight;
+  }
+  const watch = term.onWriteParsed(() => { soon ||= requestAnimationFrame(draw); });
+  const send = (data) => { if (performance.now() - born > SETTLE) term.input(data, true); };
+
+  el.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.isComposing) return;
+    let data = null;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onBack(); return; }
+    if (e.ctrlKey) { if (/^[a-z]$/i.test(e.key)) data = String.fromCharCode(e.key.toUpperCase().charCodeAt(0) - 64); }
+    else if (e.key.startsWith('Arrow')) data = `\x1b${term.modes.applicationCursorKeysMode ? 'O' : '['}${KEYS[e.key]}`;
+    else if (e.key === 'Tab' && e.shiftKey) data = '\x1b[Z';
+    else if (KEYS[e.key]) data = KEYS[e.key];
+    else if ([...e.key].length === 1) data = e.key;
+    if (data === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === 'Enter' && e.repeat) return;
+    send(data);
+  });
+  el.addEventListener('paste', (e) => {
+    e.preventDefault();
+    if (performance.now() - born > SETTLE) term.paste(e.clipboardData.getData('text/plain'));
+  });
+
+  draw();
+  return { el, show() { el.scrollTop = el.scrollHeight; el.focus(); }, end() { watch.dispose(); cancelAnimationFrame(soon); el.remove(); } };
+}
