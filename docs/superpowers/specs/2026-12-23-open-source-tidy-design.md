@@ -82,7 +82,7 @@ one place.
   rules. "How it works" in the README becomes a short link to it.
 - One table of the `ION_*` variables a person may set. It moves from `docs/agents.md` to `CONTRIBUTING.md`.
 - GitHub runs `npm test` on macOS for every pull request. The window tests stay local at first: they need a display,
-  and `board` has failed now and then for a reason not yet found.
+  and `board` failed now and then. (Found since: the pointer of whoever was using the computer reached the test windows.)
 
 ### 2. Move files
 

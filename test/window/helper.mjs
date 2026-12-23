@@ -38,6 +38,14 @@ export async function launch({ data = fs.mkdtempSync(path.join(os.tmpdir(), 'ion
   await app.evaluate(({ Notification }) => { globalThis.notices = []; Notification.prototype.show = function show() { globalThis.notices.push(this); }; });
   // Someone may be using the computer: their pointer must not wander into a test. Playwright's own still works.
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setIgnoreMouseEvents(true));
+  // Some still get in when a window opens under the pointer. Those are exactly where the pointer is; the tests' own are not.
+  await app.evaluate(({ BrowserWindow, screen }) => {
+    const [win] = BrowserWindow.getAllWindows();
+    win.webContents.on('before-mouse-event', (e, m) => {
+      const [at, by] = [screen.getCursorScreenPoint(), win.getContentBounds()];
+      if (Math.hypot(by.x + m.x - at.x, by.y + m.y - at.y) < 1.5) e.preventDefault();
+    });
+  });
   // Even so, a window hears that a pointer passing over it has left, which would undo what a test is pointing at.
   // Playwright's never leaves the window, so that is always someone else's.
   const deaf = () => { for (const k of ['pointerleave', 'pointerout', 'mouseleave', 'mouseout']) window.addEventListener(k, (e) => { if (e.isTrusted && !e.relatedTarget) e.stopImmediatePropagation(); }, true); };
@@ -63,8 +71,9 @@ export async function tileSocket(w, dir) {
   const out = path.join(dir, 'env.txt');
   let asked = 0;
   await until('shell ran', async () => {
-    // The user's own shell files can take a while, and may throw away what was typed meanwhile.
-    if (Date.now() - asked > 3500) { asked = Date.now(); await w.keyboard.press('Control+u'); await w.keyboard.type('echo "$ION_SOCKET $ION_TILE $(type claude | head -1)" > env.txt\n'); }
+    // The user's own shell files can take a while, and may throw away some of what was typed meanwhile. What is left can
+    // be half a command with an open quote, so another try first gets out of that.
+    if (Date.now() - asked > 3500) { await w.keyboard.press(asked ? 'Control+c' : 'Control+u'); asked = Date.now(); await w.keyboard.type('echo "$ION_SOCKET $ION_TILE $(type claude | head -1)" > env.txt\n'); }
     return fs.existsSync(out) && fs.readFileSync(out, 'utf8').includes('function');
   }, 20000);
   const [socketPath, tile] = fs.readFileSync(out, 'utf8').split(' ');
