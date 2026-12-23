@@ -81,7 +81,7 @@ export class AppTile {
     if (m.type === 'error') host.call('app:error', { id: this.id, message: m.message });
     if (m.type === 'ask' && !this.gate) { // before it is allowed its questions go unanswered; it starts again after
       const { starts } = this;
-      host.call('app:ask', { id: this.id, what: m.what, params: m.params }).then((said) => { if (starts === this.starts) this.frame.contentWindow?.postMessage({ type: 'answer', n: m.n, ...said }, '*'); });
+      host.call('app:ask', { id: this.id, pass: m.pass, what: m.what, params: m.params }).then((said) => { if (starts === this.starts) this.frame.contentWindow?.postMessage({ type: 'answer', n: m.n, pass: m.pass, ...said }, '*'); });
     }
     if (m.type === 'link') host.call('app:link', { id: this.id, url: m.url });
   }

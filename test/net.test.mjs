@@ -230,3 +230,20 @@ test('new code cannot read notes by giving up what the user allowed', async () =
   apps.approve(c, apps.hash(c));
   assert.equal(await load(apps, c), '"mine"', 'an app that goes online keeps its notes');
 });
+
+test('code that has been replaced is no longer heard', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ionapps-'));
+  const apps = new Apps({ dir, send() {}, env: async () => process.env });
+  const passOf = async (a) => /"pass":"(\w+)"/.exec(await apps.document(a.id, 0).text())[1];
+  const a = apps.create({ title: 'Keyed', html: 'one', dir, access: [{ host: 'a.example', key: { name: 'X-Key' } }] });
+  apps.approve(a, apps.hash(a));
+  const old = await passOf(a);
+  const save = { name: 'n', value: '"private"' };
+  await apps.ask(a, old, 'save', save);
+  apps.update({ id: a.id, html: 'two', access: [] });
+  await assert.rejects(apps.ask(a, old, 'save', save), /replaced/, 'a late save would hand its notes to the new code');
+  await assert.rejects(apps.ask(a, undefined, 'load', { name: 'n' }), /replaced/);
+  const now = await passOf(a);
+  assert.notEqual(now, old);
+  assert.equal(await apps.ask(a, now, 'load', { name: 'n' }), null);
+});

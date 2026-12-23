@@ -10,7 +10,8 @@ const CSP = [
   'img-src data: blob:', 'media-src data: blob:', 'font-src data:', "form-action 'none'", "base-uri 'none'",
 ].join('; ');
 
-const BRIDGE = `<script>(() => {
+const bridge = (pass) => `<script>(() => {
+  const { pass } = ${JSON.stringify({ pass })};
   for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCDataChannel', 'WebTransport']) delete window[k];
   const latest = {}, subs = {}, asked = new Map();
   let count = 0;
@@ -18,6 +19,7 @@ const BRIDGE = `<script>(() => {
   addEventListener('message', (e) => {
     if (e.source !== parent) return;
     if (e.data?.type === 'answer') {
+      if (e.data.pass !== pass) return; // meant for the code that was here before
       const { n, error, value } = e.data, { resolve, reject } = asked.get(n) || {};
       asked.delete(n);
       if (error) reject?.(new Error(error)); else resolve?.(value);
@@ -31,7 +33,7 @@ const BRIDGE = `<script>(() => {
   addEventListener('error', (e) => post({ type: 'error', message: e.message + ' (line ' + e.lineno + ')' }));
   addEventListener('unhandledrejection', (e) => post({ type: 'error', message: String(e.reason) }));
   addEventListener('focus', () => post({ type: 'focus' }));
-  const ask = (what, params) => new Promise((resolve, reject) => { asked.set(++count, { resolve, reject }); post({ type: 'ask', n: count, what, params }); });
+  const ask = (what, params) => new Promise((resolve, reject) => { asked.set(++count, { resolve, reject }); post({ type: 'ask', n: count, pass, what, params }); });
   window.ion = {
     onFeed(id, cb) { (subs[id] ||= []).push(cb); if (latest[id]) cb(...latest[id]); },
     async fetch(url, { method, headers, body } = {}) {
@@ -61,6 +63,9 @@ const material = (hue) => `<style>${FONTS}@layer ion{
 const SPACE = 2 * 1024 * 1024; // what one app may keep
 const GLYPH = /^[MmLlHhVvCcSsQqTtAaZz0-9\s,.+-]{1,1500}$/;
 
+// Each version of an app's code gets its own, so that code already replaced but still on screen can be told apart.
+const newPass = () => crypto.randomBytes(16).toString('hex');
+
 class Apps {
   /** env: returns a promise for the environment commands run with. keys: where the user's API keys are kept. */
   constructor({ dir, send, env, keys = { get: () => null, has: () => false, set() {}, drop() {} } }) {
@@ -83,7 +88,7 @@ class Apps {
   }
 
   add(fields) {
-    const a = { version: 1, access: [], open: false, status: {}, net: {}, busy: 0, recent: [], errors: [], timers: [], run: 0, ...fields };
+    const a = { version: 1, pass: newPass(), access: [], open: false, status: {}, net: {}, busy: 0, recent: [], errors: [], timers: [], run: 0, ...fields };
     this.all.set(a.id, a);
     return a;
   }
@@ -147,7 +152,7 @@ class Apps {
     const before = this.hash(a);
     const [needed, online] = [this.needs(a), a.access.length > 0];
     if (feeds && JSON.stringify(feeds) !== JSON.stringify(a.feeds)) a.held = true; // even back to commands approved before
-    Object.assign(a, { title: title ?? a.title, html: html ?? a.html, glyph: glyph ?? a.glyph, feeds: feeds ?? a.feeds, access: access ?? a.access, errors: [], net: {}, version: a.version + 1 });
+    Object.assign(a, { title: title ?? a.title, html: html ?? a.html, glyph: glyph ?? a.glyph, feeds: feeds ?? a.feeds, access: access ?? a.access, errors: [], net: {}, version: a.version + 1, pass: newPass() });
     if ((online || a.access.length) && this.hash(a) !== before) a.held = true; // giving up a site too: its notes may hold what the site said
     if (needed !== this.needs(a)) this.shelve(a, needed);
     this.keys.drop(a.id, a.access.filter((s) => s.key).map((s) => s.host)); // keys for sites it no longer names
@@ -237,6 +242,12 @@ class Apps {
     }
   }
 
+  /** What the page of an app asks. Only the code the app has now is heard: older code may still hold what a site said. */
+  async ask(a, pass, what, params) {
+    if (pass !== a.pass) throw new Error('This code has been replaced');
+    return this.answer(a, what, params);
+  }
+
   /** What an app asks of Ion itself. An app with nothing to allow may keep notes straight away. */
   async answer(a, what, params) {
     if (what === 'fetch') return this.fetch(a, params ?? {});
@@ -285,7 +296,7 @@ class Apps {
   document(id, hue) {
     const a = this.all.get(id);
     if (!a) return new Response('', { status: 404 });
-    return new Response(`<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="dark">${material(Number(hue) || 0)}${BRIDGE}\n${a.html}`, {
+    return new Response(`<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="dark">${material(Number(hue) || 0)}${bridge(a.pass)}\n${a.html}`, {
       headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP, 'cache-control': 'no-store' },
     });
   }

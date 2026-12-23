@@ -141,7 +141,7 @@ on('app:open', ({ id, by }) => apps.open(apps.need(id), undefined, ['user', 'age
 on('app:close', ({ id }) => { const a = apps.all.get(id); if (a) apps.close(a); });
 on('app:approve', ({ id, hash, keys }) => apps.approve(apps.need(id), hash, keys));
 // Errors are passed back as they are: thrown here, they would gain a prefix that means nothing to the app.
-on('app:ask', async ({ id, what, params }) => { try { return { value: await apps.answer(apps.need(id), what, params) }; } catch (e) { return { error: e.message }; } });
+on('app:ask', async ({ id, pass, what, params }) => { try { return { value: await apps.ask(apps.need(id), pass, what, params) }; } catch (e) { return { error: e.message }; } });
 on('app:error', ({ id, message }) => apps.report(apps.need(id), message));
 on('app:delete', ({ id }) => apps.discard(apps.need(id)));
 let asking = false;
