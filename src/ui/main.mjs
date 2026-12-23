@@ -556,10 +556,10 @@ host.on('switch', (what) => {
   putDown();
   if (what === 'land') switcher.land(); else switcher.open(what === 'next' ? 1 : -1);
 });
-host.on('claude', ({ id, state, forming, ask }) => {
+host.on('claude', ({ id, agent: who, state, forming, ask }) => {
   const t = tiles.get(id);
   if (!t) return;
-  t.agent = state === null ? null : 'claude';
+  t.agent = state === null ? null : who;
   const watching = now?.focus === id && document.hasFocus();
   if (state === 'done' && t.state !== 'done') face.feel('glad');
   setState(t, state === 'done' && watching ? 'idle' : state);

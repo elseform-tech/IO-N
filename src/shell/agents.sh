@@ -20,7 +20,7 @@ codex() {
   esac
   _ion_ran codex
   _ion_codex -c "mcp_servers.ion.command=\"$ION_NODE\"" -c "mcp_servers.ion.args=[\"$ION_MCP_SCRIPT\"]" \
-    -c "mcp_servers.ion.env={ELECTRON_RUN_AS_NODE=\"1\",ION_SOCKET=\"$ION_SOCKET\",ION_TILE=\"$ION_TILE\"}" "$@"
+    -c "mcp_servers.ion.env={ELECTRON_RUN_AS_NODE=\"1\",ION_SOCKET=\"$ION_SOCKET\",ION_TILE=\"$ION_TILE\"}" -c "$ION_CODEX_HOOKS" "$@"
   r=$?
   _ion_ran ''
   return $r

@@ -1,5 +1,5 @@
 // How Ion works, shown by a small Ion that plays itself: asking for an app, arranging, switching projects,
-// and answering an agent. It uses the real face and the real particles, so what it shows is what happens.
+// and going to an agent that needs an answer. It uses the real face and the real particles, so what it shows is what happens.
 import { Face } from './brand.mjs';
 import { Forming } from './forming.mjs';
 import { Likeness } from './likeness.mjs';
@@ -44,7 +44,7 @@ export class Tour {
       ['Ask for an app', '', 11000, () => this.ask()],
       ['Arrange', 'Drag in the picture at the top', 7000, () => this.arrange()],
       ['Switch projects', 'Hold Ctrl, tap Tab', 6500, () => this.change()],
-      ['Answer an agent', 'When the eyes turn amber, press them', 7500, () => this.answer()],
+      ['When it needs you', 'The face turns amber. Press it to go there', 10000, () => this.answer()],
     ].map(([title, how, ms, play], i) => {
       const hint = h('span', { textContent: how });
       const line = h('i');
@@ -57,10 +57,7 @@ export class Tour {
     this.play(0);
   }
 
-  speak() {
-    this.parts[0].hint.textContent = `Say “${ASK[this.agent]}”`;
-    this.parts[3].hint.textContent = this.agent === 'claude' ? 'When the eyes turn amber, press them' : 'With Claude, the eyes turn amber. Press them';
-  }
+  speak() { this.parts[0].hint.textContent = `Say “${ASK[this.agent]}”`; }
 
   /** The agent someone picks changes what they will have to say. */
   for(agent) {
@@ -127,9 +124,6 @@ export class Tour {
 
   put(t, x, w) { Object.assign(t.style, { left: `${x}%`, width: `${w}%` }); }
 
-  text(...lines) { return h('div', { className: 't-text' }, ...lines); }
-  line(text, name = '') { return h('p', { className: name, textContent: text }); }
-
   piece(x, w, on, glyph = ICON[this.agent]) { const p = h('i', { className: on ? 'on' : '' }, icon(glyph, 26)); this.put(p, x, w); this.map.append(p); return p; }
 
   async point(el, fx = 0.5, fy = 0.5) {
@@ -141,8 +135,8 @@ export class Tour {
   }
 
   /** A tile with the chosen agent in it. */
-  coder(b, x, w, dir = HERE.name, agent = this.agent) {
-    const it = new Likeness(agent, this.versions[agent], `~/${dir}`);
+  coder(b, x, w, dir = HERE.name) {
+    const it = new Likeness(this.agent, this.versions[this.agent], `~/${dir}`);
     it.tile = this.tile(b, x, w, it.el);
     return it;
   }
@@ -169,20 +163,13 @@ export class Tour {
     coder.busy();
     this.face.mood('working');
     const split = () => { this.put(coder.tile, 0, 49.4); this.put(one, 0, 48); this.piece(52, 48, false, TIDE); };
-    let app;
-    if (this.agent === 'claude') { // only Claude tells Ion what was asked, so only then is there a place kept
-      app = this.tile(b, 50.6, 49.4);
-      split();
-      this.forming = new Forming(app, 'a tide clock');
-      await this.wait(3400);
-      await this.forming.gather(TIDE);
-      this.forming = null;
-      await this.wait(0);
-    } else {
-      await this.wait(2600);
-      app = this.tile(b, 50.6, 49.4);
-      split();
-    }
+    const app = this.tile(b, 50.6, 49.4);
+    split();
+    this.forming = new Forming(app, 'a tide clock');
+    await this.wait(3400);
+    await this.forming.gather(TIDE);
+    this.forming = null;
+    await this.wait(0);
     app.append(tideClock());
     this.face.mood(null);
     this.face.feel('glad', 1800);
@@ -247,18 +234,21 @@ export class Tour {
 
   async answer() {
     const b = this.board(HERE);
-    const other = this.tile(b, 0, 49.4, this.text(this.line('harbour % ls'), this.line('boats   charts   tides'), this.line('harbour %')));
-    const coder = this.coder(b, 50.6, 49.4, HERE.name, 'claude'); // Codex does not tell Ion when it is asking
-    const agent = coder.tile;
+    const coder = this.coder(b, 0, 100);
+    this.piece(0, 100, true);
     coder.enter('tidy the charts');
     coder.busy();
-    this.piece(0, 48, true);
-    const mark = this.piece(52, 48);
     this.face.mood('working');
-    await this.wait(1200);
+    await this.wait(1500);
+    // You go and do something else, in another project.
+    const away = this.board(THERE);
+    const other = this.coder(away, 0, 100, THERE.name);
+    other.enter('which beds need water?');
+    other.reply('Three of them, all by the door.');
+    b.classList.add('gone');
+    this.go(THERE);
+    await this.wait(1700);
     coder.ask('Delete 3 old charts?');
-    agent.classList.add('asking');
-    mark.classList.add('asking');
     this.face.mood('asking');
     if (this.fast) return;
     await this.wait(1500);
@@ -266,12 +256,14 @@ export class Tour {
     this.pointer.classList.add('down');
     await this.wait(200);
     this.pointer.classList.remove('down');
-    other.classList.add('quiet');
-    await this.wait(900);
-    coder.answered('Deleted 3 old charts.');
-    agent.classList.remove('asking');
-    mark.classList.remove('asking');
+    away.classList.add('gone');
+    b.classList.remove('gone');
+    coder.tile.classList.add('asking');
+    this.go(HERE);
+    await this.wait(1700);
     this.pointer.classList.remove('shown');
+    coder.answered('Deleted 3 old charts.');
+    coder.tile.classList.remove('asking');
     this.face.mood(null);
     this.face.feel('glad', 1500);
   }
