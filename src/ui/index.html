@@ -12,13 +12,16 @@
   <div id="corner"><button id="brand" aria-label="Ion"></button><button id="here" aria-label="Switch project"><span id="where"></span></button></div>
   <nav id="centre"><div id="map" role="group" aria-label="Window map"></div></nav>
   <div id="tools">
+    <button id="agents" aria-label="Agents"></button>
     <button id="apps" aria-label="Apps"></button>
-    <button id="new-agent" aria-label="New agent"></button>
+    <button id="new-claude" aria-label="New Claude"></button>
+    <button id="new-codex" aria-label="New Codex"></button>
     <button id="new-shell" aria-label="New terminal"></button>
     <button id="projects" aria-label="Projects"></button>
   </div>
 </header>
 <main id="stage"><div id="ion" aria-hidden="true"></div></main>
-<dialog id="drawer" aria-label="Apps"></dialog>
+<dialog id="drawer" class="sheet" aria-label="Apps"></dialog>
+<dialog id="status" class="sheet" aria-label="Agents" tabindex="-1"></dialog>
 </body>
 </html>

@@ -39,7 +39,7 @@ export const ICON = {
   close: 'M6 6l12 12M18 6L6 18',
   run: 'M8 5l11 7-11 7z',
   codex: 'M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9zM12 8.2l3.3 1.9v3.8L12 15.8l-3.3-1.9v-3.8z',
-  opencode: 'M8 4H4v16h4M16 4h4v16h-4M10 9h4v6h-4z',
+  agents: 'M3 12h4l3-7.5 4 15 3-7.5h4',
   apps: 'M4 4h6v6H4zM4 14h6v6H4zM14 14h6v6h-6zM17 3.6a3.4 3.4 0 1 0 0 6.8a3.4 3.4 0 1 0 0-6.8',
   projects: 'M8 6h8a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H8a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 8 6zM3 8.5v7M21 8.5v7',
   plus: 'M12 5v14M5 12h14',

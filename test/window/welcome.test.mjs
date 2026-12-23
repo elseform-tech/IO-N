@@ -6,21 +6,19 @@ import test from 'node:test';
 import { folder, launch, until, wait } from './helper.mjs';
 
 test('getting started: install an agent, choose a folder, begin', async (t) => {
-  // Pretend agents and installers: one is there, one installs, one fails to.
+  // Pretend agents and installers: one installs, one fails to at first.
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ionbin-'));
   const list = path.join(bin, 'agents.json');
   const put = `printf '#!/bin/sh\\nexit 0\\n' > ${bin}/claude && chmod +x ${bin}/claude`;
   fs.writeFileSync(list, JSON.stringify({
     claude: { name: 'Claude Code', install: `echo fetching; sleep 1; ${put}; echo done` },
     codex: { name: 'Codex', install: 'echo no network; exit 7' },
-    opencode: { name: 'OpenCode', install: 'true' },
   }));
-  fs.writeFileSync(path.join(bin, 'opencode'), '#!/bin/sh\necho pretend opencode\nsleep 60\n', { mode: 0o755 });
   const dir = folder('greenhouse');
   const { app, w, errors, snap } = await launch({ env: { ION_AGENTS: list, ION_DIR: '' }, expect: '#welcome .one' });
   t.after(() => app.close());
   assert.equal(await w.locator('.tile').count(), 0, 'there is no default project');
-  await w.locator('[aria-pressed="true"]').filter({ hasText: 'OpenCode' }).waitFor(); // the one already here is chosen
+  assert.deepEqual(await w.locator('.one').allTextContents(), ['Claude Code', 'Codex', 'Terminal']);
   await wait(600); await snap('welcome');
 
   await w.locator('.one').filter({ hasText: 'Codex' }).click();
