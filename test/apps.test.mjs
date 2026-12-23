@@ -20,7 +20,7 @@ test('an agent cannot restart commands the user once approved; the user can', as
   assert.equal(ran(), 1);
 
   apps.close(a);
-  apps.open(a, 't', true);
+  apps.open(a, 't', 'agent');
   await settle();
   assert.equal(ran(), 1, 'opened by an agent');
   assert.equal(apps.view(a).approved, false);
@@ -37,8 +37,17 @@ test('an agent cannot restart commands the user once approved; the user can', as
 
   apps.update({ id: a.id, html: '<p>newest' });
   assert.equal(apps.view(a).approved, true, 'an app that is running stays approved when its looks change');
-  apps.close(a);
+  const { feeds } = a;
+  apps.update({ id: a.id, feeds: [] });
+  apps.update({ id: a.id, feeds });
+  assert.equal(apps.view(a).approved, false, 'commands taken out and put back');
   apps.open(a);
-  assert.equal(apps.view(a).approved, true, 'opened by the user');
+  assert.equal(apps.view(a).approved, false, 'bringing its project back does not lift the hold');
   apps.close(a);
+  const later = new Apps({ dir, send() {}, env: async () => process.env });
+  later.open(later.need(a.id));
+  assert.equal(later.view(later.need(a.id)).approved, false, 'nor does starting Ion again');
+  later.open(later.need(a.id), undefined, 'user');
+  assert.equal(later.view(later.need(a.id)).approved, true, 'opened by the user');
+  later.close(later.need(a.id));
 });

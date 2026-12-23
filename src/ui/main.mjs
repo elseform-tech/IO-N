@@ -219,7 +219,7 @@ function endForming(origin) {
 function showApp({ app, origin }) {
   apps.set(app.id, app);
   const sleeping = boards.find((b) => b.asleep && L.ids(b.tree).includes(app.id));
-  if (sleeping) wake(sleeping);
+  if (sleeping) wake(sleeping, origin ? 'agent' : 'restore');
   const there = tiles.get(app.id);
   const seed = tiles.get(`f-${origin}`);
   const b = there?.board ?? tiles.get(origin)?.board ?? now;
@@ -320,8 +320,8 @@ function makeBoard({ id = `p-${crypto.randomUUID().slice(0, 8)}`, made = Date.no
   return { id, made, dir, name: dir === home ? '~' : dir.split('/').at(-1) || dir, place: tilde(dir.split('/').slice(0, -1).join('/') || '/'), hue: hueOf(dir), el, tree, focus, zoom: null, asleep: !!tree };
 }
 
-/** Projects from last time start their terminals on the first visit, not all at once. */
-function wake(b) {
+/** Projects from last time start their terminals on the first visit, not all at once. If an agent caused it, their apps wait. */
+function wake(b, by = 'restore') {
   b.asleep = false;
   for (const id of L.ids(b.tree)) {
     const app = apps.get(id);
@@ -330,7 +330,7 @@ function wake(b) {
     if (app) fillApp(t, app); else fillTerm(t, stored[id]);
   }
   draw(b, { still: true });
-  for (const id of L.ids(b.tree)) if (apps.has(id)) host.call('app:open', { id });
+  for (const id of L.ids(b.tree)) if (apps.has(id)) host.call('app:open', { id, by });
   if (!tiles.has(b.focus)) [b.focus] = L.ids(b.tree);
 }
 
@@ -457,7 +457,7 @@ const drawer = createDrawer($('drawer'), {
   list: () => [...apps.values()].map((a) => ({ ...a, shown: boards.some((b) => L.ids(b.tree).includes(a.id)) })),
   open(id) {
     const b = boards.find((x) => L.ids(x.tree).includes(id));
-    if (!b) { host.call('app:open', { id }); return; }
+    if (!b) { host.call('app:open', { id, by: 'user' }); return; }
     if (b !== now) show(b);
     setFocus(id);
   },

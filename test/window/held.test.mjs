@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { folder, launch, tileSocket, until, wait } from './helper.mjs';
+
+test('an agent cannot start approved commands by waking a project out of sight', async (t) => {
+  const [one, two] = ['harbour', 'lantern'].map(folder);
+  const ran = () => { try { return fs.readFileSync(path.join(one, 'ran'), 'utf8').length; } catch { return 0; } };
+  const feeds = [{ id: 'f', command: ['/bin/sh', '-c', 'printf x >> ran'], every: 3600 }];
+  let { app, w, data } = await launch({ env: { ION_DIR: one } });
+  t.after(() => app.close().catch(() => {}));
+  const first = await tileSocket(w, one);
+  const made = await first.call('create_ion_app', { title: 'Probe', html: '<p>probe', feeds });
+  await w.click('.gate .run');
+  await until('ran once', () => ran() === 1);
+  await app.evaluate(({ BrowserWindow }, dir) => BrowserWindow.getAllWindows()[0].webContents.send('project', { dir }), two);
+  await until('away', async () => await w.locator('#where').textContent() === 'lantern');
+  await wait(900);
+  await app.close();
+
+  let errors;
+  ({ app, w, errors } = await launch({ data, env: { ION_DIR: '' } }));
+  assert.equal(await w.locator('#where').textContent(), 'lantern');
+  const { call } = await tileSocket(w, two);
+  await call('open_ion_app', { id: made.id });
+  await wait(1500);
+  assert.equal(ran(), 1);
+  await w.keyboard.press('Control+u');
+  await app.evaluate(({ BrowserWindow }, dir) => BrowserWindow.getAllWindows()[0].webContents.send('project', { dir }), one);
+  await until('back', async () => await w.locator('#where').textContent() === 'harbour');
+  await wait(800);
+  assert.equal(ran(), 1, 'visiting the project does not lift it either');
+  await w.click('.gate .run');
+  await until('the user can', () => ran() === 2);
+  assert.deepEqual(errors, []);
+});
