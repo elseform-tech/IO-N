@@ -1,22 +1,45 @@
-// The coding agents Ion can start: which are installed, and how to install the others.
-const { execFile } = require('node:child_process');
+// The coding agents Ion can start: which are installed, how they are doing, and how to install or update them.
+const { execFile, spawn } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
+// `update` and `login` are the agent's own subcommands. `feed` says what the newest version is.
 const AGENTS = {
-  claude: { name: 'Claude Code', install: 'curl -fsSL https://claude.ai/install.sh | bash' },
-  codex: { name: 'Codex', install: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh' },
-  opencode: { name: 'OpenCode', install: 'curl -fsSL https://opencode.ai/install | bash' },
+  claude: {
+    name: 'Claude Code', install: 'curl -fsSL https://claude.ai/install.sh | bash', update: ['update'], login: ['auth', 'status'],
+    feed: 'https://registry.npmjs.org/-/package/@anthropic-ai/claude-code/dist-tags',
+  },
+  codex: {
+    name: 'Codex', install: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh', update: ['update'], login: ['login', 'status'],
+    feed: 'https://registry.npmjs.org/@openai/codex/latest',
+  },
 };
-// Tests point this at pretend agents, so nothing real is ever installed by them.
+// Tests point this at pretend agents, so nothing real is ever installed or updated by them.
 if (process.env.ION_AGENTS) Object.assign(AGENTS, JSON.parse(fs.readFileSync(process.env.ION_AGENTS, 'utf8')));
 
 // Installers use these before a new shell has picked them up.
-const USUAL = ['.local/bin', '.opencode/bin', '.claude/local'].map((d) => path.join(os.homedir(), d));
+const USUAL = ['.local/bin', '.claude/local'].map((d) => path.join(os.homedir(), d));
+const FRESH = 10 * 60_000;
+
+/** Whether version a is newer than version b. */
+function newer(a, b) {
+  const [x, y] = [a, b].map((v) => (v || '').split('.').map(Number));
+  for (let i = 0; i < 3; i += 1) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+}
+
+/** People can keep Claude Code on its slower "stable" channel; then that is the version to compare with. */
+function channel(id) {
+  if (id !== 'claude') return 'latest';
+  try { return JSON.parse(fs.readFileSync(path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'settings.json'), 'utf8')).autoUpdatesChannel || 'latest'; } catch { return 'latest'; }
+}
 
 class Agents {
-  constructor(shell) { this.shell = shell; this.refresh(); }
+  constructor(shell, onChange = () => {}) {
+    Object.assign(this, { shell, onChange, about: {} }); // about: id -> what was last found out
+    this.refresh();
+  }
 
   /** Apps opened from the desktop get a bare PATH, so ask the user's shell for the real one. */
   refresh() {
@@ -30,12 +53,91 @@ class Agents {
     return this.env;
   }
 
-  async list() {
+  async find(id) {
     const { PATH } = await this.env;
     const dirs = process.env.ION_AGENTS ? [path.dirname(process.env.ION_AGENTS)] : [...PATH.split(path.delimiter), ...USUAL];
-    const has = (id) => dirs.some((d) => { try { fs.accessSync(path.join(d, id), fs.constants.X_OK); return true; } catch { return false; } });
-    return Object.entries(AGENTS).map(([id, a]) => ({ id, ...a, installed: has(id) }));
+    return dirs.map((d) => path.join(d, id)).find((f) => { try { fs.accessSync(f, fs.constants.X_OK); return fs.statSync(f).isFile(); } catch { return false; } });
+  }
+
+  async list() {
+    return Promise.all(Object.entries(AGENTS).map(async ([id, a]) => ({ id, name: a.name, install: a.install, installed: !!(await this.find(id)) })));
+  }
+
+  async ask(file, args) {
+    const env = await this.env;
+    return new Promise((resolve) => { execFile(file, args, { env, timeout: 15_000 }, (_err, out, err) => resolve(`${out}${err}`)).stdin?.end(); });
+  }
+
+  async version(file) { return /\d+\.\d+\.\d+/.exec(await this.ask(file, ['--version']))?.[0] ?? null; }
+
+  /** Looks at every agent. Nothing is changed, and the request for the newest version says nothing about the user. */
+  async check() {
+    await Promise.all(Object.entries(AGENTS).map(async ([id, a]) => {
+      const it = this.about[id] ??= {};
+      const file = await this.find(id);
+      it.installed = !!file;
+      if (!file || it.updating) return;
+      const [version, login] = await Promise.all([
+        this.version(file),
+        a.login ? this.ask(file, a.login) : '',
+        a.feed && Date.now() - (it.asked ?? 0) > FRESH ? this.newest(id, a.feed, it) : null,
+      ]);
+      if (it.updating) return; // it began meanwhile, and will report for itself
+      it.version = version;
+      it.signedOut = /not logged in|"loggedIn":\s*false/i.test(login);
+    }));
+    return this.report();
+  }
+
+  async newest(id, feed, it) {
+    try {
+      const res = await fetch(feed, { signal: AbortSignal.timeout(8000) });
+      const said = await res.json();
+      const found = said[channel(id)] ?? said.latest ?? said.version;
+      if (!/^\d+\.\d+\.\d+$/.test(found)) return;
+      Object.assign(it, { latest: found, asked: Date.now() });
+    } catch { /* offline: what was known before still stands */ }
+  }
+
+  /** Runs the agent's own updater. It carries on if Ion is closed, as half an update could leave no agent at all. */
+  async update(id) {
+    if (!Object.hasOwn(AGENTS, id)) throw new Error('unknown agent');
+    const it = this.about[id] ??= {};
+    if (it.updating) return;
+    Object.assign(it, { updating: true, failed: null });
+    this.report();
+    const log = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ion-update-')), 'log');
+    try {
+      const file = await this.find(id);
+      const env = { ...await this.env, CODEX_NON_INTERACTIVE: '1' };
+      const out = fs.openSync(log, 'w');
+      const code = await new Promise((resolve) => {
+        const child = spawn(file, AGENTS[id].update, { env, cwd: os.homedir(), detached: true, stdio: ['ignore', out, out] });
+        child.on('error', () => resolve(-1)).on('exit', resolve);
+        child.unref();
+      });
+      fs.closeSync(out);
+      it.version = await this.version(await this.find(id) ?? file);
+      if (code !== 0 || !it.version) {
+        // eslint-disable-next-line no-control-regex
+        const said = fs.readFileSync(log, 'utf8').replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').split(/[\r\n]+/).map((l) => l.trim()).filter(Boolean);
+        it.failed = (said.at(-1) ?? 'The update did not finish').slice(0, 200);
+      } else it.passed = it.latest; // if it is still behind, its own updater has nothing newer yet, so stop offering
+    } catch (e) { it.failed = e.message; } finally {
+      it.updating = false;
+      fs.rmSync(path.dirname(log), { recursive: true, force: true });
+      this.report();
+    }
+  }
+
+  report() {
+    const all = Object.entries(AGENTS).map(([id, a]) => {
+      const { installed, version, latest, updating, failed, signedOut, passed } = this.about[id] ?? {};
+      return { id, name: a.name, installed, version, latest, updating, failed, signedOut, behind: !!version && !!a.update && newer(latest, version) && passed !== latest };
+    });
+    this.onChange(all);
+    return all;
   }
 }
 
-module.exports = { Agents, AGENTS };
+module.exports = { Agents, AGENTS, newer };

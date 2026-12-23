@@ -40,10 +40,6 @@ class Terminals {
     const cwd = isDir(dir) ? dir : os.homedir();
     const env = { ...process.env, ...this.env, ION_TILE: id, ION_KEY: key, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'ion' };
     for (const k of ['CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_SSE_PORT', 'ELECTRON_RUN_AS_NODE', 'INIT_CWD']) delete env[k];
-    env.ION_OPENCODE = JSON.stringify({ mcp: { ion: {
-      type: 'local', command: [env.ION_NODE, env.ION_MCP_SCRIPT],
-      environment: { ELECTRON_RUN_AS_NODE: '1', ION_SOCKET: env.ION_SOCKET, ION_TILE: id },
-    } } });
     // The agent runs first when asked for, then the same tile carries on as a normal shell.
     const known = Object.hasOwn(AGENTS, agent ?? '') ? agent : null;
     const first = known === 'claude' && /^[\w-]+$/.test(session || '') ? `claude --resume ${session}` : known;
@@ -105,7 +101,7 @@ class Terminals {
     if (t && isDir(dir)) { t.dir = dir; this.changed(); }
   }
 
-  /** Codex and OpenCode have no hooks here; the shell says when they start and stop. */
+  /** Codex has no hooks here; the shell says when it starts and stops. */
   ran(id, agent) {
     const t = this.all.get(id);
     if (!t || t.live) return;

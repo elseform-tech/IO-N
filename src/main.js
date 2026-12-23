@@ -29,6 +29,10 @@ if (state.tree) {
 }
 delete state.tree;
 delete state.focus;
+// An agent Ion no longer offers leaves a plain terminal behind.
+const offered = (id) => (Object.hasOwn(AGENTS, id ?? '') ? id : null);
+for (const t of Object.values(state.terms)) t.agent = offered(t.agent);
+if (state.agent !== 'shell') state.agent = offered(state.agent);
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'ion-ui', privileges: { standard: true, secure: true } },
@@ -61,7 +65,7 @@ function remember(dir) {
 }
 
 // ---------- parts ----------
-const agents = new Agents(pickShell());
+const agents = new Agents(pickShell(), (all) => send('agents', all));
 const apps = new Apps({ dir: dataDir, send, env: () => agents.env });
 const bridge = openBridge({
   onHook: (tile, event) => terminals.hook(tile, event),
@@ -110,15 +114,9 @@ on('layout', ({ projects, now }) => {
   if (named() !== listed) Menu.setApplicationMenu(menu());
 });
 on('agents', async ({ fresh }) => { if (fresh) await agents.refresh(); return agents.list(); });
+on('agents:check', () => agents.check());
+on('agents:update', ({ id }) => agents.update(id));
 on('agent', ({ id }) => { state.agent = id === 'shell' || Object.hasOwn(AGENTS, id) ? id : state.agent; save(); });
-on('agent:menu', () => {
-  Menu.buildFromTemplate([
-    ...[...Object.entries(AGENTS).map(([id, a]) => [id, a.name]), ['shell', 'Terminal']].map(([id, label]) => ({
-      label, type: 'radio', checked: id === state.agent, click: () => { state.agent = id; save(); send('agent', { id }); },
-    })),
-    { type: 'separator' }, { label: 'Set Up Agents…', click: () => send('do', 'welcome') },
-  ]).popup({ window: win });
-});
 on('folder', pickFolder);
 on('recent', () => state.folders.filter(isDir));
 on('isdir', ({ dir }) => isDir(dir));
@@ -210,7 +208,7 @@ function menu() {
     { label: 'File', submenu: [
       act('New Agent', key('N'), 'agent'), act('New Terminal', key('T'), 'shell'),
       { label: 'Open Folder…', accelerator: key('O'), click: openFolder },
-      act('Apps', key('E'), 'apps'),
+      act('Apps', key('E'), 'apps'), act('Agents', key('I'), 'agents'),
       { type: 'separator' }, act('Set Up Agents…', undefined, 'welcome'),
       { type: 'separator' }, act('Close Tile', key('W'), 'close'),
       ...(mac ? [] : [{ role: 'quit', accelerator: 'Ctrl+Shift+Q' }]),

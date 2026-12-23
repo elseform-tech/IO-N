@@ -5,6 +5,7 @@ import { Face } from './brand.mjs';
 import { createDrawer } from './drawer.mjs';
 import { Forming } from './forming.mjs';
 import { createMap } from './map.mjs';
+import { createStatus } from './status.mjs';
 import { createSwitcher } from './switcher.mjs';
 import { TermTile, scaleText } from './terminal.mjs';
 import { Welcome } from './welcome.mjs';
@@ -27,7 +28,7 @@ let home = '';
 let mac = false;
 let welcome = null;
 
-const AGENT = { claude: 'Claude', codex: 'Codex', opencode: 'OpenCode', shell: 'Terminal' };
+const AGENT = { claude: 'Claude', codex: 'Codex', shell: 'Terminal' };
 const tilde = (d) => (d === home || d.startsWith(`${home}/`) ? `~${d.slice(home.length)}` : d);
 
 // ---------- drawing ----------
@@ -121,6 +122,7 @@ function setState(t, state) {
   t.state = state;
   t.edge.className = `edge ${state ?? ''}`;
   mood();
+  status.redraw();
 }
 
 /** The face shows the most pressing thing happening in any project. */
@@ -151,7 +153,7 @@ function fillTerm(t, { agent: who, session }) {
   t.agent = who;
   t.body = new TermTile({
     id: t.id, el: t.fill, dir: t.dir, agent: who, session, hue: t.hue,
-    onAgent(name) { t.agent = name; map.redraw(); host.call('term:agent', { id: t.id, agent: name }); },
+    onAgent(name) { t.agent = name; map.redraw(); status.redraw(); host.call('term:agent', { id: t.id, agent: name }); },
     onDir(dir) { // cd changes the colour of the room
       if (dir === t.dir) return;
       t.dir = dir;
@@ -371,13 +373,13 @@ function closeBoard(b) {
 }
 
 /** The way in: shown when there is no project, or when asked for. */
-function begin() {
+function begin(who = picked ? agent : null) {
   if (welcome) return;
-  drawer.close();
+  putDown();
   if (!now) { document.body.classList.add('empty'); map.update(null); shine(); $('where').textContent = ''; }
   const leave = () => { welcome.dispose(); welcome = null; document.body.classList.remove('welcoming'); if (now) setFocus(now.focus); };
   welcome = new Welcome({
-    agent: picked ? agent : null, home, hue: now?.hue ?? 285,
+    agent: who, home, hue: now?.hue ?? 285,
     onDone(dir, who) { setAgent(who); leave(); openProject(dir); face.feel('glad'); },
     onLeave: now && leave,
   });
@@ -395,7 +397,7 @@ let photo;
 let lastPhoto = 0;
 function photograph(after = 700) {
   clearTimeout(photo);
-  photo = setTimeout(() => { if (!switcher.busy && !welcome && !$('drawer').open && !$('map').classList.contains('open')) ready(() => null, 1500); }, after);
+  photo = setTimeout(() => { if (!switcher.busy && !welcome && !document.querySelector('.sheet[open]') && !$('map').classList.contains('open')) ready(() => null, 1500); }, after);
 }
 
 /** Resolves once it is safe to cover the board. `cover` says what is covering it, if this ran late. */
@@ -463,6 +465,15 @@ const drawer = createDrawer($('drawer'), {
   onClose() { if (now) setFocus(now.focus); },
 });
 
+const status = createStatus($('status'), $('agents'), {
+  check: () => host.call('agents:check'),
+  update: (id) => host.call('agents:update', { id }),
+  setup: (id) => begin(id),
+  tiles: () => [...tiles.values()].filter((t) => t.kind === 'term'),
+  onClose() { if (now && !welcome) setFocus(now.focus); },
+});
+const putDown = () => { drawer.close(); status.close(); };
+
 const switcher = createSwitcher({
   stage, ready, show, describe,
   boards: () => boards,
@@ -478,20 +489,26 @@ const switcher = createSwitcher({
 function setAgent(id) {
   agent = id ?? 'claude';
   picked = !!id;
-  id = agent;
-  $('new-agent').replaceChildren(icon(ICON[id]));
-  $('new-agent').ariaLabel = `New ${AGENT[id]}`;
+}
+/** Starts this agent, which New Agent (Cmd+N) then repeats. One that is not here yet is set up first. */
+function launch(id) {
+  if (status.missing(id)) { begin(id); return; }
+  setAgent(id);
+  host.call('agent', { id });
+  openTerm({ agent: id });
 }
 for (const [id, d, act] of [
+  ['agents', ICON.agents, () => status.open()],
   ['apps', ICON.apps, () => drawer.open()],
-  ['new-agent', ICON.claude, () => openTerm({ agent })],
+  ['new-claude', ICON.claude, () => launch('claude')],
+  ['new-codex', ICON.codex, () => launch('codex')],
   ['new-shell', ICON.shell, () => openTerm({ agent: null })],
   ['projects', ICON.projects, () => switcher.open()],
 ]) {
   $(id).append(icon(d));
   $(id).onclick = act;
+  $(id).title = $(id).ariaLabel;
 }
-$('new-agent').oncontextmenu = () => host.call('agent:menu');
 
 // ---------- events ----------
 let keeping;
@@ -514,8 +531,9 @@ host.on('do', (what) => {
   if (what === 'close' && welcome) { if (now) welcome.onLeave(); else host.call('quit'); return; }
   if (what === 'projects' && switcher.busy) { switcher.open(1); return; }
   if (welcome || !now || switcher.busy) return;
-  if (what === 'apps') { drawer.open(); return; }
-  drawer.close();
+  if (what === 'apps') { status.close(); drawer.open(); return; }
+  if (what === 'agents') { drawer.close(); status.open(); return; }
+  putDown();
   if (what === 'agent' || what === 'shell') openTerm({ agent: what === 'agent' ? agent : null });
   else if (what === 'welcome') begin();
   else if (what === 'projects') switcher.open();
@@ -524,18 +542,18 @@ host.on('do', (what) => {
   else { const n = L.neighbour(measure(now).tiles, now.focus, what); if (n) setFocus(n); }
 });
 host.on('project', ({ dir }) => {
-  if (welcome) welcome.go(dir); else if (!switcher.busy) { drawer.close(); openProject(dir); }
+  if (welcome) welcome.go(dir); else if (!switcher.busy) { putDown(); openProject(dir); }
 });
 host.on('goto', (i) => {
   const b = numbered()[i];
   if (!b || !now || welcome) return;
-  drawer.close();
+  putDown();
   switcher.go(b);
 });
-host.on('agent', ({ id }) => setAgent(id));
+host.on('agents', (all) => status.heard(all));
 host.on('switch', (what) => {
   if (welcome || !now) return;
-  drawer.close();
+  putDown();
   if (what === 'land') switcher.land(); else switcher.open(what === 'next' ? 1 : -1);
 });
 host.on('claude', ({ id, state, forming, ask }) => {
@@ -589,3 +607,6 @@ for (const [i, p] of start.projects.entries()) {
 if (start.first) openProject(start.first.dir, start.first.agent);
 else if (boards.length) show(boards.find((b) => b.id === start.now) ?? boards[0]);
 else begin();
+// Only ever a look: updating is the user's to start.
+setTimeout(status.look, 3000);
+setInterval(status.look, 6 * 3600_000);

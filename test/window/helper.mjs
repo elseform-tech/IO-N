@@ -22,12 +22,18 @@ export async function until(what, fn, ms = 8000) {
 }
 export const folder = (name) => { const d = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ionproj-')), name); fs.mkdirSync(d); return d; };
 
+// No real agent is asked about, installed or updated unless a test says otherwise.
+const nobody = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ionbin-')), 'agents.json');
+fs.writeFileSync(nobody, JSON.stringify({ claude: { name: 'Claude Code', install: 'true' }, codex: { name: 'Codex', install: 'true' } }));
+
 export async function launch({ data = fs.mkdtempSync(path.join(os.tmpdir(), 'iontest-')), env = {}, expect = '.tile' } = {}) {
-  const app = await _electron.launch({ executablePath: electronPath, args: packaged ? [] : [root], env: { ...process.env, ION_DATA: data, ION_FIRST_TILE: 'shell', ...env } });
+  const app = await _electron.launch({ executablePath: electronPath, args: packaged ? [] : [root], env: { ...process.env, ION_DATA: data, ION_FIRST_TILE: 'shell', ION_AGENTS: nobody, ...env } });
   const w = await app.firstWindow();
   w.setDefaultTimeout(5000);
   const errors = [];
   w.on('pageerror', (e) => { if (!/planned/.test(e.message)) errors.push(e.message); });
+  // Someone may be using the computer: their pointer must not wander into a test. Playwright's own still works.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setIgnoreMouseEvents(true));
   // Several test windows are open at once and only one can be in front, so each is told it is.
   await (await w.context().newCDPSession(w)).send('Emulation.setFocusEmulationEnabled', { enabled: true });
   await w.locator(expect).first().waitFor();
