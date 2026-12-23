@@ -1,8 +1,9 @@
 // What Ion remembers between runs: projects, their tiles, and the few preferences.
-const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { AGENTS } = require('./agents.js');
+const files = require('./files.js');
+const { about, log } = require('./log.js');
 
 const leaves = (t) => (t?.id ? [t.id] : t ? [...leaves(t.a), ...leaves(t.b)] : []);
 
@@ -10,7 +11,7 @@ const leaves = (t) => (t?.id ? [t.id] : t ? [...leaves(t.a), ...leaves(t.b)] : [
 function openState({ dir, snapshot }) {
   const stateFile = path.join(dir, 'state.json');
   const state = { projects: [], now: null, agent: null, folders: [], terms: {}, bounds: null, quiet: false };
-  try { Object.assign(state, JSON.parse(fs.readFileSync(stateFile, 'utf8'))); } catch { /* first run */ }
+  Object.assign(state, files.read(stateFile)); // nothing on a first run
   // Before projects there was one board, and Claude was the only agent.
   for (const t of Object.values(state.terms)) if (t.claude !== undefined) { t.agent = t.claude ? 'claude' : null; delete t.claude; }
   if (state.tree) {
@@ -32,7 +33,7 @@ function openState({ dir, snapshot }) {
     // Terminals in projects not yet visited have not started, so keep what is known about them.
     const kept = new Set(state.projects.flatMap((p) => leaves(p.tree)));
     state.terms = { ...Object.fromEntries(Object.entries(state.terms).filter(([id]) => kept.has(id))), ...snapshot() };
-    fs.writeFileSync(stateFile, JSON.stringify(state));
+    try { files.write(stateFile, JSON.stringify(state)); } catch (e) { log('error', `The layout was not saved: ${about(e)}`); }
   }
   function save() {
     if (stopped) return;

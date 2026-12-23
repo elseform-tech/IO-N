@@ -3,6 +3,7 @@ const { execFile, spawn } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { log: note } = require('./log.js');
 
 /** People can keep Claude Code on its slower "stable" channel; then that is the version to compare with. */
 function claudeChannel() {
@@ -116,8 +117,9 @@ class Agents {
       let said = '';
       for (const args of plugin.add) said = await this.ask(file, args.map((x) => (x === '{files}' ? files : x)));
       it.listed = await this.listed(file, plugin);
+      if (!it.listed) note('warn', `Adding Ion to ${id} failed`);
       if (!it.listed) it.notAdded = (said.trim().split('\n').at(-1) || 'It gave no reason').slice(0, 200);
-    } catch (e) { it.notAdded = e.message; } finally {
+    } catch (e) { it.notAdded = e.message; note('warn', `Adding Ion to ${id} failed: ${e.code ?? e.name}`); } finally {
       it.adding = false;
       this.report();
     }
@@ -176,9 +178,10 @@ class Agents {
       if (code !== 0 || !it.version) {
         // eslint-disable-next-line no-control-regex
         const said = fs.readFileSync(log, 'utf8').replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').split(/[\r\n]+/).map((l) => l.trim()).filter(Boolean);
+        note('warn', `Updating ${id} failed (${code})`);
         it.failed = (said.at(-1) ?? 'The update did not finish').slice(0, 200);
       } else it.passed = it.latest; // if it is still behind, its own updater has nothing newer yet, so stop offering
-    } catch (e) { it.failed = e.message; } finally {
+    } catch (e) { it.failed = e.message; note('warn', `Updating ${id} failed: ${e.code ?? e.name}`); } finally {
       it.updating = false;
       fs.rmSync(path.dirname(log), { recursive: true, force: true });
       this.report();

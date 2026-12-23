@@ -1,5 +1,5 @@
 // Ion's main process: starts everything and connects it. Each part is in a file beside this one.
-const { app, dialog, Menu, protocol, safeStorage, systemPreferences } = require('electron');
+const { app, dialog, Menu, protocol, safeStorage, shell, systemPreferences } = require('electron');
 const os = require('node:os');
 const path = require('node:path');
 const { Agents } = require('./agents.js');
@@ -7,6 +7,7 @@ const { Apps } = require('./apps.js');
 const { openBridge } = require('./bridge.js');
 const { answerCalls } = require('./calls.js');
 const { openKeys } = require('./keys.js');
+const { about, log, logFile, openLog } = require('./log.js');
 const { buildMenu } = require('./menu.js');
 const { openState } = require('./state.js');
 const { Terminals, isDir, pickShell } = require('./terminals.js');
@@ -25,6 +26,10 @@ if (!app.requestSingleInstanceLock()) app.exit(0);
 app.on('second-instance', () => { win?.show(); win?.focus(); });
 
 const dataDir = app.getPath('userData');
+openLog(dataDir);
+log('info', `Ion ${app.getVersion()} started: ${process.platform} ${os.release()} ${process.arch}, Electron ${process.versions.electron}`);
+process.on('uncaughtExceptionMonitor', (e) => log('error', about(e)));
+process.on('unhandledRejection', (e) => log('error', about(e)));
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'ion-ui', privileges: { standard: true, secure: true } },
@@ -77,7 +82,7 @@ function refreshMenu() {
   const names = store.numbered();
   if (names.join('\n') === listed) return;
   listed = names.join('\n');
-  Menu.setApplicationMenu(buildMenu({ names, send, openFolder }));
+  Menu.setApplicationMenu(buildMenu({ names, send, openFolder, showLog: () => shell.showItemInFolder(logFile()) }));
 }
 
 answerCalls({ win: () => win, send, store, agents, apps, terminals, background, refreshMenu, pickFolder });
@@ -101,6 +106,7 @@ let ended = false;
 app.on('will-quit', async (event) => {
   if (ended) return;
   ended = true;
+  log('info', 'Ion stopped');
   apps.stopAll();
   bridge.close();
   if (!terminals.running.size) return;

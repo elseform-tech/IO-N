@@ -4,6 +4,8 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const files = require('./files.js');
+const { log } = require('./log.js');
 const { isHost, request } = require('./net.js');
 const { why } = require('./trouble.js');
 
@@ -102,12 +104,13 @@ class Apps {
     this.send = send;
     this.env = env;
     this.all = new Map();
-    this.approvals = new Set();
     fs.mkdirSync(this.dir, { recursive: true });
-    try { this.approvals = new Set(JSON.parse(fs.readFileSync(this.approvalsFile, 'utf8'))); } catch { /* none yet */ }
-    for (const id of fs.readdirSync(this.dir)) {
+    const given = files.read(this.approvalsFile);
+    this.approvals = new Set(Array.isArray(given) ? given : []);
+    for (const { name: id } of fs.readdirSync(this.dir, { withFileTypes: true }).filter((d) => d.isDirectory())) {
       try {
-        const m = JSON.parse(fs.readFileSync(path.join(this.dir, id, 'manifest.json'), 'utf8'));
+        const m = files.read(path.join(this.dir, id, 'manifest.json'));
+        if (!m) throw new Error('its manifest is missing or damaged');
         const html = fs.readFileSync(path.join(this.dir, id, 'index.html'), 'utf8');
         const file = path.join(this.dir, id, 'manifest.json');
         const a = this.add({ id, title: m.title, glyph: m.glyph, feeds: m.feeds, access: m.access ?? [], dir: m.dir, home: m.home ?? m.dir, only: !!m.only, at: m.at ?? fs.statSync(file).mtimeMs, html });
@@ -118,7 +121,7 @@ class Apps {
           if (a.feeds.length) { try { fs.renameSync(path.join(this.dir, id, 'data.json'), this.notes(a, this.place(a, m.dir))); } catch (e) { if (e.code !== 'ENOENT') throw e; } }
           this.save(a);
         }
-      } catch (e) { console.error(`Skipped saved app ${id}: ${e.message}`); }
+      } catch (e) { log('warn', `Skipped saved app ${id}: ${e.message}`); }
     }
   }
 
@@ -181,8 +184,8 @@ class Apps {
     const dir = path.join(this.dir, a.id);
     const places = Object.fromEntries([...a.places.values()].map((p) => [p.project, { dir: p.dir, held: !!p.held }]));
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ title: a.title, glyph: a.glyph, dir: a.dir, home: a.home, only: a.only, at: a.at, feeds: a.feeds, access: a.access, places }, null, 2));
-    fs.writeFileSync(path.join(dir, 'index.html'), a.html);
+    files.write(path.join(dir, 'manifest.json'), JSON.stringify({ title: a.title, glyph: a.glyph, dir: a.dir, home: a.home, only: a.only, at: a.at, feeds: a.feeds, access: a.access, places }, null, 2));
+    files.write(path.join(dir, 'index.html'), a.html);
   }
 
   check({ glyph, feeds, access }) {
@@ -250,11 +253,15 @@ class Apps {
     const dir = path.join(this.dir, a.id, 'versions');
     const all = this.past(a);
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, `${(all[0] ?? 0) + 1}.json`), JSON.stringify({ at: a.at, ...pick(a) }));
+    files.write(path.join(dir, `${(all[0] ?? 0) + 1}.json`), JSON.stringify({ at: a.at, ...pick(a) }));
     for (const n of all.slice(KEEP - 1)) fs.rmSync(path.join(dir, `${n}.json`), { force: true });
   }
 
-  version(a, n) { return JSON.parse(fs.readFileSync(path.join(this.dir, a.id, 'versions', `${Number(n)}.json`), 'utf8')); }
+  version(a, n) {
+    const v = files.read(path.join(this.dir, a.id, 'versions', `${Number(n)}.json`));
+    if (!v) throw new Error('That version is gone');
+    return v;
+  }
 
   /** The latest first. */
   versions(a) {
@@ -326,7 +333,7 @@ class Apps {
     }
   }
 
-  saveApprovals() { fs.writeFileSync(this.approvalsFile, JSON.stringify([...this.approvals])); }
+  saveApprovals() { files.write(this.approvalsFile, JSON.stringify([...this.approvals])); }
 
   stop(p) {
     p.run++; // late results from an earlier run are dropped
@@ -378,7 +385,7 @@ class Apps {
     // What an app notes about a folder stays with that project. Otherwise its notes are the same everywhere.
     const at = a.feeds.length ? this.place(a, project) : a;
     const file = at === a ? path.join(this.dir, a.id, 'data.json') : this.notes(a, at);
-    if (!at.data) at.data = new Map(Object.entries(this.read(file) ?? this.read(path.join(this.dir, a.id, 'data.json')) ?? {}));
+    if (!at.data) at.data = new Map(Object.entries(files.read(file) ?? files.read(path.join(this.dir, a.id, 'data.json')) ?? {}));
     const { name, value } = params ?? {};
     if (what === 'load') return at.data.get(name) ?? null;
     if (what !== 'save' || typeof name !== 'string') throw new Error('Not something Ion does');
@@ -387,12 +394,11 @@ class Apps {
     const text = JSON.stringify(Object.fromEntries(next));
     if (text.length > SPACE) throw new Error('An app can keep 2 MB');
     at.data = next;
-    fs.writeFileSync(file, text);
+    files.write(file, text);
     return null;
   }
 
   notes(a, p) { return path.join(this.dir, a.id, `notes-${crypto.createHash('sha256').update(p.project).digest('hex').slice(0, 16)}.json`); }
-  read(file) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } }
 
   async fetch(a, params, project) {
     const p = this.place(a, project);

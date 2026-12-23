@@ -4,7 +4,7 @@ const { app, Menu } = require('electron');
 const mac = process.platform === 'darwin';
 
 /** names: the projects, in the order of their number keys. */
-function buildMenu({ names, send, openFolder }) {
+function buildMenu({ names, send, openFolder, showLog }) {
   // On Linux, plain Ctrl belongs to the shell, so Ion's keys add Shift.
   const key = (k) => (mac ? `Cmd+${k}` : `Ctrl+Shift+${k}`);
   const act = (label, accelerator, action) => ({ label, accelerator, click: () => send('do', action) });
@@ -35,6 +35,7 @@ function buildMenu({ names, send, openFolder }) {
       act('Larger Text', mac ? 'Cmd+=' : 'Ctrl+=', 'larger'), act('Smaller Text', mac ? 'Cmd+-' : 'Ctrl+-', 'smaller'),
     ] },
     { label: 'Window', submenu: [{ role: 'minimize', accelerator: mac ? 'Cmd+M' : '' }, { role: 'togglefullscreen' }, ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' }])] },
+    { role: 'help', submenu: [{ label: 'Show Log', click: showLog }] },
   ]);
 }
 
