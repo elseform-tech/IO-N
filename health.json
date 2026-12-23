@@ -1,0 +1,50 @@
+{
+  "complexity": {
+    "src/main/apps.js": [
+      16,
+      16
+    ],
+    "src/main/net.js": [
+      48
+    ],
+    "src/main/terminals.js": [
+      31,
+      16
+    ],
+    "src/ui/board.mjs": [
+      20,
+      18
+    ],
+    "src/ui/main.mjs": [
+      23,
+      17
+    ],
+    "src/ui/panels/drawer.mjs": [
+      22
+    ],
+    "src/ui/panels/inbox.mjs": [
+      18
+    ],
+    "src/ui/panels/map.mjs": [
+      18,
+      17
+    ],
+    "src/ui/panels/peek.mjs": [
+      22
+    ],
+    "src/ui/panels/status.mjs": [
+      18
+    ],
+    "src/ui/panels/switcher.mjs": [
+      16
+    ],
+    "src/ui/tiles/notice.mjs": [
+      17
+    ]
+  },
+  "lines": {},
+  "coverage": {
+    "lines": 97,
+    "branches": 87
+  }
+}

@@ -5,9 +5,14 @@ on:
     branches: [main]
 permissions:
   contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  test:
+  # Must pass before a change is merged.
+  check:
     runs-on: macos-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,5 +20,31 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      # The window tests (npm run test:app) need a display, so they are run by hand for now.
-      - run: npm test
+      - run: npm run lint
+      - run: npm run health
+      - run: npm run coverage # runs the quick tests too
+
+  # Drives real windows. It may fail without stopping a merge until it has passed 20 times in a row here;
+  # then take out continue-on-error.
+  windows:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    env:
+      SHOTS: ${{ github.workspace }}/shots
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: mkdir -p shots
+      # Fewer at once than on your own computer, as these machines are small.
+      - run: npm run prestart && node --test --test-concurrency=2 --test-timeout=120000 test/window/*.test.mjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: shots
+          path: shots
+          if-no-files-found: ignore
