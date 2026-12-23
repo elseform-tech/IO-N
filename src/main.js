@@ -1,9 +1,10 @@
 // Ion's main process: the window, the menu, and the wiring between terminals, apps and Claude.
-const { app, BrowserWindow, dialog, ipcMain, Menu, Notification, protocol, session, shell, systemPreferences } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, Notification, protocol, safeStorage, session, shell, systemPreferences } = require('electron');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { Agents, AGENTS, face } = require('./agents.js');
+const { openKeys } = require('./keys.js');
 const { Apps } = require('./apps.js');
 const { openBridge } = require('./bridge.js');
 const { Terminals, isDir, pickShell } = require('./terminals.js');
@@ -16,6 +17,7 @@ if (mac) systemPreferences.setUserDefault('ApplePersistenceIgnoreState', 'boolea
 // Tests open many windows; they must never take the keyboard from whoever is using the computer.
 const background = !!process.env.ION_BACKGROUND;
 if (background && mac) app.setActivationPolicy('accessory');
+if (background) app.commandLine.appendSwitch('use-mock-keychain'); // tests leave the real one alone
 if (!app.requestSingleInstanceLock()) app.exit(0);
 app.on('second-instance', () => { win?.show(); win?.focus(); });
 
@@ -69,7 +71,7 @@ function remember(dir) {
 
 // ---------- parts ----------
 const agents = new Agents(pickShell(), (all) => send('agents', all), dataDir);
-const apps = new Apps({ dir: dataDir, send, env: () => agents.env });
+const apps = new Apps({ dir: dataDir, send, env: () => agents.env, keys: openKeys(dataDir, safeStorage) });
 const bridge = openBridge({
   onHook: (tile, event, agent) => terminals.hook(tile, event, agent),
   onCall(method, params, tile) {
@@ -137,7 +139,9 @@ on('term:formed', ({ id }) => terminals.formed(id));
 on('term:close', ({ id }) => { terminals.close(id); save(); });
 on('app:open', ({ id, by }) => apps.open(apps.need(id), undefined, ['user', 'agent'].includes(by) ? by : 'restore'));
 on('app:close', ({ id }) => { const a = apps.all.get(id); if (a) apps.close(a); });
-on('app:approve', ({ id, hash }) => apps.approve(apps.need(id), hash));
+on('app:approve', ({ id, hash, keys }) => apps.approve(apps.need(id), hash, keys));
+// Errors are passed back as they are: thrown here, they would gain a prefix that means nothing to the app.
+on('app:ask', async ({ id, what, params }) => { try { return { value: await apps.answer(apps.need(id), what, params) }; } catch (e) { return { error: e.message }; } });
 on('app:error', ({ id, message }) => apps.report(apps.need(id), message));
 on('app:delete', ({ id }) => apps.discard(apps.need(id)));
 let asking = false;
@@ -270,6 +274,8 @@ app.whenReady().then(() => {
   win.once('ready-to-show', () => (background ? win.showInactive() : win.show()));
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
+  // Only Ion decides what a tile shows. An app that moved its own frame could run another app's code with its own leave.
+  win.webContents.on('will-frame-navigate', (e) => { if (!e.isMainFrame && e.initiator !== win.webContents.mainFrame) e.preventDefault(); });
   // Hold Ctrl and tap Tab to look through projects; let go to land. Read here so it also works inside an app's frame.
   let held = false;
   // The Tab is not stopped here, because Chromium would then hide the release of Ctrl too; the page ignores it instead.

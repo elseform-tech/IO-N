@@ -22,31 +22,53 @@ export class AppTile {
 
   show(app) {
     this.id = app.id;
-    if (this.version !== app.version) {
+    // It starts again once it is allowed: what it asked for before then was refused.
+    const allowed = app.approved && this.gate;
+    if (this.version !== app.version || allowed) {
+      this.starts = (this.starts ?? 0) + 1;
       this.version = app.version;
       this.latest = {};
       this.frame.title = app.title;
-      this.frame.src = `ion-app://${app.id}/?v=${app.version}&h=${this.hue}`;
+      this.frame.src = `ion-app://${app.id}/?v=${app.version}&h=${this.hue}&n=${this.starts}`;
     }
     this.gate?.remove();
     this.gate = null;
     this.frame.style.visibility = app.approved ? '' : 'hidden';
     if (!app.approved) this.el.append(this.gate = this.ask(app));
+    if (app.refused) this.focus();
   }
 
   // Drawn by Ion, outside the sandbox, so an app cannot cover or imitate it.
   ask(app) {
     const dir = app.dir.startsWith(this.home) ? `~${app.dir.slice(this.home.length)}` : app.dir;
-    const run = h('button', { className: 'run', ariaLabel: 'Run these commands' }, icon(ICON.run));
+    const run = h('button', { className: 'run', ariaLabel: 'Allow this and run' }, icon(ICON.run));
     const no = h('button', { ariaLabel: 'Put away without running' }, icon(ICON.close));
-    run.onclick = () => host.call('app:approve', { id: app.id, hash: app.hash });
+    const fields = new Map();
+    const site = (s) => {
+      const row = [h('span', { className: 'site' }, icon(ICON.site), h('span', { textContent: honest(s.host) })), h('span', { className: 'every', textContent: s.send ? 'reads and sends' : 'reads' })];
+      if (s.key) {
+        const again = app.refused === s.host;
+        const field = h('input', { type: 'password', autocomplete: 'off', spellcheck: false, placeholder: again ? 'That key was not accepted' : s.known ? 'Key saved' : 'API key', ariaLabel: `API key for ${s.host}`, required: !s.known || again });
+        field.onkeydown = (e) => { if (e.key === 'Enter') run.click(); };
+        fields.set(s.host, field);
+        const get = s.key.from && h('button', { className: 'get', textContent: 'Get a key' });
+        if (get) get.onclick = () => host.call('app:link', { id: app.id, url: s.key.from });
+        row.push(h('span', { className: 'key' }, icon(ICON.key), field, ...(get ? [get] : [])));
+      }
+      return h('li', {}, ...row);
+    };
+    run.onclick = () => {
+      const missing = [...fields.values()].find((f) => f.required && !f.value.trim());
+      if (missing) { missing.focus(); return; }
+      host.call('app:approve', { id: app.id, hash: app.hash, keys: Object.fromEntries([...fields].map(([k, f]) => [k, f.value])) });
+    };
     no.onclick = this.onClose;
     return h('div', { className: 'gate' },
       icon(glyphOf(app)),
       h('ol', {}, ...app.feeds.map((f, i) => h('li', {},
         ...(i ? [] : [h('span', { className: 'dir', textContent: honestDir(dir) })]),
         h('code', { textContent: honest(f.command.map((c) => (plain.test(c) ? c : JSON.stringify(c))).join(' ')) }),
-        h('span', { className: 'every' }, icon(ICON.every), pace(f.every))))),
+        h('span', { className: 'every' }, icon(ICON.every), pace(f.every)))), ...(app.access ?? []).map(site)),
       h('div', { className: 'acts' }, run, no));
   }
 
@@ -57,10 +79,14 @@ export class AppTile {
   message(m) {
     if (m.type === 'ready') Object.values(this.latest).forEach((x) => this.post(x));
     if (m.type === 'error') host.call('app:error', { id: this.id, message: m.message });
+    if (m.type === 'ask' && !this.gate) { // before it is allowed its questions go unanswered; it starts again after
+      const { starts } = this;
+      host.call('app:ask', { id: this.id, what: m.what, params: m.params }).then((said) => { if (starts === this.starts) this.frame.contentWindow?.postMessage({ type: 'answer', n: m.n, ...said }, '*'); });
+    }
     if (m.type === 'link') host.call('app:link', { id: this.id, url: m.url });
   }
 
   tint() {}
-  focus() { (this.gate?.querySelector('.run') ?? this.frame).focus(); }
+  focus() { (this.gate?.querySelector('input:required') ?? this.gate?.querySelector('.run') ?? this.frame).focus(); }
   dispose() { this.frame.remove(); }
 }

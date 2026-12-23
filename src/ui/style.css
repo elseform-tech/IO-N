@@ -134,6 +134,15 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 .gate code::before { content: "$ "; color: var(--light); }
 .gate .every { display: flex; align-items: center; gap: 6px; color: var(--dim); white-space: nowrap; }
 .gate .every svg { width: 13px; height: 13px; }
+.gate .site { display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; }
+.gate .site svg { width: 14px; height: 14px; flex: none; color: var(--light); }
+.gate .key { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
+.gate .key svg { width: 14px; height: 14px; flex: none; color: var(--dim); }
+.gate input { flex: 1; min-width: 0; max-width: 340px; padding: 8px 0; border: 0; border-bottom: 1.5px solid var(--faint); background: none; color: var(--ink); font: inherit; outline: 0; }
+.gate input:focus { border-color: var(--light); }
+.gate input::placeholder { color: var(--dim); }
+.gate .get { color: var(--dim); }
+.gate .get:hover { color: var(--light); }
 .gate .acts { display: flex; gap: 14px; flex: none; }
 .gate .acts button { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; color: var(--dim); transition: transform .2s var(--settle), color .15s; }
 .gate .acts button:hover { transform: scale(1.08); color: var(--ink); }
