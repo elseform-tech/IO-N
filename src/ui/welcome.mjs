@@ -18,7 +18,7 @@ export class Welcome {
     this.gate = h('div', { className: 'need' });
     this.where = h('div', { className: 'where' });
     this.el = h('section', { id: 'welcome', ariaLabel: 'Get started' }, h('div', { className: 'setup' }, this.face.el, this.who, this.gate, this.where));
-    this.tour = new Tour(about.some((a) => a.id === agent) ? agent : about[0].id);
+    this.tour = new Tour(about.some((a) => a.id === agent) ? agent : about[0].id, Object.fromEntries(about.map((a) => [a.id, a.ask])));
     this.el.prepend(this.tour.el);
     if (onLeave) {
       const x = h('button', { className: 'leave', ariaLabel: 'Back' }, icon(ICON.close, 16));
@@ -73,6 +73,8 @@ export class Welcome {
     if (a.signedOut) return { say: `${a.name} is installed. Sign in with your ${account} account to use it.`, act: a.signin && 'Sign in', task: 'signin', command: a.signin };
     if (a.failed) return { say: `The update did not work: ${a.failed}`, act: 'Try again', task: 'update' };
     if (a.behind) return { say: `${a.name} is ready to use. Version ${a.latest} is out.`, act: 'Update', task: 'update' };
+    if (a.adding) return { say: `Adding @Ion to ${a.name}` };
+    if (a.canAdd) return { say: `${a.name} is ready to use. ${a.notAdded ? `Adding @Ion did not work: ${a.notAdded}` : 'Add Ion to its @ list, so you can ask for apps with @Ion.'}${note ? ` ${note}` : ''}`, act: a.notAdded ? 'Try again' : 'Add @Ion', task: 'add' };
     return { say: `${a.name} is ready to use.${note ? ` ${note}` : ''}` };
   }
 
@@ -98,12 +100,12 @@ export class Welcome {
     this.el.classList.toggle('ready', installed);
     if (!this.term) {
       const { say, act, task, command } = this.next(this.agent);
-      this.gate.className = `need${task === 'update' || !act ? '' : ' first'}`;
+      this.gate.className = `need${task === 'update' || task === 'add' || !act ? '' : ' first'}`;
       this.gate.replaceChildren(h('p', { textContent: say }));
       if (command) this.gate.append(h('code', { textContent: command }));
       if (act) {
         const run = h('button', { className: 'run', textContent: act, ariaLabel: `${act}, ${this.agent.name}` });
-        run.onclick = () => { if (task === 'update') host.call('agents:update', { id }); else this.start(id, task); };
+        run.onclick = () => { if (task === 'update' || task === 'add') host.call(`agents:${task}`, { id }); else this.start(id, task); };
         this.gate.append(run);
       }
     }

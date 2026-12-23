@@ -3,7 +3,7 @@ import { ICON, icon } from './look.mjs';
 
 const h = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
-export function createStatus(el, button, { check, update, setup, tiles, onClose }) {
+export function createStatus(el, button, { check, update, add, setup, tiles, onClose }) {
   let all = [];
   let checking = false;
   const wasRunning = new Set(); // agents updated while some of their tiles were running
@@ -13,6 +13,8 @@ export function createStatus(el, button, { check, update, setup, tiles, onClose 
     if (!a.installed) return 'Not installed';
     if (a.updating) return 'Updating';
     if (a.failed) return a.failed;
+    if (a.adding) return 'Adding @Ion';
+    if (a.notAdded) return a.notAdded;
     const mine = tiles().filter((t) => t.agent === a.id);
     const asking = mine.filter((t) => t.state === 'asking').length;
     return [
@@ -26,17 +28,18 @@ export function createStatus(el, button, { check, update, setup, tiles, onClose 
   }
 
   function row(a) {
-    const line = h('div', { className: `agent${a.updating ? ' busy' : ''}${a.failed ? ' failed' : ''}${a.installed === false ? ' missing' : ''}` },
+    const line = h('div', { className: `agent${a.updating || a.adding ? ' busy' : ''}${a.failed || a.notAdded ? ' failed' : ''}${a.installed === false ? ' missing' : ''}` },
       icon(ICON[a.id], 26),
       h('strong', { textContent: a.name }),
       h('span', { className: 'version', textContent: a.version ?? '' }),
       h('p', { textContent: words(a) }));
-    if (a.installed === false || a.behind) {
-      const act = h('button', { className: 'act', textContent: a.installed ? 'Update' : 'Install', ariaLabel: `${a.installed ? 'Update' : 'Install'} ${a.name}`, disabled: !!a.updating });
+    if (a.installed === false || a.behind || a.canAdd) {
+      const does = !a.installed ? 'Install' : a.behind ? 'Update' : 'Add @Ion';
+      const act = h('button', { className: 'act', textContent: does, ariaLabel: does === 'Add @Ion' ? `Add @Ion to ${a.name}` : `${does} ${a.name}`, disabled: !!(a.updating || a.adding) });
       act.onclick = () => {
         if (!a.installed) { el.close(); setup(a.id); return; }
         if (tiles().some((t) => t.agent === a.id)) wasRunning.add(a.id);
-        update(a.id);
+        if (a.behind) update(a.id); else add(a.id);
       };
       line.append(act);
     }

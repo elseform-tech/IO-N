@@ -1,0 +1,12 @@
+{
+  "name": "ion",
+  "interface": { "displayName": "Ion" },
+  "plugins": [
+    {
+      "name": "ion",
+      "source": { "source": "local", "path": "./plugins/ion" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}

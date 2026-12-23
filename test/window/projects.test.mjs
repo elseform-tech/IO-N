@@ -34,8 +34,8 @@ test('projects: switch and land', async (t) => {
   await ctrl.tab();
   await wait(450); await snap('switcher-2');
   // The app in a project out of sight shows as a picture: this one is filled with a single bright colour.
-  const seen = await w.locator('.card.front canvas').nth(1).evaluate((c) => Math.min(...[[0.1, 0.5], [0.5, 0.2], [0.9, 0.8]].map(([x, y]) => c.getContext('2d').getImageData(c.width * x, c.height * y, 1, 1).data[1])));
-  assert.ok(seen > 150, `the app's picture is there (${seen})`);
+  const look = () => w.locator('.card.front canvas').nth(1).evaluate((c) => Math.min(...[[0.1, 0.5], [0.5, 0.2], [0.9, 0.8]].map(([x, y]) => c.getContext('2d').getImageData(c.width * x, c.height * y, 1, 1).data[1])));
+  await until('the app\'s picture is there', async () => await look() > 150);
   await ctrl.release();
   await wait(110); await snap('landing');
   await settled();

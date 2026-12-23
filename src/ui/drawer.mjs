@@ -3,7 +3,7 @@ import { arm } from './arm.mjs';
 import { dissolve } from './forming.mjs';
 import { ICON, glyphOf, hueOf, icon } from './look.mjs';
 
-export function createDrawer(el, { list, open, remove, onArm, onClose }) {
+export function createDrawer(el, { ask, list, open, remove, onArm, onClose }) {
   let typed = '';
 
   function item(a) {
@@ -32,7 +32,7 @@ export function createDrawer(el, { list, open, remove, onArm, onClose }) {
     const grid = Object.assign(document.createElement('div'), { className: 'grid' });
     grid.append(...some.map(item));
     const line = Object.assign(document.createElement('p'), { className: 'typed', textContent: typed });
-    const none = Object.assign(document.createElement('p'), { className: 'none', textContent: '/ion a clock' });
+    const none = Object.assign(document.createElement('p'), { className: 'none', textContent: `${ask()} a clock` });
     el.replaceChildren(...(typed ? [line] : []), all.length ? grid : none);
   }
 

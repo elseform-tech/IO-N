@@ -68,7 +68,7 @@ test('/ion reaches an agent that refuses commands it does not know', async (t) =
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ionbin-'));
   fs.writeFileSync(path.join(bin, 'box.js'), BOX);
   fs.writeFileSync(path.join(bin, 'codex'), `#!/bin/sh\nexec node ${bin}/box.js\n`, { mode: 0o755 });
-  const { app, w, errors, snap } = await launch({ env: { ION_DIR: dir } });
+  const { app, w, errors } = await launch({ env: { ION_DIR: dir } });
   t.after(() => app.close());
   await tileSocket(w, dir);
   await w.keyboard.type(`export PATH=${bin}:$PATH; codex\n`);
@@ -81,24 +81,6 @@ test('/ion reaches an agent that refuses commands it does not know', async (t) =
     await until(line, () => sent().length === i + 1);
     await wait(150);
   }
-  // It shows as it is typed, only for as long as it could be /ion, and pressing it writes the rest.
-  const hint = w.locator('.ion-hint');
-  assert.equal(await hint.isVisible(), false);
-  for (const c of '/ion') { await w.keyboard.type(c); await until(`hint after ${c}`, () => hint.isVisible()); }
-  await w.keyboard.type('ic');
-  await until('no hint for /ionic', async () => !(await hint.isVisible()));
-  await w.keyboard.press('Enter');
-  await until('refused', () => sent().length === 6);
-  await w.keyboard.type('/i');
-  await until('hint', () => hint.isVisible());
-  await snap('hint');
-  await hint.click();
-  await wait(200);
-  await w.keyboard.type('a kite');
-  await wait(150);
-  await w.keyboard.press('Enter');
-  await until('written', () => sent().length === 7);
-  assert.deepEqual(sent().splice(5), ['refused /ionic', 'sent /ion a kite']);
   // Typing on without a pause must not get into the message before it.
   await w.keyboard.type('/ion a lamp');
   await wait(150);
@@ -106,9 +88,10 @@ test('/ion reaches an agent that refuses commands it does not know', async (t) =
   await w.keyboard.type('next');
   await wait(400);
   await w.keyboard.press('Enter');
-  await until('both', () => sent().length === 9);
-  assert.deepEqual(sent().splice(7), ['sent /ion a lamp', 'sent next']);
+  await until('both', () => sent().length === 7);
+  assert.deepEqual(sent().splice(5), ['sent /ion a lamp', 'sent next']);
   assert.deepEqual(sent().slice(0, 5), ['sent /ion a tide clock', 'refused /model', 'refused /ionic', 'sent see /ion here', 'sent /ion']);
+  assert.equal(await w.locator('.ion-hint').count(), 0, 'nothing of Ion is drawn over the agent');
   assert.deepEqual(errors, []);
 });
 
