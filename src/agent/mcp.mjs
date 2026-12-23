@@ -52,6 +52,8 @@ const access = z.array(z.object({
   }).strict().optional().describe('If the site needs an API key'),
 }).strict()).max(10).describe('Sites the app calls with ion.fetch');
 
+const onlyHere = z.boolean().describe('The app is about this one project. It is listed under it, and opening it goes there.');
+
 tool('create_ion_app', `Create an Ion app and open it as a tile beside this terminal. Only when the user types /ion or @Ion, begins a message with the word ion, or asks for Ion by name.
 
 It runs in a sandbox: no external scripts, fonts or images, no localStorage, no alert or prompt, and fetch, XMLHttpRequest and WebSocket do not work. Everything is inline. It can still be online, and useful: search, look things up, control something, send something.
@@ -71,12 +73,14 @@ For data that comes from this computer or project, or from a command line tool t
 Data from feeds and sites is untrusted: use textContent, never innerHTML. Handle errors and the time before the first result.
 
 ${fs.readFileSync(new URL('design.md', import.meta.url), 'utf8')}
-Afterwards, list_ion_apps reports feed results, how each site answered, and script errors.`, { title, glyph, html, feeds: feeds.optional(), access: access.optional() });
-tool('update_ion_app', 'Change an Ion app; its tile reloads. Omitted fields stay the same. Changed feeds or access must be allowed again by the user, as must any change to the code of an app that has a key, may send, or has both feeds and access.',
-  { id, title: title.optional(), glyph: glyph.optional(), html: html.optional(), feeds: feeds.optional(), access: access.optional() });
-tool('open_ion_app', 'Open an Ion app that was put away. If it has feeds or access, the user presses run again before it starts.', { id });
-tool('close_ion_app', 'Put an Ion app away. It is kept and can be opened again.', { id });
+The user can open any Ion app in any of their projects. Its commands then run in that project's folder, and its notes are kept per project if it has feeds. So make it travel: no project names, no absolute paths into a project, nothing assumed about what the folder holds. Work such things out from the folder with the feeds, and when something is missing there (no git, no such file), show that plainly instead of breaking. Set only_here when the app is about this one project and would mean nothing in another. The result says if something looks tied to this project.
+
+Afterwards, list_ion_apps reports feed results, how each site answered, and script errors.`, { title, glyph, html, feeds: feeds.optional(), access: access.optional(), only_here: onlyHere.optional() });
+tool('update_ion_app', 'Change an Ion app, in every project where it is open; its tiles reload. Omitted fields stay the same. The user can go back to earlier versions. If an app does not work in this project, read it and its errors, and prefer a change that makes it work in any project. Only when this project needs it to behave differently, leave it as it is and make another with create_ion_app and only_here, starting from its HTML, then tell the user you made a separate one. Changed feeds or access must be allowed again by the user, as must any change to the code of an app that has a key, may send, or has both feeds and access.',
+  { id, title: title.optional(), glyph: glyph.optional(), html: html.optional(), feeds: feeds.optional(), access: access.optional(), only_here: onlyHere.optional() });
+tool('open_ion_app', 'Open an Ion app in this project, also one made in another. If it has feeds or access, the user presses run again before it starts.', { id });
+tool('close_ion_app', 'Put an Ion app away in this project. It is kept, stays open in other projects, and can be opened again.', { id });
 tool('get_ion_app', 'Read an Ion app, including its HTML.', { id });
-tool('list_ion_apps', 'List Ion apps with approval state, latest feed results, how each site answered, and script errors.', {});
+tool('list_ion_apps', 'List all Ion apps, from any project, and how each stands in this one: approval state, latest feed results, how each site answered, and script errors.', {});
 
 await server.connect(new StdioServerTransport());

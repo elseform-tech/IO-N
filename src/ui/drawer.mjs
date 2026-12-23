@@ -3,8 +3,9 @@ import { arm } from './arm.mjs';
 import { dissolve } from './forming.mjs';
 import { ICON, glyphOf, hueOf, icon } from './look.mjs';
 
-export function createDrawer(el, { ask, list, open, remove, onArm, onClose }) {
+export function createDrawer(el, { ask, list, open, versions, revert, remove, onArm, onClose }) {
   let typed = '';
+  let looking = null; // the app whose earlier versions are on show
   let late = false; // something changed while a deletion was being confirmed
 
   function item(a) {
@@ -15,6 +16,8 @@ export function createDrawer(el, { ask, list, open, remove, onArm, onClose }) {
     const name = Object.assign(document.createElement('span'), { textContent: a.title });
     const glyph = icon(glyphOf(a), 30);
     face.append(glyph, name);
+    // One about a single project says which: opening it goes there.
+    if (a.only) face.append(Object.assign(document.createElement('small'), { textContent: a.home.split('/').at(-1) || a.home }));
     const x = Object.assign(document.createElement('button'), { className: 'x', ariaLabel: `Delete ${a.title} for good` });
     x.append(icon(ICON.trash, 14));
     const calm = arm(x, box, () => { dissolve(glyph); box.classList.add('going'); remove(a.id); }, (armed) => {
@@ -25,12 +28,44 @@ export function createDrawer(el, { ask, list, open, remove, onArm, onClose }) {
     });
     face.onclick = () => { if (box.classList.contains('armed')) { calm(); return; } el.close(); open(a.id); };
     box.append(face, x);
+    if (a.past) {
+      const back = Object.assign(document.createElement('button'), { className: 'x back', ariaLabel: `Earlier versions of ${a.title}` });
+      back.append(icon(ICON.past, 14));
+      back.onclick = () => look(a.id);
+      box.append(back);
+    }
     return box;
+  }
+
+  const when = (at) => {
+    const d = new Date(at);
+    const day = d.toDateString() === new Date().toDateString() ? {} : { day: 'numeric', month: 'short' };
+    return d.toLocaleString([], { ...day, hour: '2-digit', minute: '2-digit' });
+  };
+
+  /** The earlier versions of one app. Pressing one goes back to it; the present one then joins the list. */
+  async function look(id) {
+    looking = id;
+    const all = await versions(id);
+    const a = list().find((x) => x.id === id);
+    if (looking !== id || !el.open) return;
+    if (!a) { looking = null; draw(); return; }
+    const head = Object.assign(document.createElement('button'), { className: 'version now', ariaLabel: 'Back to all apps' });
+    head.append(icon(glyphOf(a), 22), Object.assign(document.createElement('span'), { textContent: a.title }), icon(ICON.close, 14));
+    head.onclick = () => { looking = null; draw(); [...el.querySelectorAll('.face-of')].find((f) => f.ariaLabel === a.title)?.focus(); };
+    el.replaceChildren(head, ...all.map((v) => {
+      const b = Object.assign(document.createElement('button'), { className: 'version', ariaLabel: `Go back to ${v.title} from ${when(v.at)}` });
+      b.append(icon(glyphOf({ ...v, id }), 22), Object.assign(document.createElement('span'), { textContent: v.title }), Object.assign(document.createElement('time'), { textContent: when(v.at) }));
+      b.onclick = async () => { b.disabled = true; await revert(id, v.n); if (looking === id) look(id); };
+      return b;
+    }));
+    (el.querySelector('.version:not(.now)') ?? head).focus();
   }
 
   /** Not between the two presses that delete an app, or the first would be forgotten. */
   function refresh() {
     if (!el.open) return;
+    if (looking) { look(looking); return; }
     late = !!el.querySelector('.app.armed');
     if (late) return;
     const at = [...el.querySelectorAll('.face-of')].indexOf(document.activeElement?.closest('.app')?.querySelector('.face-of'));
@@ -51,6 +86,15 @@ export function createDrawer(el, { ask, list, open, remove, onArm, onClose }) {
 
   el.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (looking) {
+      const rows = [...el.querySelectorAll('.version')];
+      const to = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (to) rows[Math.max(0, Math.min(rows.length - 1, rows.indexOf(document.activeElement) + to))]?.focus();
+      else if (e.key === 'Backspace') rows[0]?.click();
+      else return;
+      e.preventDefault();
+      return;
+    }
     const faces = [...el.querySelectorAll('.face-of')];
     const at = faces.indexOf(document.activeElement);
     const across = getComputedStyle(el.querySelector('.grid') ?? el).gridTemplateColumns.split(' ').length;
@@ -66,7 +110,7 @@ export function createDrawer(el, { ask, list, open, remove, onArm, onClose }) {
   el.addEventListener('close', () => { onArm(false); onClose(); });
 
   return {
-    open() { if (el.open) { el.close(); return; } typed = ''; draw(); el.showModal(); },
+    open() { if (el.open) { el.close(); return; } typed = ''; looking = null; draw(); el.showModal(); },
     refresh,
     close() { if (el.open) el.close(); },
   };
