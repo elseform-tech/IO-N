@@ -4,7 +4,11 @@ import path from 'node:path';
 import test from 'node:test';
 import { folder, launch, tileSocket, until, wait } from './helper.mjs';
 
-test('an agent cannot start approved commands by waking a project out of sight', async (t) => {
+for (const [how, wakeUp] of [
+  ['opening the app', async ({ call }, id) => call('open_ion_app', { id })],
+  ['leaving out its tile', async ({ anonymous }, id) => anonymous('open_ion_app', { id })],
+  ['closing the last tile', async ({ call }, id, w) => { await call('list_ion_apps', {}); await w.keyboard.type('exit\n'); }],
+]) test(`an agent cannot start approved commands by waking a project: ${how}`, async (t) => {
   const [one, two] = ['harbour', 'lantern'].map(folder);
   const ran = () => { try { return fs.readFileSync(path.join(one, 'ran'), 'utf8').length; } catch { return 0; } };
   const feeds = [{ id: 'f', command: ['/bin/sh', '-c', 'printf x >> ran'], every: 3600 }];
@@ -22,8 +26,7 @@ test('an agent cannot start approved commands by waking a project out of sight',
   let errors;
   ({ app, w, errors } = await launch({ data, env: { ION_DIR: '' } }));
   assert.equal(await w.locator('#where').textContent(), 'lantern');
-  const { call } = await tileSocket(w, two);
-  await call('open_ion_app', { id: made.id });
+  await wakeUp(await tileSocket(w, two), made.id, w);
   await wait(1500);
   assert.equal(ran(), 1);
   await w.keyboard.press('Control+u');

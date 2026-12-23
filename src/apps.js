@@ -128,7 +128,7 @@ class Apps {
     const held = by === 'user' ? false : by === 'agent' && !a.open ? true : !!a.held;
     if (held !== !!a.held) { a.held = held; this.save(a); }
     a.open = true;
-    this.send('app:show', { app: this.view(a), origin });
+    this.send('app:show', { app: this.view(a), origin, by });
     this.start(a);
   }
 

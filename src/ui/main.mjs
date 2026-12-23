@@ -173,7 +173,7 @@ function fillTerm(t, { agent: who, session }) {
 }
 
 function fillApp(t, app) {
-  t.body = new AppTile({ el: t.fill, app, hue: t.hue, home, onClose: () => closeTile(t.id) });
+  t.body = new AppTile({ el: t.fill, app, hue: t.hue, home, onClose: () => closeTile(t.id, 'user') });
 }
 
 function join(b, id, target, side) {
@@ -216,10 +216,10 @@ function endForming(origin) {
   dropTile(t.id);
 }
 
-function showApp({ app, origin }) {
+function showApp({ app, origin, by = 'agent' }) {
   apps.set(app.id, app);
   const sleeping = boards.find((b) => b.asleep && L.ids(b.tree).includes(app.id));
-  if (sleeping) wake(sleeping, origin ? 'agent' : 'restore');
+  if (sleeping) wake(sleeping, by);
   const there = tiles.get(app.id);
   const seed = tiles.get(`f-${origin}`);
   const b = there?.board ?? tiles.get(origin)?.board ?? now;
@@ -266,7 +266,7 @@ function showApp({ app, origin }) {
   keep();
 }
 
-function dropTile(id) {
+function dropTile(id, by = 'agent') {
   const t = tiles.get(id);
   if (!t) return;
   const b = t.board;
@@ -278,7 +278,7 @@ function dropTile(id) {
   if (b.zoom === id) b.zoom = null;
   mood();
   tally();
-  if (!b.tree) { closeBoard(b); return; }
+  if (!b.tree) { closeBoard(b, by); return; }
   const hadFocus = b.focus === id;
   draw(b);
   if (hadFocus) setFocus(next ?? L.ids(b.tree)[0]);
@@ -294,12 +294,12 @@ function letGo(t) {
   }
 }
 
-function closeTile(id) {
+function closeTile(id, by = 'agent') {
   const t = tiles.get(id);
   if (!t) return;
   if (t.kind === 'forming') { endForming(id.slice(2)); return; }
   letGo(t);
-  dropTile(id);
+  dropTile(id, by);
   drawer.refresh();
 }
 
@@ -308,7 +308,7 @@ function putAway(id) {
   if (tiles.has(id)) { closeTile(id); return; }
   for (const b of boards.filter((x) => x.asleep)) {
     b.tree = L.remove(b.tree, id);
-    if (!b.tree) closeBoard(b);
+    if (!b.tree) closeBoard(b, 'agent');
   }
   keep();
 }
@@ -320,8 +320,9 @@ function makeBoard({ id = `p-${crypto.randomUUID().slice(0, 8)}`, made = Date.no
   return { id, made, dir, name: dir === home ? '~' : dir.split('/').at(-1) || dir, place: tilde(dir.split('/').slice(0, -1).join('/') || '/'), hue: hueOf(dir), el, tree, focus, zoom: null, asleep: !!tree };
 }
 
-/** Projects from last time start their terminals on the first visit, not all at once. If an agent caused it, their apps wait. */
-function wake(b, by = 'restore') {
+/** Projects from last time start their terminals on the first visit, not all at once. Their apps wait unless the user is
+ * the one who came (by: 'user'): an agent can close the last tile of a project, which leads to the next one. */
+function wake(b, by = 'agent') {
   b.asleep = false;
   for (const id of L.ids(b.tree)) {
     const app = apps.get(id);
@@ -330,7 +331,7 @@ function wake(b, by = 'restore') {
     if (app) fillApp(t, app); else fillTerm(t, stored[id]);
   }
   draw(b, { still: true });
-  for (const id of L.ids(b.tree)) if (apps.has(id)) host.call('app:open', { id, by });
+  for (const id of L.ids(b.tree)) if (apps.has(id)) host.call('app:open', { id, by: by === 'agent' ? 'agent' : 'restore' });
   if (!tiles.has(b.focus)) [b.focus] = L.ids(b.tree);
 }
 
@@ -338,14 +339,14 @@ function wake(b, by = 'restore') {
 const numbered = () => [...boards].sort((a, b) => a.made - b.made);
 const keyOf = (b) => { const n = numbered().indexOf(b) + 1; return n > 9 ? '' : `${mac ? '⌘' : 'Ctrl ⇧ '}${n}`; };
 
-function show(b) {
+function show(b, by = 'user') {
   const from = now;
   now = b;
   boards = [b, ...boards.filter((x) => x !== b)];
   if (from && from !== b) from.el.hidden = true;
   b.el.hidden = false;
   document.body.classList.remove('empty');
-  if (b.asleep) wake(b);
+  if (b.asleep) wake(b, by);
   for (const id of L.ids(b.tree)) tiles.get(id).body?.wake?.();
   $('where').textContent = b.name;
   $('here').style.setProperty('--h', b.hue);
@@ -365,13 +366,13 @@ function openProject(dir, who = agent) {
   show(b);
 }
 
-function closeBoard(b) {
+function closeBoard(b, by) {
   for (const t of [...tiles.values()].filter((x) => x.board === b)) { tiles.delete(t.id); letGo(t); }
   b.el.remove();
   boards = boards.filter((x) => x !== b);
   if (now === b) {
     now = null;
-    if (boards.length) show(boards[0]); else begin();
+    if (boards.length) show(boards[0], by); else begin();
   }
   mood();
   drawer.refresh();
@@ -449,7 +450,7 @@ function describe(id, b = now) {
 const map = createMap($('map'), {
   stage, describe, ready,
   focus(id) { setFocus(id); map.shrink(); },
-  close: closeTile,
+  close: (id) => closeTile(id, 'user'),
   commit(next) { now.zoom = null; now.tree = next; draw(now); keep(); },
 });
 
@@ -566,7 +567,7 @@ host.on('do', (what) => {
   if (what === 'agent' || what === 'shell') openTerm({ agent: what === 'agent' ? agent : null });
   else if (what === 'welcome') begin();
   else if (what === 'projects') switcher.open();
-  else if (what === 'close') closeTile(now.focus);
+  else if (what === 'close') closeTile(now.focus, 'user');
   else if (what === 'zoom') { now.zoom = now.zoom ? null : now.focus; draw(now); }
   else { const n = L.neighbour(measure(now).tiles, now.focus, what); if (n) setFocus(n); }
 });
