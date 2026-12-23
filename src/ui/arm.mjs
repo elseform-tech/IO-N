@@ -9,6 +9,6 @@ export function arm(button, holder, act, onArm) {
     onArm?.(true);
     timer = setTimeout(calm, 4000);
   });
-  holder.addEventListener('pointerleave', () => { if (holder.classList.contains('armed')) calm(); });
+  holder.addEventListener('pointerleave', (e) => { if (holder.classList.contains('armed') && !holder.contains(e.relatedTarget)) calm(); }); // moving on to a part of it is not leaving
   return calm;
 }

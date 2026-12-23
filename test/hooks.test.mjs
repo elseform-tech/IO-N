@@ -64,5 +64,7 @@ test('the inbox says what is wanted in one line', () => {
   assert.equal(n({ tool_name: 'AskUserQuestion', tool_input: { questions: [{ question: 'Which pier?' }] } }), 'Which pier?');
   assert.equal(n({ last_assistant_message: '\n## **Done**\nmore' }), 'Done');
   assert.equal(n({ last_assistant_message: 'x'.repeat(400) }).length, 160);
+  assert.equal(n({ tool_name: 'Bash', tool_input: { command: 'ls\nrm -rf *' } }), 'Wants to run ls ⏎ rm -rf *', 'every line of a command, as it is');
+  assert.equal(n({ tool_name: 'Bash', tool_input: { command: 'rm \u202etxt.a' } }), 'Wants to run rm \ufffdtxt.a');
   assert.equal(n({}), '');
 });

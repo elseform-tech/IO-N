@@ -140,6 +140,7 @@ test('agents are answered from the inbox, one after another, without leaving the
   const dirs = ['harbour', 'lantern', 'orchard'].map(folder);
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ionbin-'));
   fs.writeFileSync(path.join(bin, 'box.js'), BOX);
+  fs.writeFileSync(path.join(bin, 'odd'), 'rm 文件夹文件夹文件夹 && rm TAIL\nrm a\u202eb\n');
   const { app, w, errors, snap } = await launch({ env: { ION_DIR: dirs[0] } });
   t.after(() => app.close());
   const sent = (dir) => { try { return fs.readFileSync(path.join(dir, 'sent.txt'), 'utf8').trim().split('\n').filter((l) => !/\bhi$/.test(l)); } catch { return []; } };
@@ -149,7 +150,7 @@ test('agents are answered from the inbox, one after another, without leaving the
     await until(dir, async () => await w.locator('#where').textContent() === path.basename(dir));
     hooks.push((await tileSocket(w, dir)).hook);
     if (dir === dirs[2]) break;
-    await w.keyboard.type(`clear; echo "May I mend ${path.basename(dir)}?"; node ${bin}/box.js\n`);
+    await w.keyboard.type(`clear; echo "May I mend ${path.basename(dir)}?"; cat ${bin}/odd; node ${bin}/box.js\n`);
     await until('box', async () => { await w.keyboard.type('hi\n'); await wait(400); return fs.existsSync(path.join(dir, 'sent.txt')); });
   }
   for (const hook of hooks.slice(0, 2)) {
@@ -163,6 +164,8 @@ test('agents are answered from the inbox, one after another, without leaving the
   await until('its own screen', async () => /May I mend harbour\?/.test(await w.locator('.peek').innerText()));
   await wait(500); await snap('answering');
   assert.deepEqual(sent(dirs[0]), []);
+  assert.match(await w.locator('.peek').innerText(), /rm 文件夹文件夹文件夹 && rm TAIL/, 'wide characters do not cost the end of a line');
+  assert.match(await w.locator('.peek').innerText(), /rm a\ufffd/, 'a character that would reorder the line is shown');
   await w.keyboard.type('yes', { delay: 20 });
   await until('shown as it is typed', async () => /yes/.test(await w.locator('.peek').innerText()));
   await w.keyboard.press('Enter');
@@ -170,10 +173,20 @@ test('agents are answered from the inbox, one after another, without leaving the
   assert.deepEqual(sent(dirs[0]), ['sent yes']);
   await hooks[0]('PostToolUse');
   await until('back at the list', async () => !(await w.locator('.peek').count()) && await w.locator('.letter').count() === 1);
+  // Typing on, Enter included, neither opens nor answers the next one.
   await w.keyboard.type('no');
-  await wait(200);
-  assert.deepEqual(sent(dirs[1]), [], 'nothing reaches the next one until it is opened');
   await w.keyboard.press('Enter');
+  await w.keyboard.type('yes', { delay: 100 });
+  await w.keyboard.press('Enter');
+  await wait(200);
+  assert.equal(await w.locator('.peek').count(), 0);
+  assert.deepEqual(sent(dirs[1]), []);
+  await wait(800);
+  await w.keyboard.press('Enter');
+  for (let i = 0; i < 6; i += 1) { await w.keyboard.press('x'); await wait(100); }
+  await w.keyboard.press('Enter');
+  await wait(200);
+  assert.deepEqual(sent(dirs[1]), [], 'nor does a burst that began before it could be read');
   await until('the next', async () => /May I mend lantern\?/.test(await w.locator('.peek').innerText()));
   await wait(400);
   await w.keyboard.type('no', { delay: 20 });

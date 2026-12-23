@@ -139,7 +139,8 @@ export function createMap(el, { stage, describe, focus, close, commit, ready }) 
   }
 
   el.addEventListener('pointerenter', enlarge);
-  el.addEventListener('pointerleave', shrink);
+  // It can be told the pointer left when it only moved on to a piece, which would close it at the start of a drag.
+  el.addEventListener('pointerleave', (e) => { if (!el.contains(e.relatedTarget)) shrink(); });
   el.addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) enlarge(); });
   el.addEventListener('focusout', (e) => { if (!el.contains(e.relatedTarget) && !el.matches(':hover')) shrink(); });
 

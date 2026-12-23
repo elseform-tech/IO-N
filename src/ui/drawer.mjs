@@ -5,6 +5,7 @@ import { ICON, glyphOf, hueOf, icon } from './look.mjs';
 
 export function createDrawer(el, { ask, list, open, remove, onArm, onClose }) {
   let typed = '';
+  let late = false; // something changed while a deletion was being confirmed
 
   function item(a) {
     const box = document.createElement('div');
@@ -20,10 +21,22 @@ export function createDrawer(el, { ask, list, open, remove, onArm, onClose }) {
       name.textContent = armed ? 'Delete for good?' : a.title;
       x.ariaLabel = armed ? `Yes, delete ${a.title} for good` : `Delete ${a.title} for good`;
       onArm(armed);
+      if (!armed && late) setTimeout(refresh);
     });
     face.onclick = () => { if (box.classList.contains('armed')) { calm(); return; } el.close(); open(a.id); };
     box.append(face, x);
     return box;
+  }
+
+  /** Not between the two presses that delete an app, or the first would be forgotten. */
+  function refresh() {
+    if (!el.open) return;
+    late = !!el.querySelector('.app.armed');
+    if (late) return;
+    const at = [...el.querySelectorAll('.face-of')].indexOf(document.activeElement?.closest('.app')?.querySelector('.face-of'));
+    draw();
+    const left = [...el.querySelectorAll('.face-of')];
+    left[Math.min(Math.max(0, at), left.length - 1)]?.focus();
   }
 
   function draw() {
@@ -54,13 +67,7 @@ export function createDrawer(el, { ask, list, open, remove, onArm, onClose }) {
 
   return {
     open() { if (el.open) { el.close(); return; } typed = ''; draw(); el.showModal(); },
-    refresh() {
-      if (!el.open) return;
-      const at = [...el.querySelectorAll('.face-of')].indexOf(document.activeElement?.closest('.app')?.querySelector('.face-of'));
-      draw();
-      const left = [...el.querySelectorAll('.face-of')];
-      left[Math.min(Math.max(0, at), left.length - 1)]?.focus();
-    },
+    refresh,
     close() { if (el.open) el.close(); },
   };
 }

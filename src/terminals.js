@@ -34,8 +34,10 @@ function noteOf(e) {
   const said = i.questions?.[0]?.question ?? (e.tool_name === 'ExitPlanMode' ? 'Has a plan for you to read' : null)
     ?? (i.command ? `Wants to run ${[i.command].flat().join(' ')}` : i.file_path ? `Wants to change ${path.basename(String(i.file_path))}` : e.tool_name ? `Wants to use ${e.tool_name}` : null)
     ?? e.last_assistant_message ?? e.message ?? '';
-  const line = String(said).split('\n').map((l) => l.replace(/^[#>*\-\s]+|[*`]/g, '').trim()).find(Boolean) ?? '';
-  return line.length > 160 ? `${line.slice(0, 159)}…` : line;
+  const lines = String(said).replace(/[\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '\ufffd').split('\n'); // these reorder or hide text
+  // A command is given as it is, every line of it. Anything else is prose: its first line, without the markup.
+  const line = i.command ? lines.map((l) => l.trim()).filter(Boolean).join(' \u23ce ') : lines.map((l) => l.replace(/^[#>*\-\s]+|[*`]/g, '').trim()).find(Boolean) ?? '';
+  return line.length > 160 ? `${line.slice(0, 159)}\u2026` : line;
 }
 
 function pickShell() {
@@ -49,6 +51,7 @@ class Terminals {
     this.send = send;
     this.env = env; // variables the shell files use to attach Ion to claude
     this.changed = changed;
+    this.running = new Map(); // every shell not yet ended, closed or not -> what to do when it has
     this.all = new Map(); // id -> { pty, dir, agent, session, state, interrupted }
     this.shell = pickShell();
   }
@@ -78,7 +81,11 @@ class Terminals {
     const t = { pty: p, dir: cwd, agent: known, session: session || null, state: null };
     this.all.set(id, t);
     p.onData((data) => { t.heard = Date.now(); this.send('term:data', { id, data }); });
+    this.running.set(p, null);
     p.onExit(({ exitCode }) => {
+      const then = this.running.get(p);
+      this.running.delete(p);
+      then?.();
       clearInterval(t.doubting);
       if (this.all.get(id) !== t) return;
       this.all.delete(id);
@@ -138,7 +145,16 @@ class Terminals {
     t?.pty.kill();
   }
 
-  closeAll() { for (const id of [...this.all.keys()]) this.close(id); }
+  /** Ends every shell and waits until they have: one that ends while Ion is being taken down would crash it. */
+  async closeAll() {
+    for (const id of [...this.all.keys()]) this.close(id);
+    const left = [...this.running.keys()];
+    const ended = Promise.all(left.map((p) => new Promise((done) => { this.running.set(p, done); })));
+    const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
+    await Promise.race([ended, wait(700)]);
+    for (const p of this.running.keys()) { try { p.kill('SIGKILL'); } catch { /* it has just gone */ } }
+    await Promise.race([ended, wait(800)]);
+  }
 
   /** forming: true makes room for an app, 'paused' holds it, false gives it back, undefined leaves it be. */
   set(id, t, state, forming, ask, note) {

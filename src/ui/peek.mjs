@@ -4,7 +4,9 @@ import { hex, palette } from './mini.mjs';
 
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const KEYS = { Enter: '\r', Backspace: '\x7f', Tab: '\t', ArrowUp: 'A', ArrowDown: 'B', ArrowRight: 'C', ArrowLeft: 'D' };
-const SETTLE = 350; // the key that opened it, or answered the one before, must not answer this one too
+const SETTLE = 350; // nothing is passed on until the keys have been still this long, so typing meant for another never answers this one
+// Characters that reorder or hide text are shown, not obeyed: what is approved here must read as it is.
+const HIDDEN = /[\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
 
 /** One line of the screen, as pieces of text that share a look. */
 function line(term, y, theme) {
@@ -15,11 +17,13 @@ function line(term, y, theme) {
   const whole = row.translateToString(true);
   if (/^\s*([─━═╌-])\1{20,}\s*$/.test(whole)) { el.className = 'rule'; return el; } // drawn for another width
   const at = b.cursorY === y ? b.cursorX : -1;
-  const end = Math.max([...whole].length ? row.translateToString(true).length : 0, at + 1);
   const c = b.getNullCell();
+  // Counted in cells, as some characters take two.
+  let end = term.cols;
+  while (end > at + 1 && row.getCell(end - 1, c) && !c.getChars().trim() && c.getWidth() && c.isBgDefault() && !c.isInverse()) end -= 1;
   let last = '';
   let run = null;
-  for (let x = 0; x < Math.min(term.cols, end); x += 1) {
+  for (let x = 0; x < end; x += 1) {
     if (!row.getCell(x, c)) break;
     if (!c.getWidth()) continue;
     const colour = (named, rgb, n, none) => (named ? palette(theme, n) : rgb ? hex(n) : none);
@@ -34,7 +38,7 @@ function line(term, y, theme) {
       el.append(run);
       last = look;
     }
-    run.textContent += c.getChars() || ' ';
+    run.textContent += c.getChars().replace(HIDDEN, '\ufffd') || ' ';
   }
   return el;
 }
@@ -44,7 +48,13 @@ export function createPeek(body, { onBack, label }) {
   const { term } = body;
   const el = h('div', { className: 'peek', tabIndex: 0, ariaLabel: label });
   el.setAttribute('role', 'textbox');
-  const born = performance.now();
+  let still = performance.now();
+  let ready = false;
+  const settled = () => {
+    ready ||= performance.now() - still > SETTLE;
+    still = performance.now();
+    return ready;
+  };
   let soon = 0;
 
   function draw() {
@@ -62,7 +72,7 @@ export function createPeek(body, { onBack, label }) {
     if (low) el.scrollTop = el.scrollHeight;
   }
   const watch = term.onWriteParsed(() => { soon ||= requestAnimationFrame(draw); });
-  const send = (data) => { if (performance.now() - born > SETTLE) term.input(data, true); };
+  const send = (data) => { if (settled()) term.input(data, true); };
 
   el.addEventListener('keydown', (e) => {
     if (e.metaKey || e.isComposing) return;
@@ -76,12 +86,12 @@ export function createPeek(body, { onBack, label }) {
     if (data === null) return;
     e.preventDefault();
     e.stopPropagation();
-    if (e.key === 'Enter' && e.repeat) return;
+    if (e.key === 'Enter' && e.repeat) { still = performance.now(); return; }
     send(data);
   });
   el.addEventListener('paste', (e) => {
     e.preventDefault();
-    if (performance.now() - born > SETTLE) term.paste(e.clipboardData.getData('text/plain'));
+    if (settled()) term.paste(e.clipboardData.getData('text/plain'));
   });
 
   draw();

@@ -57,7 +57,7 @@ test('apps: waiting tile, approval, sandbox, agent state, drawer, deletion', asy
   // One icon holds every app by name; deleting takes two presses and leaves nothing on disk.
   const files = () => fs.readdirSync(path.join(data, 'apps'));
   const approvals = () => JSON.parse(fs.readFileSync(path.join(data, 'approvals.json'), 'utf8'));
-  await call('create_ion_app', { title: 'Tide clock', html: '<p>tide', glyph: 'M3 12h18M12 3v18' });
+  const tide = await call('create_ion_app', { title: 'Tide clock', html: '<p>tide', glyph: 'M3 12h18M12 3v18' });
   await call('create_ion_app', { title: 'Build watcher', html: '<p>build' });
   await call('close_ion_app', { id: made.id });
   await until('put away', async () => await w.locator('.tile').count() === 3);
@@ -80,6 +80,9 @@ test('apps: waiting tile, approval, sandbox, agent state, drawer, deletion', asy
   await probe.locator('.x').click();
   await wait(300); await snap('drawer-armed');
   assert.equal(files().length, 3, 'one press deletes nothing');
+  // An agent changing an app meanwhile does not undo the first press.
+  await call('update_ion_app', { id: tide.id, html: '<p>tide, again' });
+  await wait(200);
   await probe.locator('.x').click();
   await until('deleted', () => files().length === 2);
   assert.ok(!files().some((f) => f === made.id));
