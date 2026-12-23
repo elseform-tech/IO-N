@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { isHost, request } = require('./net.js');
+const { why } = require('./trouble.js');
 
 const CSP = [
   'sandbox allow-scripts', "default-src 'none'", "script-src 'unsafe-inline'", "style-src 'unsafe-inline'",
@@ -31,8 +32,13 @@ const bridge = (pass) => `<script>(() => {
     latest[feedId] = [data, error];
     (subs[feedId] || []).forEach((cb) => cb(data, error));
   });
-  addEventListener('error', (e) => post({ type: 'error', message: e.message + ' (line ' + e.lineno + ')' }));
-  addEventListener('unhandledrejection', (e) => post({ type: 'error', message: String(e.reason) }));
+  const wrong = (message) => {
+    post({ type: 'error', message });
+    // Whether anything was drawn is known only once the page has had time to.
+    setTimeout(() => { const b = document.body; if (!b || (!b.innerText.trim() && !b.querySelector('canvas,svg,img,video,input,button'))) post({ type: 'blank' }); }, 400);
+  };
+  addEventListener('error', (e) => wrong(e.message + ' (line ' + e.lineno + ')'));
+  addEventListener('unhandledrejection', (e) => wrong(String(e.reason)));
   addEventListener('focus', () => post({ type: 'focus' }));
   const ask = (what, params) => new Promise((resolve, reject) => { asked.set(++count, { resolve, reject }); post({ type: 'ask', n: count, pass, what, params }); });
   window.ion = {
@@ -45,6 +51,7 @@ const bridge = (pass) => `<script>(() => {
     },
     save: (name, value) => ask('save', { name: String(name), value: JSON.stringify(value) }),
     load: async (name) => { const v = await ask('load', { name: String(name) }); return v == null ? undefined : JSON.parse(v); },
+    trouble(text) { post({ type: 'trouble', text: text ? String(text) : null }); },
     openLink(url) { post({ type: 'link', url: String(url) }); },
   };
   post({ type: 'ready' });
@@ -350,7 +357,7 @@ class Apps {
           const error = err ? (stderr || err.message).trim().slice(0, 2000) : null;
           if (!err) { try { data = JSON.parse(stdout); } catch { data = stdout; } }
           p.status[feed.id] = { ok: !err, at: new Date().toISOString(), error, sample: stdout.slice(0, 500) };
-          this.send('feed', { appId: a.id, project: p.project, feedId: feed.id, data, error });
+          this.send('feed', { appId: a.id, project: p.project, feedId: feed.id, data, error, why: err ? why(err, stdout, stderr, feed.command, p.dir) : null });
         });
       };
       tick();

@@ -151,6 +151,31 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 .gate .acts svg { width: 18px; height: 18px; }
 .gate .run svg { fill: currentColor; }
 
+/* ---------- when an app cannot show what it is for ---------- */
+.notice { position: absolute; background: var(--surface); }
+.notice p { margin: 0; overflow-wrap: anywhere; }
+.notice small { font-size: 12px; color: var(--dim); overflow-wrap: anywhere; user-select: text; }
+.notice.whole { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 10px; padding: 24px; overflow: auto; text-align: center; transition: opacity .35s .35s; }
+.notice.whole p { max-width: 32ch; font-size: 15px; }
+.notice.whole small { max-width: 56ch; }
+.broken { position: relative; width: 104px; height: 104px; margin-bottom: 22px; flex: none; color: var(--dim); }
+.broken svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke-width: 1; overflow: visible; }
+.broken .top { clip-path: polygon(-20% -20%, 120% -20%, 120% 44%, 72% 50%, 57% 39%, 40% 57%, 22% 46%, -20% 55%); }
+.broken .low { clip-path: polygon(-20% 55%, 22% 46%, 40% 57%, 57% 39%, 72% 50%, 120% 44%, 120% 120%, -20% 120%); transform: translate(5px, 11px) rotate(8deg); animation: give 1s .3s var(--settle) backwards; }
+.broken .crack { color: var(--ember); stroke-width: .55; stroke-dasharray: 30; animation: crack .45s ease-out backwards; }
+@keyframes give { from { transform: none; } }
+@keyframes crack { from { stroke-dashoffset: 30; } to { stroke-dashoffset: 0; } }
+.notice.mended { opacity: 0; pointer-events: none; }
+.notice.mended .low { animation: none; transform: none; transition: transform .35s var(--settle); }
+.notice.mended .crack { opacity: 0; transition: opacity .25s; }
+.notice.line { left: 0; right: 0; bottom: 0; height: 34px; padding: 0 6px 0 14px; display: flex; align-items: center; gap: 10px; font-size: 12px; animation: rise .35s var(--glide); }
+.notice.line::before { content: ""; width: 14px; height: 7px; flex: none; background: var(--ember); clip-path: polygon(0 60%, 30% 0, 55% 65%, 100% 0, 100% 30%, 55% 100%, 30% 35%, 0 90%); }
+.notice.line p { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notice.line button { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; color: var(--dim); }
+.notice.line button:hover { color: var(--ink); background: var(--raised); }
+.tile iframe.short { height: calc(100% - 34px); }
+@keyframes rise { from { transform: translateY(100%); } }
+
 /* ---------- the space an app will fill ---------- */
 .waiting { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; overflow: hidden; }
 .waiting p { margin: 0; max-width: 34ch; text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; flex: none; }
