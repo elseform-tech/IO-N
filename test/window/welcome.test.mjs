@@ -22,9 +22,32 @@ case "$1" in --version) echo 2.1.9 ;; auth) [ -f ${bin}/signed ] && echo '{"logg
   const { app, w, errors, snap } = await launch({ env: { ION_AGENTS: list, ION_DIR: '' }, expect: '#welcome .one' });
   t.after(() => app.close());
   assert.equal(await w.locator('.tile').count(), 0, 'there is no default project');
-  assert.deepEqual(await w.locator('.one').allInnerTexts().then((all) => all.map((x) => x.replace(/\s*\n\s*/g, ', '))), ['Claude Code, Not installed', 'Codex, Not installed', 'Terminal, No agent']);
-  assert.match(await w.locator('.need p').textContent(), /no coding agent on this computer yet.*installs Claude Code.*Claude account/);
+  assert.deepEqual(await w.locator('.one').allInnerTexts().then((all) => all.map((x) => x.replace(/\s*\n\s*/g, ', '))), ['Claude Code, Not installed', 'Codex, Not installed', 'Terminal']);
+  // With no agent there is one thing to do, and nothing else to read.
+  assert.equal(await w.locator('.need .run').textContent(), 'Install Claude Code');
+  assert.match(await w.locator('.need code').textContent(), /^echo fetching/);
+  assert.equal(await w.locator('.need p').count(), 0);
+  for (const later of ['.tour', '.where']) assert.equal(await w.locator(later).isVisible(), false, later);
   await wait(600); await snap('welcome');
+
+  await w.locator('.one').filter({ hasText: 'Codex' }).click();
+  assert.equal(await w.locator('.need code').textContent(), 'echo no network; exit 7');
+  await w.click('.need .run');
+  await until('failure is offered again', () => w.locator('.need .run').filter({ hasText: 'Try again' }).count());
+  await snap('welcome-failed');
+  await w.click('.need .run');
+
+  await w.locator('.one').filter({ hasText: 'Claude Code' }).click();
+  await wait(300); await snap('welcome-install');
+  await w.click('.need .run');
+  await wait(900); await snap('welcome-installing');
+  assert.match(await w.locator('.need code').textContent(), /^echo fetching/, 'the command stays in sight while it runs');
+  await until('installed', async () => await w.locator('.need .run').textContent({ timeout: 15000 }) === 'Continue', 15000);
+  assert.equal(await w.locator('.need .term').count(), 1, 'what it said stays until it has been read');
+  await snap('welcome-installed');
+  await w.click('.need .run');
+  assert.equal(await w.locator('.need .term').count(), 0);
+  assert.equal(await w.locator('.pick').isVisible(), true);
 
   // The small Ion plays by itself, says what this agent needs to hear, and moves on when a part is pressed.
   const typed = () => w.locator('.l-said span').first().textContent({ timeout: 6000 });
@@ -32,6 +55,7 @@ case "$1" in --version) echo 2.1.9 ;; auth) [ -f ${bin}/signed ] && echo '{"logg
   await until('a place is kept', () => w.locator('.t-screen .waiting').count());
   await until('the app lands', () => w.locator('.t-screen .tide').count(), 9000);
   assert.equal(await w.locator('.likeness.claude .mascot').count(), 1, 'it looks like Claude Code');
+  await snap('welcome-tour');
   await w.locator('.one').filter({ hasText: 'Codex' }).click();
   await until('it looks like Codex', () => w.locator('.likeness.codex').count());
   await until('codex is asked with @Ion', async () => await typed() === '@Ion a tide clock');
@@ -43,24 +67,10 @@ case "$1" in --version) echo 2.1.9 ;; auth) [ -f ${bin}/signed ] && echo '{"logg
   await until('answered', async () => !(await w.locator('.t-top .face.asking').count()));
   assert.equal(await w.locator('.t-top span').textContent(), 'greenhouse', 'without leaving the project');
   assert.equal(await w.locator('.t-parts .on').count(), 1);
-
-  await w.locator('.one').filter({ hasText: 'Codex' }).click();
-  assert.equal(await w.locator('.need code').textContent(), 'echo no network; exit 7');
-  assert.equal(await w.locator('.pick').isDisabled(), true);
-  await w.click('.need .run');
-  await until('failure is offered again', () => w.locator('.need .run').filter({ hasText: 'Try again' }).count());
-  await snap('welcome-failed');
-  await w.click('.need .run');
-
   await w.locator('.one').filter({ hasText: 'Claude Code' }).click();
-  await wait(300); await snap('welcome-install');
-  await w.click('.need .run');
-  await wait(900); await snap('welcome-installing');
-  await until('installed', async () => !(await w.locator('.one.on.missing').count()) && !(await w.locator('.need .term').count()), 15000);
-  assert.equal(await w.locator('.pick').isDisabled(), false);
 
   // Installed is not yet usable: signing in is the next step, and can be put off.
-  await until('asked to sign in', async () => /Sign in with your Claude account/.test(await w.locator('.need p').textContent()));
+  await until('asked to sign in', async () => await w.locator('.need .run').textContent() === 'Sign in');
   assert.match(await w.locator('.one.on').innerText(), /Not signed in/);
   await snap('welcome-signin');
   await w.click('.need .run');
@@ -68,7 +78,8 @@ case "$1" in --version) echo 2.1.9 ;; auth) [ -f ${bin}/signed ] && echo '{"logg
   await until('put off', () => w.locator('.need .run').filter({ hasText: 'Sign in' }).count());
   assert.equal(fs.existsSync(path.join(bin, 'signed')), false);
   await w.click('.need .run');
-  await until('ready', async () => (await w.locator('.need p').textContent()) === 'Claude Code is ready to use.', 12000);
+  await until('ready', async () => await w.locator('.need').isHidden() && await w.locator('.pick').isVisible(), 12000);
+  await snap('welcome-ready');
   assert.match(await w.locator('.one.on').innerText(), /2\.1\.9/);
 
   await w.locator('.one').filter({ hasText: 'Terminal' }).click();
@@ -82,7 +93,11 @@ case "$1" in --version) echo 2.1.9 ;; auth) [ -f ${bin}/signed ] && echo '{"logg
 });
 
 test('getting started holds still for those who ask for less motion', async (t) => {
-  const { app, w, errors } = await launch({ env: { ION_DIR: '' }, expect: '#welcome .one' });
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ionbin-'));
+  const list = path.join(bin, 'agents.json');
+  fs.writeFileSync(path.join(bin, 'claude'), '#!/bin/sh\necho 2.1.9\n', { mode: 0o755 });
+  fs.writeFileSync(list, JSON.stringify({ claude: { name: 'Claude Code', install: 'true' } }));
+  const { app, w, errors } = await launch({ env: { ION_AGENTS: list, ION_DIR: '' }, expect: '#welcome .one' });
   t.after(() => app.close());
   await w.emulateMedia({ reducedMotion: 'reduce' });
   await w.reload();

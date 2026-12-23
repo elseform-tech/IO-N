@@ -29,7 +29,7 @@ const AGENTS = {
     plugin: { id: 'ion@ion', version: '1.0.0', files: 'codex', list: ['plugin', 'list', '--json'], add: [['plugin', 'marketplace', 'add', '{files}'], ['plugin', 'add', 'ion@ion']] },
     slash: 'space', // it refuses commands it does not know, so Ion sends /ion with a space before it
     interrupts: true, // it reports being interrupted; for the others Ion has to work it out
-    note: 'The first time, it asks whether to trust Ion’s hooks. They tell Ion when it is working or needs you.',
+    note: 'Codex asks once to trust Ion’s hooks. They tell Ion when it needs you.',
   },
 };
 /** The part the window needs. */
