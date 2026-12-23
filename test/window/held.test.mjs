@@ -4,10 +4,11 @@ import path from 'node:path';
 import test from 'node:test';
 import { folder, launch, tileSocket, until, wait } from './helper.mjs';
 
-for (const [how, wakeUp] of [
-  ['opening the app', async ({ call }, id) => call('open_ion_app', { id })],
-  ['leaving out its tile', async ({ anonymous }, id) => anonymous('open_ion_app', { id })],
-  ['closing the last tile', async ({ call }, id, w) => { await call('list_ion_apps', {}); await w.keyboard.type('exit\n'); }],
+// `wakes`: whether the project itself was woken by the agent. Otherwise the app only opened, held, where the agent is.
+for (const [how, wakeUp, wakes] of [
+  ['opening the app', async ({ call }, id) => call('open_ion_app', { id }), false],
+  ['leaving out its tile', async ({ anonymous }, id) => anonymous('open_ion_app', { id }), false],
+  ['closing the last tile', async ({ call }, id, w) => { await call('list_ion_apps', {}); await w.keyboard.type('exit\n'); }, true],
 ]) test(`an agent cannot start approved commands by waking a project: ${how}`, async (t) => {
   const [one, two] = ['harbour', 'lantern'].map(folder);
   const ran = () => { try { return fs.readFileSync(path.join(one, 'ran'), 'utf8').length; } catch { return 0; } };
@@ -29,12 +30,18 @@ for (const [how, wakeUp] of [
   await wakeUp(await tileSocket(w, two), made.id, w);
   await wait(1500);
   assert.equal(ran(), 1);
+  if (!wakes) {
+    await w.locator('.board:not([hidden]) .gate .run').waitFor();
+    assert.equal(fs.existsSync(path.join(two, 'ran')), false, 'nor in the folder it was opened in');
+  }
   await w.keyboard.press('Control+u');
   await app.evaluate(({ BrowserWindow }, dir) => BrowserWindow.getAllWindows()[0].webContents.send('project', { dir }), one);
   await until('back', async () => await w.locator('#where').textContent() === 'harbour');
   await wait(800);
-  assert.equal(ran(), 1, 'visiting the project does not lift it either');
-  await w.click('.gate .run');
+  if (wakes) {
+    assert.equal(ran(), 1, 'visiting the project does not lift it either');
+    await w.click('.board:not([hidden]) .gate .run');
+  }
   await until('the user can', () => ran() === 2);
   assert.deepEqual(errors, []);
 });

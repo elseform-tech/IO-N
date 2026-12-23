@@ -184,10 +184,18 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 .app:hover .x, .app:focus-within .x, .card.front:hover .x { opacity: 1; }
 .card:not(.front) .x { visibility: hidden; }
 .app .x:hover, .card .x:hover { color: var(--ink); background: var(--faint); }
-.armed .x, .armed .x:hover { opacity: 1; background: var(--ember); color: var(--gutter); transform: scale(1.14); }
+.armed .x:not(.back), .armed .x:not(.back):hover { opacity: 1; background: var(--ember); color: var(--gutter); transform: scale(1.14); }
 .app.armed .face-of { color: var(--ember); }
 .app.armed .face-of svg { animation: shiver .16s linear infinite; }
 .app.armed .face-of span, .card.armed strong { color: var(--ember); }
+.app .back { right: auto; left: 5px; }
+.app.armed .back { visibility: hidden; }
+.app .face-of small { margin-top: -8px; max-width: 100%; font-size: 11px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.version { width: 100%; padding: 12px; display: grid; grid-template-columns: 22px 1fr auto; gap: 14px; align-items: center; text-align: left; border-radius: 10px; color: var(--dim); }
+.version span { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.version time { font-variant-numeric: tabular-nums; }
+.version:hover, .version:focus-visible { background: var(--surface); color: var(--light); }
+.version.now svg:first-child { color: var(--light); }
 #drawer .typed { margin: 0 4px 12px; color: var(--light); }
 #drawer .none { margin: 26px 0; text-align: center; color: var(--dim); }
 

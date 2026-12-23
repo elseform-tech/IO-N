@@ -22,6 +22,7 @@ export class AppTile {
 
   show(app) {
     this.id = app.id;
+    this.project = app.project;
     // It starts again once it is allowed: what it asked for before then was refused.
     const allowed = app.approved && this.gate;
     if (this.version !== app.version || allowed) {
@@ -60,7 +61,7 @@ export class AppTile {
     run.onclick = () => {
       const missing = [...fields.values()].find((f) => f.required && !f.value.trim());
       if (missing) { missing.focus(); return; }
-      host.call('app:approve', { id: app.id, hash: app.hash, keys: Object.fromEntries([...fields].map(([k, f]) => [k, f.value])) });
+      host.call('app:approve', { id: app.id, project: app.project, hash: app.hash, keys: Object.fromEntries([...fields].map(([k, f]) => [k, f.value])) });
     };
     no.onclick = this.onClose;
     return h('div', { className: 'gate' },
@@ -78,10 +79,10 @@ export class AppTile {
 
   message(m) {
     if (m.type === 'ready') Object.values(this.latest).forEach((x) => this.post(x));
-    if (m.type === 'error') host.call('app:error', { id: this.id, message: m.message });
+    if (m.type === 'error') host.call('app:error', { id: this.id, project: this.project, message: m.message });
     if (m.type === 'ask' && !this.gate) { // before it is allowed its questions go unanswered; it starts again after
       const { starts } = this;
-      host.call('app:ask', { id: this.id, pass: m.pass, what: m.what, params: m.params }).then((said) => { if (starts === this.starts) this.frame.contentWindow?.postMessage({ type: 'answer', n: m.n, pass: m.pass, ...said }, '*'); });
+      host.call('app:ask', { id: this.id, project: this.project, pass: m.pass, what: m.what, params: m.params }).then((said) => { if (starts === this.starts) this.frame.contentWindow?.postMessage({ type: 'answer', n: m.n, pass: m.pass, ...said }, '*'); });
     }
     if (m.type === 'link') host.call('app:link', { id: this.id, url: m.url });
   }

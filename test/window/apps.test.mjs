@@ -77,13 +77,13 @@ test('apps: waiting tile, approval, sandbox, agent state, drawer, deletion', asy
   await w.click('#apps');
   const probe = w.locator('#drawer .app').filter({ has: w.locator('[aria-label="Probe"]') });
   await probe.hover();
-  await probe.locator('.x').click();
+  await probe.locator('.x:not(.back)').click();
   await wait(300); await snap('drawer-armed');
   assert.equal(files().length, 3, 'one press deletes nothing');
   // An agent changing an app meanwhile does not undo the first press.
   await call('update_ion_app', { id: tide.id, html: '<p>tide, again' });
   await wait(200);
-  await probe.locator('.x').click();
+  await probe.locator('.x:not(.back)').click();
   await until('deleted', () => files().length === 2);
   assert.ok(!files().some((f) => f === made.id));
   assert.equal(fs.existsSync(path.join(data, 'trash')), false);

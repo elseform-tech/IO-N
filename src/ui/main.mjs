@@ -21,7 +21,10 @@ const GAP = 8;
 let boards = []; // { id, dir, name, place, hue, el, tree, focus, zoom, asleep }, the latest used first
 let now = null;
 const tiles = new Map(); // id -> { id, kind: 'term' | 'app' | 'forming', board, el, edge, body, dir, hue, state }
-const apps = new Map(); // every app, open or put away
+const apps = new Map(); // every app, open or put away. Its tile in a project is named after both
+const seatOf = (id, b) => `${id}@${b.id}`;
+const appOf = (tile) => apps.get(tile.split('@')[0]);
+const boardOf = (project) => boards.find((b) => b.dir === project);
 let stored = {}; // terminals from last time, for projects not visited yet
 let agent = 'claude';
 let picked = false; // whether that was the user's choice
@@ -173,6 +176,9 @@ function fillTerm(t, { agent: who, session }) {
 }
 
 function fillApp(t, app) {
+  t.dir = app.dir;
+  t.hue = hueOf(app.dir);
+  t.el.style.setProperty('--h', t.hue);
   t.body = new AppTile({ el: t.fill, app, hue: t.hue, home, onClose: () => closeTile(t.id, 'user') });
 }
 
@@ -216,26 +222,32 @@ function endForming(origin) {
   dropTile(t.id);
 }
 
+/** An app has something to show in one project. */
 function showApp({ app, origin, by = 'agent' }) {
   apps.set(app.id, app);
-  const sleeping = boards.find((b) => b.asleep && L.ids(b.tree).includes(app.id));
-  if (sleeping) wake(sleeping, by);
-  const there = tiles.get(app.id);
   const seed = tiles.get(`f-${origin}`);
-  const b = there?.board ?? tiles.get(origin)?.board ?? now;
+  const b = tiles.get(origin)?.board ?? boardOf(app.project);
+  if (!b) { drawer.refresh(); return; }
+  if (b.asleep) wake(b, by);
+  const id = seatOf(app.id, b);
+  const there = tiles.get(id);
   if (there) {
-    there.body?.show(app);
+    if (there.body) there.body.show(app);
+    else {
+      fillApp(there, app);
+      if (b === now && b.focus === id) setFocus(id);
+    }
     if (seed) endForming(origin);
   } else if (seed && !seed.landing) {
     // The waiting tile becomes the app: particles draw its icon, then it appears.
     seed.landing = true;
     host.call('term:formed', { id: origin });
     tiles.delete(seed.id);
-    b.tree = L.replace(b.tree, seed.id, { id: app.id });
+    b.tree = L.replace(b.tree, seed.id, { id });
     const particles = seed.body;
     const el = seed.el;
     el.remove();
-    const t = makeTile(b, app.id, 'app', app.dir);
+    const t = makeTile(b, id, 'app', app.dir);
     t.el.classList.remove('born');
     t.el.style.cssText += el.style.cssText;
     t.el.style.setProperty('--h', t.hue);
@@ -249,18 +261,18 @@ function showApp({ app, origin, by = 'agent' }) {
         t.fill.style.opacity = 1;
       });
     } else particles.end(); // nobody is watching
-    if (b.focus === seed.id) b.focus = app.id;
-    if (b.zoom === seed.id) b.zoom = app.id;
+    if (b.focus === seed.id) b.focus = id;
+    if (b.zoom === seed.id) b.zoom = id;
     draw(b);
     face.feel('glad');
   } else if (b) {
     const { tiles: rects } = measure(b);
     const at = L.hostFor(rects, isApp, origin ?? b.focus);
-    const t = makeTile(b, app.id, 'app', app.dir);
-    join(b, app.id, at, at && L.sideFor(rects.get(at)));
+    const t = makeTile(b, id, 'app', app.dir);
+    join(b, id, at, at && L.sideFor(rects.get(at)));
     fillApp(t, app);
     draw(b);
-    if (!origin) setFocus(app.id);
+    if (!origin) setFocus(id);
   }
   drawer.refresh();
   keep();
@@ -287,11 +299,8 @@ function dropTile(id, by = 'agent') {
 
 function letGo(t) {
   if (t.kind === 'forming') { t.body.end(); return; }
-  t.body.dispose();
-  if (t.kind === 'app') {
-    host.call('app:close', { id: t.id });
-    if (apps.has(t.id)) apps.get(t.id).open = false;
-  }
+  t.body?.dispose();
+  if (t.kind === 'app') host.call('app:close', { id: t.id.split('@')[0], project: t.board.dir });
 }
 
 function closeTile(id, by = 'agent') {
@@ -303,13 +312,13 @@ function closeTile(id, by = 'agent') {
   drawer.refresh();
 }
 
-/** Takes an app off whichever board has it, including one not visited yet. */
-function putAway(id) {
+/** Takes an app off a project, including one not visited yet. */
+function putAway(app, b) {
+  const id = seatOf(app, b);
   if (tiles.has(id)) { closeTile(id); return; }
-  for (const b of boards.filter((x) => x.asleep)) {
-    b.tree = L.remove(b.tree, id);
-    if (!b.tree) closeBoard(b, 'agent');
-  }
+  if (!b.asleep || !L.ids(b.tree).includes(id)) return;
+  b.tree = L.remove(b.tree, id);
+  if (!b.tree) closeBoard(b, 'agent');
   keep();
 }
 
@@ -325,13 +334,13 @@ function makeBoard({ id = `p-${crypto.randomUUID().slice(0, 8)}`, made = Date.no
 function wake(b, by = 'agent') {
   b.asleep = false;
   for (const id of L.ids(b.tree)) {
-    const app = apps.get(id);
-    const t = makeTile(b, id, app ? 'app' : 'term', app ? app.dir : stored[id].dir);
+    const app = appOf(id); // filled once Ion says how it stands in this project
+    const t = makeTile(b, id, app ? 'app' : 'term', app ? b.dir : stored[id].dir);
     t.el.classList.remove('born');
-    if (app) fillApp(t, app); else fillTerm(t, stored[id]);
+    if (!app) fillTerm(t, stored[id]);
   }
   draw(b, { still: true });
-  for (const id of L.ids(b.tree)) if (apps.has(id)) host.call('app:open', { id, by: by === 'agent' ? 'agent' : 'restore' });
+  for (const id of L.ids(b.tree)) if (appOf(id)) host.call('app:open', { id: appOf(id).id, project: b.dir, by: by === 'agent' ? 'agent' : 'restore' });
   if (!tiles.has(b.focus)) [b.focus] = L.ids(b.tree);
 }
 
@@ -440,8 +449,8 @@ $('brand').onclick = () => { if (now && !welcome) inbox.open(); else face.feel('
 /** What a preview needs to know about a tile, whether or not its project has been visited yet. */
 function describe(id, b = now) {
   const t = tiles.get(id);
-  const app = apps.get(id);
-  const dir = t?.dir ?? app?.dir ?? stored[id]?.dir ?? b.dir;
+  const app = appOf(id);
+  const dir = t?.dir ?? stored[id]?.dir ?? b.dir;
   const who = t ? t.agent : stored[id]?.agent;
   const glyph = app ? glyphOf(app) : ICON[who ?? 'shell'];
   return { on: b.focus === id, state: t?.state, hue: t?.hue ?? hueOf(dir), name: app?.title ?? `${AGENT[who ?? 'shell']} ${dir}`, tile: t ? Object.assign(t, { glyph }) : { kind: 'asleep', glyph } };
@@ -456,13 +465,15 @@ const map = createMap($('map'), {
 
 const drawer = createDrawer($('drawer'), {
   ask: () => known.find((a) => a.id === agent)?.ask ?? '/ion',
-  list: () => [...apps.values()].map((a) => ({ ...a, shown: boards.some((b) => L.ids(b.tree).includes(a.id)) })),
-  open(id) {
-    const b = boards.find((x) => L.ids(x.tree).includes(id));
-    if (!b) { host.call('app:open', { id, by: 'user' }); return; }
-    if (b !== now) show(b);
-    setFocus(id);
+  list: () => [...apps.values()].map((a) => ({ ...a, shown: !!now && L.ids(now.tree).includes(seatOf(a.id, now)) })),
+  // It opens in the project on show, unless it is about another one.
+  async open(id) {
+    const app = apps.get(id);
+    if (app.only && app.home !== now.dir && await host.call('isdir', { dir: app.home })) openProject(app.home);
+    if (tiles.has(seatOf(id, now))) setFocus(seatOf(id, now)); else host.call('app:open', { id, project: now.dir, by: 'user' });
   },
+  versions: (id) => host.call('app:versions', { id }),
+  revert: (id, n) => host.call('app:revert', { id, n }),
   remove: (id) => host.call('app:delete', { id }),
   onArm: (armed) => { if (armed) face.feel('worried', 4000); else face.feel(null, 0); },
   onClose() { if (now) setFocus(now.focus); },
@@ -611,16 +622,18 @@ host.on('agent', ({ id, agent: who, state, forming, ask, note }) => {
 host.on('term:data', ({ id, data }) => { if (tiles.has(id)) tiles.get(id).body?.write(data); else welcome?.write(id, data); });
 host.on('term:exit', ({ id, code }) => { if (tiles.has(id)) closeTile(id); else welcome?.ended(id, code); });
 host.on('app:show', showApp);
-host.on('app:hide', ({ id }) => putAway(id));
-host.on('app:gone', ({ id }) => { apps.delete(id); putAway(id); drawer.refresh(); });
+host.on('app:face', ({ app }) => { apps.set(app.id, { ...apps.get(app.id), ...app }); map.redraw(); drawer.refresh(); });
+host.on('app:hide', ({ id, project }) => { const b = boardOf(project); if (b) putAway(id, b); });
+host.on('app:gone', ({ id }) => { for (const b of [...boards]) putAway(id, b); apps.delete(id); drawer.refresh(); });
 host.on('feed', (msg) => {
-  const t = tiles.get(msg.appId);
+  const b = boardOf(msg.project);
+  const t = b && tiles.get(seatOf(msg.appId, b));
   t?.body?.feed(msg);
   if (t?.board === now && now && performance.now() - lastPhoto > 8000) { lastPhoto = performance.now(); photograph(400); }
 });
 
 addEventListener('message', (e) => {
-  const t = [...tiles.values()].find((x) => x.kind === 'app' && x.body.frame.contentWindow === e.source);
+  const t = [...tiles.values()].find((x) => x.kind === 'app' && x.body?.frame.contentWindow === e.source);
   if (!t || !e.data) return;
   if (e.data.type === 'focus') { if (now?.focus !== t.id) setFocus(t.id, { grab: false }); } else t.body.message(e.data);
 });
@@ -644,7 +657,7 @@ start.apps.forEach((a) => apps.set(a.id, a));
 setAgent(start.agent);
 for (const [i, p] of start.projects.entries()) {
   let { tree } = p;
-  for (const id of L.ids(tree)) if (!(stored[id] || apps.has(id))) tree = L.remove(tree, id);
+  for (const id of L.ids(tree)) if (!(stored[id] || appOf(id))) tree = L.remove(tree, id);
   if (tree) boards.push(makeBoard({ made: i, ...p, tree }));
 }
 if (start.first) openProject(start.first.dir, start.first.agent);
