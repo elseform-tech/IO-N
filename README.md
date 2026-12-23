@@ -9,6 +9,12 @@ A quiet tiling workspace for coding agents. Type `/ion` and what you want to see
     npm test         # tiling, and when to make room for an app
     npm run test:app # drives real windows, side by side
 
+To open a folder from any terminal, as in `ion .`, link the command that comes with Ion:
+
+    mkdir -p ~/.local/bin && ln -s /Applications/Ion.app/Contents/Resources/app/src/shell/ion ~/.local/bin/ion
+
+`~/.local/bin` has to be on your `PATH`. From source, link `src/shell/ion` instead.
+
 ## How it behaves
 
 - There is no default project. The first screen asks who builds (Claude Code, Codex or a plain terminal) and where, beside a small Ion that shows how it works. With no agent on the computer, it only helps to install one: the agent's official command is shown, runs when you press the button, and what it says stays on screen until you continue. Signing in works the same way.

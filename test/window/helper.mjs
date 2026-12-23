@@ -1,5 +1,6 @@
 // Drives a real Ion window with a shell and a pretend agent. Needs a display.
 // Every launch has its own data folder, so the files here can run side by side.
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -26,10 +27,10 @@ export const folder = (name) => { const d = path.join(fs.mkdtempSync(path.join(o
 const nobody = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ionbin-')), 'agents.json');
 fs.writeFileSync(nobody, JSON.stringify({ claude: { name: 'Claude Code', install: 'true' }, codex: { name: 'Codex', install: 'true' } }));
 
-export async function launch({ data = fs.mkdtempSync(path.join(os.tmpdir(), 'iontest-')), env = {}, expect = '.tile' } = {}) {
+export async function launch({ data = fs.mkdtempSync(path.join(os.tmpdir(), 'iontest-')), env = {}, args = [], expect = '.tile' } = {}) {
   // Projects opened by a test get a plain terminal, not a real agent.
   if (expect === '.tile' && !fs.existsSync(path.join(data, 'state.json'))) fs.writeFileSync(path.join(data, 'state.json'), '{"agent":"shell"}');
-  const app = await _electron.launch({ executablePath: electronPath, args: packaged ? [] : [root], env: { ...process.env, ION_DATA: data, ION_FIRST_TILE: 'shell', ION_BACKGROUND: '1', ION_AGENTS: nobody, ...env } });
+  const app = await _electron.launch({ executablePath: electronPath, args: [...(packaged ? [] : [root]), ...args], env: { ...process.env, ION_DATA: data, ION_FIRST_TILE: 'shell', ION_BACKGROUND: '1', ION_AGENTS: nobody, ...env } });
   const w = await app.firstWindow();
   w.setDefaultTimeout(5000);
   const errors = [];
@@ -65,6 +66,9 @@ export async function launch({ data = fs.mkdtempSync(path.join(os.tmpdir(), 'ion
   };
   return { app, w, errors, snap, data, ctrl, front };
 }
+
+/** Starts Ion again beside one that runs, as the ion command does. Resolves when it has passed on what it was given. */
+export const again = (data, ...args) => new Promise((done) => { execFile(electronPath, [...(packaged ? [] : [root]), ...args], { env: { ...process.env, ION_DATA: data, ION_BACKGROUND: '1' } }, done); });
 
 /** Speaks to Ion's private socket the way a tile's hooks and tools do. */
 export async function tileSocket(w, dir) {

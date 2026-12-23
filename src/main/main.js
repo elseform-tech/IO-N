@@ -10,7 +10,7 @@ const { openKeys } = require('./keys.js');
 const { about, log, logFile, openLog } = require('./log.js');
 const { buildMenu } = require('./menu.js');
 const { openState } = require('./state.js');
-const { Terminals, isDir, pickShell } = require('./terminals.js');
+const { folderIn, Terminals, isDir, pickShell } = require('./terminals.js');
 const { openWindow, serveUI } = require('./window.js');
 
 const mac = process.platform === 'darwin';
@@ -23,7 +23,15 @@ const background = !!process.env.ION_BACKGROUND;
 if (background && mac) app.setActivationPolicy('accessory');
 if (background) app.commandLine.appendSwitch('use-mock-keychain'); // tests leave the real one alone
 if (!app.requestSingleInstanceLock()) app.exit(0);
-app.on('second-instance', () => { win?.show(); win?.focus(); });
+let wanted = folderIn(process.argv); // until the window can be told
+let listening = false;
+app.on('second-instance', (_event, argv) => {
+  const dir = folderIn(argv);
+  if (dir && listening) send('project', { dir }); else wanted = dir ?? wanted;
+  if (background) return;
+  win?.show();
+  win?.focus();
+});
 
 const dataDir = app.getPath('userData');
 openLog(dataDir);
@@ -86,7 +94,7 @@ function refreshMenu() {
   Menu.setApplicationMenu(buildMenu({ names, send, openFolder, showLog: () => shell.showItemInFolder(logFile()) }));
 }
 
-answerCalls({ win: () => win, send, store, agents, apps, terminals, background, refreshMenu, pickFolder });
+answerCalls({ win: () => win, send, store, agents, apps, terminals, background, refreshMenu, pickFolder, asked: () => { listening = true; return wanted; } });
 
 // ---------- start and end ----------
 app.whenReady().then(() => {

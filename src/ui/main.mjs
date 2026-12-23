@@ -175,9 +175,8 @@ host.on('do', (what) => {
   else if (what === 'zoom') B.zoom();
   else { const n = L.neighbour(B.measure(B.now).tiles, B.now.focus, what); if (n) B.setFocus(n); }
 });
-host.on('project', ({ dir }) => {
-  if (welcome) welcome.go(dir); else if (!switcher.busy) { putDown(); openProject(dir); }
-});
+const visitFolder = ({ dir }) => { if (welcome) welcome.go(dir); else if (!switcher.busy) { putDown(); openProject(dir); } };
+host.on('project', visitFolder);
 host.on('visit', ({ id }) => { putDown(); visit(id); });
 host.on('goto', (i) => {
   const b = B.numbered()[i];
@@ -229,6 +228,7 @@ B.restore(start);
 if (start.first) openProject(start.first.dir, start.first.agent);
 else if (B.boards.length) B.show(B.boards.find((b) => b.id === start.now) ?? B.boards[0]);
 else begin();
+if (start.asked) visitFolder({ dir: start.asked });
 // Only ever a look: updating is the user's to start.
 setTimeout(status.look, 3000);
 setInterval(status.look, 6 * 3600_000);
