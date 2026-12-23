@@ -308,16 +308,18 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 #welcome { position: fixed; inset: 38px 0 0; z-index: 6; display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); align-items: safe center; justify-items: center; gap: 24px 48px; padding: 10px 48px 34px; overflow: auto; animation: born .6s var(--glide); }
 .setup { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 26px; }
 @media (max-width: 1000px) { #welcome { grid-template-columns: minmax(0, 1fr); padding: 10px 24px 34px; } #welcome .tour { order: 2; } }
-#welcome:not(.ready) .setup { gap: 18px; }
+#welcome.alone { grid-template-columns: minmax(0, 1fr); }
+#welcome.alone .need { max-width: 560px; }
+#welcome [hidden] { display: none; }
+#welcome:not(.ready) .setup { gap: 22px; }
 #welcome:not(.ready) .setup > .face { width: 96px; height: 96px; }
 .setup > .face { stroke-width: 2.4; }
-#welcome h2 { margin: 0 0 14px; font-size: 13px; font-weight: 400; color: var(--dim); text-align: center; }
 #welcome .row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
 #welcome .one { width: 124px; padding: 18px 6px 11px; display: flex; flex-direction: column; align-items: center; gap: 11px; border-radius: 11px; color: var(--dim); transition: background .2s, color .2s, transform .25s var(--settle); }
 #welcome .one:hover { color: var(--ink); transform: translateY(-2px); }
 #welcome .one.on { background: var(--surface); color: var(--light); }
 #welcome .one.on span { color: var(--ink); }
-#welcome .one small { margin-top: -9px; font-size: 11px; color: var(--dim); }
+#welcome .one small { min-height: 1.5em; margin-top: -9px; font-size: 11px; color: var(--dim); }
 #welcome .one small.needs { color: var(--ember); }
 #welcome .one.missing svg { stroke-dasharray: 2 3; }
 .need { width: 100%; max-width: 460px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
@@ -331,13 +333,10 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 .need .term { width: 100%; height: 200px; text-align: left; border-radius: 9px; overflow: hidden; background: var(--surface); }
 .need .term .xterm { height: 100%; padding: 12px 8px 8px 14px; }
 .where > p { margin-top: 12px; text-align: center; }
-.where { transition: opacity .3s; }
-#welcome:not(.ready) .where { opacity: .3; }
 .where .pick { width: 76px; height: 76px; display: grid; place-items: center; border-radius: 50%; color: var(--gutter); background: var(--light); margin: 0 10px; transition: transform .25s var(--settle), background .2s; }
-#welcome:not(.ready) .pick { background: var(--faint); }
-.where .pick:not(:disabled):hover, .where.over .pick { transform: scale(1.09); }
+.where .pick:hover, .where.over .pick { transform: scale(1.09); }
 .where .known { padding: 9px 13px; border-radius: 8px; background: var(--surface); color: var(--ink); max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.where .known:not(:disabled):hover { background: var(--raised); color: var(--light); }
+.where .known:hover { background: var(--raised); color: var(--light); }
 #welcome .leave { position: absolute; right: 14px; top: 4px; width: 32px; height: 32px; display: grid; place-items: center; color: var(--dim); }
 #welcome .leave:hover { color: var(--light); }
 

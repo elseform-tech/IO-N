@@ -40,19 +40,25 @@ export class Tour {
       h('div', { className: 't-top' }, this.face.el, icon(ICON.folder, 12), this.name),
       h('div', { className: 't-tools' }, ...['agents', 'apps', ...Object.keys(LOOKS), 'shell', 'projects'].map((k) => icon(ICON[k], 12))), this.stage, this.map, this.keys, this.pointer);
     this.parts = [
-      ['Ask for an app', `Type ${this.line}`, 11000, () => this.ask()],
-      ['Arrange', 'Drag in the picture at the top', 7000, () => this.arrange()],
-      ['Switch projects', 'Hold Ctrl, tap Tab', 6500, () => this.change()],
-      ['When it needs you', 'The face turns amber. Press it to answer from here', 11500, () => this.answer()],
+      ['Ask for an app', this.line, 11000, () => this.ask()],
+      ['Arrange', 'Drag the picture', 7000, () => this.arrange()],
+      ['Switch projects', 'Ctrl + Tab', 6500, () => this.change()],
+      ['When it needs you', 'Press the face', 11500, () => this.answer()],
     ].map(([title, how, ms, play], i) => {
       const hint = h('span', { textContent: how });
       const line = h('i');
       const button = h('button', { onclick: () => this.play(i) }, line, h('strong', { textContent: title }), hint);
       return { button, hint, line, ms, play };
     });
-    this.el = h('section', { className: 'tour', ariaLabel: 'How Ion works' }, h('h2', { textContent: 'How Ion works' }), this.screen,
+    this.el = h('section', { className: 'tour', ariaLabel: 'How Ion works', hidden: true }, this.screen,
       h('div', { className: 't-parts' }, ...this.parts.map((p) => p.button)));
-    this.play(0);
+  }
+
+  /** Plays only while it is on show. */
+  show(on) {
+    if (on === !this.el.hidden) return;
+    this.el.hidden = !on;
+    if (on) this.play(0); else { this.run = null; this.clear(); }
   }
 
   get line() { return `${this.asks[this.agent] ?? '/ion'} a tide clock`; }
@@ -61,8 +67,8 @@ export class Tour {
   for(agent) {
     if (agent === 'shell' || agent === this.agent) return;
     this.agent = agent;
-    this.parts[0].hint.textContent = `Type ${this.line}`;
-    this.play(0);
+    this.parts[0].hint.textContent = this.line;
+    if (!this.el.hidden) this.play(0);
   }
 
   /** The versions people have, so the likeness shows theirs. It is used from the next part on. */
