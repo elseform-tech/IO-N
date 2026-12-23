@@ -4,6 +4,7 @@ const dns = require('node:dns');
 const http = require('node:http');
 const https = require('node:https');
 const net = require('node:net');
+const { unescape } = require('node:querystring'); // unlike decodeURIComponent, never throws
 const zlib = require('node:zlib');
 
 const MOST = 10 * 1024 * 1024;
@@ -58,7 +59,17 @@ function once(url, { method, headers, body, signal }) {
 }
 
 // A site may repeat a key in its answer. It is blotted out, byte for byte, before the app sees it.
-const forms = (secret) => [secret, encodeURIComponent(secret), Buffer.from(secret).toString('base64')].filter((s) => s.length > 3);
+function forms(secret) {
+  const inUrl = [encodeURIComponent(secret), new URLSearchParams({ k: secret }).toString().slice(2)];
+  const inJson = JSON.stringify(secret).slice(1, -1);
+  const lower = inUrl.map((s) => s.replace(/%../g, (x) => x.toLowerCase()));
+  return [...new Set([secret, ...inUrl, ...lower, inJson, inJson.replaceAll('/', '\\/'), Buffer.from(secret).toString('base64')])].filter((s) => s.length > 3);
+}
+/** Whether an address holds a key, however it is escaped. */
+function holds(url, secret) {
+  const ways = [url.href, unescape(url.href), unescape(url.href.replaceAll('+', ' '))];
+  return forms(secret).some((f) => ways.some((w) => w.includes(f)));
+}
 function blot(res, secret) {
   const body = Buffer.from(res.body);
   let headers = JSON.stringify(res.headers);
@@ -111,7 +122,7 @@ async function request(access, keyFor, { url: asked, method = 'GET', headers = {
     try { url = new URL(next, url); } catch { throw new Error(`${site.host} sent it to an address that makes no sense`); }
     if (url.host !== site.host) { // the key stays behind, even if the site put it in the new address
       if (key) url.searchParams.delete(key.name);
-      if ([...used].some((s) => forms(s).some((f) => url.href.includes(f)))) throw new Error(`${site.host} tried to pass its key on to ${url.host}`);
+      if ([...used].some((s) => holds(url, s))) throw new Error(`${site.host} tried to pass its key on to ${url.host}`);
     }
     if (res.status === 303 || (res.status < 303 && how === 'POST')) { how = how === 'HEAD' ? 'HEAD' : 'GET'; content = undefined; }
   }

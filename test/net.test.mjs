@@ -24,6 +24,7 @@ async function server(t) {
       if (pathname === '/bomb') { res.writeHead(200, { 'content-encoding': 'gzip' }).end(zlib.gzipSync(Buffer.alloc(11 * 1024 * 1024))); return; }
       if (pathname === '/locked') { res.writeHead(req.headers.authorization === 'Bearer right' ? 200 : 401).end('{}'); return; }
       if (pathname === '/echo') { res.writeHead(200, { 'x-said': req.headers['x-key'] }).end(`you said ${req.headers['x-key']} ok`); return; }
+      if (pathname === '/say') { res.writeHead(200, { 'x-said': searchParams.get('it') }).end(searchParams.get('it')); return; }
       res.writeHead(200, { 'content-type': 'application/json', 'set-cookie': 'a=b' }).end('{"tide":3}');
     });
   });
@@ -93,6 +94,28 @@ test('a key goes to its own site and nowhere else', async (t) => {
   assert.equal(other.seen.length, count);
   const echo = await request([{ host, key: { name: 'X-Key' } }], keyFor, { url: `http://${host}/echo` });
   assert.deepEqual([echo.body.toString(), echo.headers['x-said']], ['you said ****** ok', '*'], 'nor is it handed back to the app');
+});
+
+test('a key is known however a site spells it', async (t) => {
+  const { host } = await server(t);
+  const other = await server(t);
+  const secret = "s+s/me ~k'y=";
+  const access = [{ host, key: { name: 'X-Key' } }, { host: other.host }];
+  const ask = (url) => request(access, (h) => (h === host ? secret : null), { url: `http://${host}${url}` });
+  const form = new URLSearchParams({ k: secret }).toString().slice(2);
+  const lower = (s) => s.replace(/%../g, (x) => x.toLowerCase());
+  const spelt = [secret, form, lower(form), encodeURIComponent(secret), lower(encodeURIComponent(secret)), secret.replaceAll('/', '\\/'), Buffer.from(secret).toString('base64')];
+  for (const s of spelt) {
+    const { body, headers } = await ask(`/say?it=${encodeURIComponent(s)}`);
+    assert.match(body.toString(), /^\*+$/, s);
+    assert.equal(headers['x-said'], '*', s);
+  }
+  const every = [...secret].map((c) => `%${c.charCodeAt(0).toString(16)}`).join('');
+  for (const s of [form, lower(form), encodeURIComponent(secret), every]) {
+    for (const to of [`/n?x=${s}`, `/n?bad=%zz&x=${s}`]) await assert.rejects(ask(`/to?url=${encodeURIComponent(`http://${other.host}${to}`)}`), /pass its key on/, to);
+  }
+  await assert.rejects(ask(`/to?url=${encodeURIComponent(`http://${other.host}/${every}`)}`), /pass its key on/);
+  assert.equal(other.seen.length, 0);
 });
 
 test('keys are kept encrypted, per app and site', () => {
@@ -168,4 +191,42 @@ test('an app waits to be allowed, asks again when it matters, and keeps its note
   assert.equal(await later.answer(later.need(plain.id), 'load', { name: 'last' }), null, 'each has its own');
   later.discard(later.need(a.id));
   assert.equal(fs.readFileSync(path.join(dir, 'keys.json'), 'utf8'), '{}', 'its key goes with it');
+});
+
+test('new code cannot read notes by giving up what the user allowed', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ionapps-'));
+  const make = () => new Apps({ dir, send() {}, env: async () => process.env });
+  const apps = make();
+  const load = (from, a) => from.answer(from.need(a.id), 'load', { name: 'n' });
+  const save = (a, value) => apps.answer(a, 'save', { name: 'n', value });
+  const access = [{ host: 'a.example', key: { name: 'X-Key' } }];
+
+  const a = apps.create({ title: 'Keyed', html: 'one', dir, access });
+  apps.approve(a, apps.hash(a));
+  await save(a, '"private"');
+  apps.update({ id: a.id, html: 'two', access: [] });
+  assert.equal(await load(apps, a), null, 'out of reach');
+  assert.equal(await load(make(), a), null, 'after a restart too');
+  await save(a, '"new"');
+  assert.equal(await load(apps, a), '"new"', 'though it may keep notes of its own');
+  apps.update({ id: a.id, access });
+  await assert.rejects(load(apps, a), /Waiting/);
+  apps.approve(a, apps.hash(a));
+  assert.equal(await load(apps, a), '"private"', 'back once the user allows it');
+
+  const feeds = [{ id: 'f', command: ['true'], every: 3600 }];
+  const b = apps.create({ title: 'Fed', html: 'one', dir, feeds });
+  apps.approve(b, apps.hash(b));
+  apps.update({ id: b.id, access });
+  apps.approve(b, apps.hash(b));
+  await save(b, '"private"');
+  apps.update({ id: b.id, html: 'two', access: [] });
+  await assert.rejects(load(apps, b), /Waiting/, 'an earlier approval does not cover it');
+  apps.close(b);
+
+  const c = apps.create({ title: 'Offline', html: 'one', dir });
+  await save(c, '"mine"');
+  apps.update({ id: c.id, access });
+  apps.approve(c, apps.hash(c));
+  assert.equal(await load(apps, c), '"mine"', 'an app that goes online keeps its notes');
 });
