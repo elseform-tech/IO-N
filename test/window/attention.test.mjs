@@ -9,9 +9,6 @@ test('projects: attention, closing, restart', async (t) => {
   const where = () => w.locator('#where').textContent();
   const project = (dir) => app.evaluate(({ BrowserWindow }, d) => BrowserWindow.getAllWindows()[0].webContents.send('project', { dir: d }), dir);
   const settled = () => until('settled', async () => !(await w.locator('#switcher').count()));
-  // The first terminal runs `claude` or a shell as the default agent; here it is always a shell.
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('agent', { id: 'shell' }));
-
   const { hook, call } = await tileSocket(w, one);
   await call('create_ion_app', { title: 'Tide', html: '<body style="background:var(--light)">' });
   for (const [dir, name] of [[two, 'lantern'], [three, 'orchard'], [one, 'harbour']]) {
@@ -27,12 +24,17 @@ test('projects: attention, closing, restart', async (t) => {
   await hook('UserPromptSubmit', { prompt: 'fix the pier' });
   await until('face works', () => w.locator('#brand .face.working').count());
   await snap('face-working');
-  await hook('PermissionRequest');
+  await hook('PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'rm -r pier' } });
   await until('face asks', () => w.locator('#brand .face.asking').count());
   await wait(300); await snap('face-asking');
   await call('create_ion_app', { title: 'Made elsewhere', html: '<p>hi' });
   assert.equal(await w.locator('.board:not([hidden]) .tile').count(), 1, 'an app lands in the project that asked for it');
+  // The face opens the inbox, which says what is wanted and leads there.
+  assert.equal(await w.locator('#brand .count').textContent(), '1');
   await w.click('#brand');
+  assert.match(await w.locator('.letter').innerText(), /harbour[\s\S]*Wants to run rm -r pier/);
+  await wait(400); await snap('inbox');
+  await w.keyboard.press('Enter');
   await until('taken there', async () => await where() === 'harbour');
   assert.equal(await w.locator('.board:not([hidden]) .tile').count(), 3);
   await hook('Stop');

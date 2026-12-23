@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
+const { AGENTS } = require('./agents.js');
 
 const TOOLS = ['create', 'update', 'open', 'close', 'get'].map((v) => `${v}_ion_app`).concat('list_ion_apps');
 // Codex remembers that these were allowed by their exact text, so anything that varies must stay in variables.
@@ -22,9 +23,10 @@ function openBridge({ onHook, onCall }) {
   } } }));
   const tell = (agent) => `curl -s -m 2 --unix-socket "$ION_SOCKET" --data-binary @- "http://ion/hook?tile=$ION_TILE&agent=${agent}" >/dev/null 2>&1 || true`;
   const command = tell('claude');
-  fs.writeFileSync(settings, JSON.stringify({
+  const claudeSettings = JSON.stringify({
     hooks: Object.fromEntries(EVENTS.map((e) => [e, [{ hooks: [{ type: 'command', command, async: true }] }]])),
-  }));
+  });
+  fs.writeFileSync(settings, claudeSettings);
 
   const server = http.createServer((req, res) => {
     const chunks = [];
@@ -33,7 +35,7 @@ function openBridge({ onHook, onCall }) {
       const url = new URL(req.url, 'http://ion');
       try {
         const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-        if (url.pathname === '/hook') { onHook(url.searchParams.get('tile'), body, url.searchParams.get('agent') === 'codex' ? 'codex' : 'claude'); res.end(); return; }
+        if (url.pathname === '/hook') { const agent = url.searchParams.get('agent'); if (Object.hasOwn(AGENTS, agent ?? '')) onHook(url.searchParams.get('tile'), body, agent); res.end(); return; }
         if (!TOOLS.includes(body.method)) throw new Error(`Unknown tool ${body.method}`);
         res.end(JSON.stringify({ result: onCall(body.method, body.params || {}, body.tile) }));
       } catch (e) { res.end(JSON.stringify({ error: e.message })); }
@@ -42,8 +44,9 @@ function openBridge({ onHook, onCall }) {
   server.listen(socket);
 
   return {
+    settings: claudeSettings,
     env: {
-      ION_SOCKET: socket, ION_MCP: mcp, ION_SETTINGS: settings, ION_PLUGIN: path.join(__dirname, 'agent/plugin'),
+      ION_AGENT_IDS: Object.keys(AGENTS).join(' '), ION_SOCKET: socket, ION_MCP: mcp, ION_SETTINGS: settings, ION_PLUGIN: path.join(__dirname, 'agent/plugin'),
       ION_NODE: process.execPath, ION_MCP_SCRIPT: script,
       ION_CODEX_HOOKS: `hooks={${CODEX_EVENTS.map((e) => `${e}=[{hooks=[{type="command",command=${JSON.stringify(tell('codex'))},timeout=3}]}]`).join(',')}}`,
       ION_TOOLS: TOOLS.map((t) => `mcp__ion__${t}`).join(','),

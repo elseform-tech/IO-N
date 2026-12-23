@@ -4,19 +4,39 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-// `update` and `login` are the agent's own subcommands. `feed` says what the newest version is.
+/** People can keep Claude Code on its slower "stable" channel; then that is the version to compare with. */
+function claudeChannel() {
+  try { return JSON.parse(fs.readFileSync(path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'settings.json'), 'utf8')).autoUpdatesChannel; } catch { return null; }
+}
+
+// Everything Ion needs to know about each agent. docs/agents.md explains the fields and what else an agent needs,
+// and test/agents.test.mjs fails for one that is incomplete.
 const AGENTS = {
   claude: {
-    name: 'Claude Code', install: 'curl -fsSL https://claude.ai/install.sh | bash', update: ['update'], login: ['auth', 'status'], signin: 'claude auth login',
-    feed: 'https://registry.npmjs.org/-/package/@anthropic-ai/claude-code/dist-tags',
+    name: 'Claude Code', short: 'Claude', account: 'Claude',
+    install: 'curl -fsSL https://claude.ai/install.sh | bash', signin: 'claude auth login', login: ['auth', 'status'], update: ['update'],
+    feed: 'https://registry.npmjs.org/-/package/@anthropic-ai/claude-code/dist-tags', channel: claudeChannel,
+    resume: (session) => `claude --resume ${session}`,
   },
   codex: {
-    name: 'Codex', install: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh', update: ['update'], login: ['login', 'status'], signin: 'codex login',
+    name: 'Codex', short: 'Codex', account: 'ChatGPT',
+    install: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh', signin: 'codex login', login: ['login', 'status'], update: ['update'],
     feed: 'https://registry.npmjs.org/@openai/codex/latest',
+    resume: (session) => `codex resume ${session}`,
+    slash: 'space', // it refuses commands it does not know, so Ion sends /ion with a space before it
+    interrupts: true, // it reports being interrupted; for the others Ion has to work it out
+    note: 'The first time, it asks whether to trust Ion’s hooks. They tell Ion when it is working or needs you.',
   },
 };
+/** The part the window needs. */
+const face = ([id, a]) => ({ id, name: a.name, short: a.short ?? a.name, account: a.account ?? a.name, slash: a.slash, note: a.note });
 // Tests point this at pretend agents, so nothing real is ever installed or updated by them.
-if (process.env.ION_AGENTS) Object.assign(AGENTS, JSON.parse(fs.readFileSync(process.env.ION_AGENTS, 'utf8')));
+if (process.env.ION_AGENTS) {
+  for (const [id, a] of Object.entries(JSON.parse(fs.readFileSync(process.env.ION_AGENTS, 'utf8')))) {
+    const { short, account, resume, slash, interrupts, note } = AGENTS[id] ?? {}; // what an agent is stays; what would run is replaced
+    AGENTS[id] = { short, account, resume, slash, interrupts, note, ...a };
+  }
+}
 
 // Installers use these before a new shell has picked them up.
 const USUAL = ['.local/bin', '.claude/local'].map((d) => path.join(os.homedir(), d));
@@ -27,12 +47,6 @@ function newer(a, b) {
   const [x, y] = [a, b].map((v) => (v || '').split('.').map(Number));
   for (let i = 0; i < 3; i += 1) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
   return false;
-}
-
-/** People can keep Claude Code on its slower "stable" channel; then that is the version to compare with. */
-function channel(id) {
-  if (id !== 'claude') return 'latest';
-  try { return JSON.parse(fs.readFileSync(path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'settings.json'), 'utf8')).autoUpdatesChannel || 'latest'; } catch { return 'latest'; }
 }
 
 class Agents {
@@ -97,7 +111,7 @@ class Agents {
     try {
       const res = await fetch(feed, { signal: AbortSignal.timeout(8000) });
       const said = await res.json();
-      const found = said[channel(id)] ?? said.latest ?? said.version;
+      const found = said[AGENTS[id].channel?.() || 'latest'] ?? said.latest ?? said.version;
       if (!/^\d+\.\d+\.\d+$/.test(found)) return;
       Object.assign(it, { latest: found, asked: Date.now() });
     } catch { /* offline: what was known before still stands */ }
@@ -144,4 +158,4 @@ class Agents {
   }
 }
 
-module.exports = { Agents, AGENTS, newer };
+module.exports = { Agents, AGENTS, face, newer };

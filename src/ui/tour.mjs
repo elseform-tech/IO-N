@@ -2,7 +2,7 @@
 // and going to an agent that needs an answer. It uses the real face and the real particles, so what it shows is what happens.
 import { Face } from './brand.mjs';
 import { Forming } from './forming.mjs';
-import { Likeness } from './likeness.mjs';
+import { LOOKS, Likeness } from './likeness.mjs';
 import { ICON, icon } from './look.mjs';
 
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -10,8 +10,7 @@ const TIDE = 'M3 15c2-2.4 4-2.4 6 0s4 2.4 6 0 4-2.4 6 0M12 4a6.5 6.5 0 0 1 6.5 6
 const HERE = { name: 'harbour', hue: 285 };
 const THERE = { name: 'greenhouse', hue: 165 };
 
-/** What to say depends on who is listening: only Claude has the /ion command. */
-const ASK = { claude: '/ion a tide clock', codex: 'make an Ion app: a tide clock' };
+const ASK = '/ion a tide clock';
 
 /** The app that arrives: a day of tide as a ring, with now marked in light. */
 function tideClock() {
@@ -39,12 +38,12 @@ export class Tour {
     this.keys = h('div', { className: 't-keys' }, h('kbd', { textContent: 'ctrl' }), h('kbd', { textContent: 'tab' }));
     this.screen = h('div', { className: 't-screen', ariaHidden: 'true' },
       h('div', { className: 't-top' }, this.face.el, icon(ICON.folder, 12), this.name),
-      h('div', { className: 't-tools' }, ...['agents', 'apps', 'claude', 'codex', 'shell', 'projects'].map((k) => icon(ICON[k], 12))), this.stage, this.map, this.keys, this.pointer);
+      h('div', { className: 't-tools' }, ...['agents', 'apps', ...Object.keys(LOOKS), 'shell', 'projects'].map((k) => icon(ICON[k], 12))), this.stage, this.map, this.keys, this.pointer);
     this.parts = [
-      ['Ask for an app', '', 11000, () => this.ask()],
+      ['Ask for an app', `Type ${ASK}`, 11000, () => this.ask()],
       ['Arrange', 'Drag in the picture at the top', 7000, () => this.arrange()],
       ['Switch projects', 'Hold Ctrl, tap Tab', 6500, () => this.change()],
-      ['When it needs you', 'The face turns amber. Press it to go there', 10000, () => this.answer()],
+      ['When it needs you', 'The face turns amber. Press it for your inbox', 11500, () => this.answer()],
     ].map(([title, how, ms, play], i) => {
       const hint = h('span', { textContent: how });
       const line = h('i');
@@ -53,18 +52,13 @@ export class Tour {
     });
     this.el = h('section', { className: 'tour', ariaLabel: 'How Ion works' }, h('h2', { textContent: 'How Ion works' }), this.screen,
       h('div', { className: 't-parts' }, ...this.parts.map((p) => p.button)));
-    this.speak();
     this.play(0);
   }
 
-  speak() { this.parts[0].hint.textContent = `Say “${ASK[this.agent]}”`; }
-
-  /** The agent someone picks changes what they will have to say. */
+  /** The small Ion shows whichever agent is picked. */
   for(agent) {
-    const next = Object.hasOwn(ASK, agent) ? agent : 'claude';
-    if (next === this.agent) return;
-    this.agent = next;
-    this.speak();
+    if (agent === 'shell' || agent === this.agent) return;
+    this.agent = agent;
     this.play(0);
   }
 
@@ -100,6 +94,7 @@ export class Tour {
     this.stage.replaceChildren();
     this.map.replaceChildren();
     this.map.classList.remove('open');
+    this.screen.querySelector('.t-inbox')?.remove();
     this.keys.className = 't-keys';
     this.pointer.classList.remove('shown', 'down');
     this.go(HERE);
@@ -145,7 +140,7 @@ export class Tour {
   harbour() {
     const b = this.board(HERE);
     const coder = this.coder(b, 0, 49.4);
-    coder.enter(ASK[this.agent]);
+    coder.enter(ASK);
     coder.reply('Your tide clock is open.');
     const app = this.tile(b, 50.6, 49.4, tideClock());
     return { b, term: coder.tile, app };
@@ -157,7 +152,7 @@ export class Tour {
     const coder = this.coder(b, 0, 100);
     const one = this.piece(0, 100, true);
     await this.wait(1100);
-    for (const c of ASK[this.agent]) { coder.type(c); await this.wait(62); }
+    for (const c of ASK) { coder.type(c); await this.wait(62); }
     await this.wait(600);
     coder.enter();
     coder.busy();
@@ -256,6 +251,12 @@ export class Tour {
     this.pointer.classList.add('down');
     await this.wait(200);
     this.pointer.classList.remove('down');
+    const letter = h('div', { className: 't-inbox' }, h('p', { className: 'from' }, icon(ICON.folder, 12), HERE.name), h('p', { textContent: 'Delete 3 old charts?' }));
+    this.screen.append(letter);
+    await this.wait(700);
+    await this.point(letter, 0.5, 0.6);
+    await this.wait(200);
+    letter.remove();
     away.classList.add('gone');
     b.classList.remove('gone');
     coder.tile.classList.add('asking');

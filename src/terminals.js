@@ -17,9 +17,26 @@ function readFrom(file, start) {
 }
 const shellDir = path.join(__dirname, 'shell');
 
-/** Whether a prompt asks for an Ion app: /ion, or Ion by name together with a request to make something. */
-const wantsApp = (prompt) => /^\/ion(:ion)?(\s|$)/.test(prompt)
+/** Whether a prompt asks for an Ion app: /ion, "ion a clock", or Ion by name together with a request to make something. */
+const wantsApp = (prompt) => /^\/ion(:ion)?(\s|$)/.test(prompt) || /^ion(\s*:|,?\s+(an?|the|my|some)\s)/i.test(prompt)
   || (/\bion\b/i.test(prompt) && /\b(make|build|create|show|give|draw|design|generate|want|need|add|open)\b/i.test(prompt));
+
+/** A session's id becomes part of a command, and anything in a tile can report one, so it must not read as an option. */
+const isSession = (id) => typeof id === 'string' && /^[a-z0-9][\w-]*$/i.test(id);
+/** What a tile runs first: its agent, back in the conversation it had. */
+function opening(agent, session) {
+  return (isSession(session) && AGENTS[agent]?.resume?.(session)) || agent;
+}
+
+/** One line on what an agent wants, or on what it said when it finished. */
+function noteOf(e) {
+  const i = e.tool_input ?? {};
+  const said = i.questions?.[0]?.question ?? (e.tool_name === 'ExitPlanMode' ? 'Has a plan for you to read' : null)
+    ?? (i.command ? `Wants to run ${[i.command].flat().join(' ')}` : i.file_path ? `Wants to change ${path.basename(String(i.file_path))}` : e.tool_name ? `Wants to use ${e.tool_name}` : null)
+    ?? e.last_assistant_message ?? e.message ?? '';
+  const line = String(said).split('\n').map((l) => l.replace(/^[#>*\-\s]+|[*`]/g, '').trim()).find(Boolean) ?? '';
+  return line.length > 160 ? `${line.slice(0, 159)}…` : line;
+}
 
 function pickShell() {
   const known = (s) => ['zsh', 'bash'].includes(path.basename(s || ''));
@@ -42,8 +59,7 @@ class Terminals {
     for (const k of ['CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_SSE_PORT', 'ELECTRON_RUN_AS_NODE', 'INIT_CWD']) delete env[k];
     // The agent runs first when asked for, then the same tile carries on as a normal shell.
     const known = Object.hasOwn(AGENTS, agent ?? '') ? agent : null;
-    const first = known === 'claude' && /^[\w-]+$/.test(session || '') ? `claude --resume ${session}`
-      : known === 'codex' && /^[\w-]+$/.test(session || '') ? `codex resume ${session}` : known;
+    const first = opening(known, session);
     let args;
     if (install) {
       if (!Object.hasOwn(AGENTS, install)) throw new Error('unknown agent');
@@ -74,7 +90,7 @@ class Terminals {
     const t = this.all.get(id);
     if (!t) return;
     t.pty.write(data);
-    if ((data === '\x1b' || data === '\x03') && t.agent !== 'codex' && (t.state === 'working' || t.state === 'asking')) this.doubt(id, t);
+    if ((data === '\x1b' || data === '\x03') && !AGENTS[t.agent]?.interrupts && (t.state === 'working' || t.state === 'asking')) this.doubt(id, t);
   }
 
   /**
@@ -103,11 +119,11 @@ class Terminals {
     if (t && isDir(dir)) { t.dir = dir; this.changed(); }
   }
 
-  /** The shell says when Codex starts and stops, which holds even if its hooks were not allowed. */
+  /** The shell says when an agent starts and stops, which holds even if its hooks were not allowed. */
   ran(id, agent) {
     const t = this.all.get(id);
-    if (!t || (t.live && t.agent !== 'codex')) return;
-    if (!agent && t.agent === 'codex') { Object.assign(t, { live: null, session: null }); this.set(id, t, null, false); }
+    if (!t) return;
+    if (!agent && t.agent) { Object.assign(t, { live: null, session: null }); this.set(id, t, null, false); }
     t.agent = Object.hasOwn(AGENTS, agent) ? agent : null;
     this.changed();
   }
@@ -125,22 +141,22 @@ class Terminals {
   closeAll() { for (const id of [...this.all.keys()]) this.close(id); }
 
   /** forming: true makes room for an app, 'paused' holds it, false gives it back, undefined leaves it be. */
-  set(id, t, state, forming, ask) {
+  set(id, t, state, forming, ask, note) {
     clearInterval(t.doubting);
     t.state = state;
     if (forming !== undefined) t.forming = forming;
     t.interrupted = false;
-    this.send('claude', { id, agent: t.agent, state, forming, ask });
+    this.send('agent', { id, agent: t.agent, state, forming, ask, note });
   }
 
-  /** Events from the hooks of Claude Code and Codex, which are alike. Only Codex reports an interruption. */
-  hook(id, e, agent = 'claude') {
+  /** Events from the agents' hooks. They all speak the vocabulary of Claude Code's, which docs/agents.md lists. */
+  hook(id, e, agent) {
     const t = this.all.get(id);
     if (!t) return;
     const name = e.hook_event_name;
     const known = !t.live || t.live === e.session_id;
     if (known && e.transcript_path) t.transcript = e.transcript_path;
-    if (agent === 'codex' && !t.live && name !== 'SessionEnd') Object.assign(t, { live: e.session_id, agent });
+    if (!t.live && name === 'UserPromptSubmit') Object.assign(t, { live: e.session_id, agent });
     if (name === 'SessionStart') {
       // A claude started by Claude itself reports here too; the first session owns the tile.
       if (t.live && t.live !== e.session_id && e.source === 'startup') return;
@@ -152,18 +168,18 @@ class Terminals {
     }
     if (t.live !== e.session_id) return;
     if (name === 'UserPromptSubmit') {
-      t.session = e.session_id; // only a session with a prompt can be resumed
-      const prompt = e.prompt || '';
-      this.set(id, t, 'working', !!t.forming || wantsApp(prompt), prompt.replace(/^\/ion(:ion)?\s*|^(please\s+)?(make|build|create)\s+(me\s+)?an?\s+ion\s+app(\s*:|\s+(for|of|that\s+shows))?\s*/i, '').slice(0, 160));
+      t.session = isSession(e.session_id) ? e.session_id : null; // only a session with a prompt can be resumed
+      const prompt = (e.prompt || '').trim();
+      this.set(id, t, 'working', !!t.forming || wantsApp(prompt), prompt.replace(/^\/?ion(:ion\b|:)?,?\s+|^(please\s+)?(make|build|create)\s+(me\s+)?an?\s+ion\s+app(\s*:|\s+(for|of|that\s+shows))?\s*/i, '').slice(0, 160));
       this.changed();
     } else if (name === 'PermissionRequest' || (name === 'Notification' && e.notification_type === 'permission_prompt')) {
-      if (t.state === 'working') this.set(id, t, 'asking');
+      if (t.state === 'working') this.set(id, t, 'asking', undefined, undefined, noteOf(e));
     } else if (name === 'PostToolUse') {
       if (t.state === 'asking' || t.interrupted) this.set(id, t, 'working', t.forming ? true : undefined);
     } else if (name === 'Interrupt') {
       this.set(id, t, 'idle', t.forming ? 'paused' : undefined);
     } else if (name === 'Stop') {
-      this.set(id, t, 'done', false);
+      this.set(id, t, 'done', false, undefined, noteOf(e));
     } else if (name === 'Notification' && e.notification_type === 'idle_prompt') {
       if (t.state === 'working') this.set(id, t, 'idle', false);
     } else if (name === 'SessionEnd') {
@@ -178,4 +194,4 @@ class Terminals {
   }
 }
 
-module.exports = { Terminals, wantsApp, isDir, pickShell };
+module.exports = { Terminals, wantsApp, noteOf, opening, isDir, pickShell };

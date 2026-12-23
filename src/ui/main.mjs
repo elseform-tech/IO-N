@@ -4,6 +4,7 @@ import { AppTile } from './app-tile.mjs';
 import { Face } from './brand.mjs';
 import { createDrawer } from './drawer.mjs';
 import { Forming } from './forming.mjs';
+import { createInbox } from './inbox.mjs';
 import { createMap } from './map.mjs';
 import { createStatus } from './status.mjs';
 import { createSwitcher } from './switcher.mjs';
@@ -28,7 +29,8 @@ let home = '';
 let mac = false;
 let welcome = null;
 
-const AGENT = { claude: 'Claude', codex: 'Codex', shell: 'Terminal' };
+const AGENT = { shell: 'Terminal' }; // id -> short name; the agents are filled in at the start
+let known = [];
 const tilde = (d) => (d === home || d.startsWith(`${home}/`) ? `~${d.slice(home.length)}` : d);
 
 // ---------- drawing ----------
@@ -119,9 +121,11 @@ function setFocus(id, { grab = true } = {}) {
 const dye = (hue) => document.documentElement.style.setProperty('--h', hue);
 
 function setState(t, state) {
+  if (t.state !== state) t.since = Date.now();
   t.state = state;
   t.edge.className = `edge ${state ?? ''}`;
   mood();
+  tally();
   status.redraw();
 }
 
@@ -153,6 +157,7 @@ function fillTerm(t, { agent: who, session }) {
   t.agent = who;
   t.body = new TermTile({
     id: t.id, el: t.fill, dir: t.dir, agent: who, session, hue: t.hue,
+    slash: () => known.find((a) => a.id === t.agent)?.slash,
     onAgent(name) { t.agent = name; map.redraw(); status.redraw(); host.call('term:agent', { id: t.id, agent: name }); },
     onDir(dir) { // cd changes the colour of the room
       if (dir === t.dir) return;
@@ -272,6 +277,7 @@ function dropTile(id) {
   b.tree = L.remove(b.tree, id);
   if (b.zoom === id) b.zoom = null;
   mood();
+  tally();
   if (!b.tree) { closeBoard(b); return; }
   const hadFocus = b.focus === id;
   draw(b);
@@ -379,7 +385,7 @@ function begin(who = picked ? agent : null) {
   if (!now) { document.body.classList.add('empty'); map.update(null); shine(); $('where').textContent = ''; }
   const leave = () => { welcome.dispose(); welcome = null; document.body.classList.remove('welcoming'); if (now) setFocus(now.focus); };
   welcome = new Welcome({
-    agent: who, home, hue: now?.hue ?? 285,
+    agent: who, about: known, home, hue: now?.hue ?? 285,
     onDone(dir, who) { setAgent(who); leave(); openProject(dir); face.feel('glad'); },
     onLeave: now && leave,
   });
@@ -428,12 +434,7 @@ const face = new Face(26);
 $('brand').append(face.el);
 $('here').prepend(icon(ICON.folder, 16));
 $('here').onclick = () => switcher.open();
-// Pressing the face goes to whoever is waiting for an answer; otherwise it opens the projects.
-$('brand').onclick = () => {
-  const t = [...tiles.values()].find((x) => x.state === 'asking' && x.id !== now?.focus);
-  if (t) { if (t.board !== now) show(t.board); setFocus(t.id); } else if (boards.length) switcher.open();
-  else face.feel('glad');
-};
+$('brand').onclick = () => { if (now && !welcome) inbox.open(); else face.feel('glad'); };
 
 /** What a preview needs to know about a tile, whether or not its project has been visited yet. */
 function describe(id, b = now) {
@@ -472,7 +473,27 @@ const status = createStatus($('status'), $('agents'), {
   tiles: () => [...tiles.values()].filter((t) => t.kind === 'term'),
   onClose() { if (now && !welcome) setFocus(now.focus); },
 });
-const putDown = () => { drawer.close(); status.close(); };
+const inbox = createInbox($('inbox'), $('brand'), {
+  waiting: () => [...tiles.values()].filter((t) => t.state === 'asking' || t.state === 'done')
+    .map((t) => ({ id: t.id, state: t.state, agent: t.agent, note: t.note, since: t.since, project: t.board.name, hue: t.board.hue }))
+    .sort((a, b) => (b.state === 'asking') - (a.state === 'asking') || a.since - b.since),
+  go: visit,
+  onQuiet: (quiet) => host.call('quiet', { quiet }),
+  onClose() { if (now && !welcome) setFocus(now.focus); },
+});
+let counted = 0;
+function tally() {
+  const n = inbox.draw().length;
+  if (n !== counted) host.call('waiting', { count: counted = n });
+}
+/** To a tile in whichever project it is. */
+function visit(id) {
+  const t = tiles.get(id);
+  if (!t || welcome) return;
+  if (t.board !== now) show(t.board);
+  setFocus(id);
+}
+const putDown = () => { drawer.close(); status.close(); inbox.close(); };
 
 const switcher = createSwitcher({
   stage, ready, show, describe,
@@ -500,14 +521,22 @@ function launch(id) {
 for (const [id, d, act] of [
   ['agents', ICON.agents, () => status.open()],
   ['apps', ICON.apps, () => drawer.open()],
-  ['new-claude', ICON.claude, () => launch('claude')],
-  ['new-codex', ICON.codex, () => launch('codex')],
   ['new-shell', ICON.shell, () => openTerm({ agent: null })],
   ['projects', ICON.projects, () => switcher.open()],
 ]) {
   $(id).append(icon(d));
   $(id).onclick = act;
   $(id).title = $(id).ariaLabel;
+}
+/** A button for each agent, left of the plain terminal's. */
+function agentButtons() {
+  document.documentElement.style.setProperty('--tools', known.length + 2);
+  for (const a of known) {
+    AGENT[a.id] = a.short;
+    const b = Object.assign(document.createElement('button'), { id: `new-${a.id}`, ariaLabel: `New ${a.short}`, title: `New ${a.short}`, onclick: () => launch(a.id) });
+    b.append(icon(ICON[a.id]));
+    $('new-shell').before(b);
+  }
 }
 
 // ---------- events ----------
@@ -531,8 +560,8 @@ host.on('do', (what) => {
   if (what === 'close' && welcome) { if (now) welcome.onLeave(); else host.call('quit'); return; }
   if (what === 'projects' && switcher.busy) { switcher.open(1); return; }
   if (welcome || !now || switcher.busy) return;
-  if (what === 'apps') { status.close(); drawer.open(); return; }
-  if (what === 'agents') { drawer.close(); status.open(); return; }
+  const sheet = { apps: drawer, agents: status, inbox }[what];
+  if (sheet) { for (const x of [drawer, status, inbox]) if (x !== sheet) x.close(); sheet.open(); return; }
   putDown();
   if (what === 'agent' || what === 'shell') openTerm({ agent: what === 'agent' ? agent : null });
   else if (what === 'welcome') begin();
@@ -544,6 +573,7 @@ host.on('do', (what) => {
 host.on('project', ({ dir }) => {
   if (welcome) welcome.go(dir); else if (!switcher.busy) { putDown(); openProject(dir); }
 });
+host.on('visit', ({ id }) => { putDown(); visit(id); });
 host.on('goto', (i) => {
   const b = numbered()[i];
   if (!b || !now || welcome) return;
@@ -556,12 +586,17 @@ host.on('switch', (what) => {
   putDown();
   if (what === 'land') switcher.land(); else switcher.open(what === 'next' ? 1 : -1);
 });
-host.on('claude', ({ id, agent: who, state, forming, ask }) => {
+host.on('agent', ({ id, agent: who, state, forming, ask, note }) => {
   const t = tiles.get(id);
   if (!t) return;
   t.agent = state === null ? null : who;
   const watching = now?.focus === id && document.hasFocus();
   if (state === 'done' && t.state !== 'done') face.feel('glad');
+  t.note = note;
+  const called = (state === 'asking' || state === 'done') && !document.hasFocus();
+  if (called) host.call('notify', { id, title: `${AGENT[who]} ${state === 'asking' ? 'needs you' : 'has finished'} in ${t.board.name}`, body: note });
+  else if (t.called) host.call('notify', { id });
+  t.called = called;
   setState(t, state === 'done' && watching ? 'idle' : state);
   if (forming === 'paused') tiles.get(`f-${id}`)?.body.pause();
   else if (forming) openForming(id, ask);
@@ -594,8 +629,11 @@ addEventListener('drop', (e) => e.preventDefault());
 // ---------- start ----------
 await Promise.all([400, 700].map((w) => document.fonts.load(`${w} 13px "Commit Mono"`)));
 const start = await host.call('init');
+known = start.agents;
+agentButtons();
 home = start.home;
 mac = start.mac;
+inbox.quiet = start.quiet;
 stored = start.terms;
 start.apps.forEach((a) => apps.set(a.id, a));
 setAgent(start.agent);

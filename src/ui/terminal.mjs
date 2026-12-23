@@ -16,7 +16,7 @@ export function scaleText(step) {
 
 /** A shell in a tile. onDir runs when the shell changes folder. */
 export class TermTile {
-  constructor({ id, el, dir, agent, session, install, task, hue, onDir, onAgent }) {
+  constructor({ id, el, dir, agent, session, install, task, hue, onDir, onAgent, slash }) {
     this.id = id;
     this.el = el;
     const openLink = (_e, url) => host.call('link', { url });
@@ -34,7 +34,19 @@ export class TermTile {
     const trusted = (said) => (said.startsWith(`${key};`) ? said.slice(key.length + 1) : null);
     this.term.parser.registerOscHandler(7, (said) => { const path = trusted(said); if (path?.startsWith('/')) onDir(path); return true; });
     this.term.parser.registerOscHandler(7777, (said) => { const name = trusted(said); if (name !== null) onAgent?.(name || null); return true; });
-    this.term.onData((data) => host.call('term:write', { id, data }));
+    const send = (data) => host.call('term:write', { id, data });
+    let held = null; // what is typed while /ion is on its way, which must come after it
+    const typed = (data) => {
+      if (held) { held.push(data); return; }
+      const lines = data === '\r' && slash?.() === 'space' ? this.asksIon() : 0;
+      if (!lines) { send(data); return; }
+      // Up to the start of the message, a space, then Enter by itself: arriving together they would pass for a paste.
+      held = [];
+      send('\x01'.repeat(lines));
+      setTimeout(send, 40, ' ');
+      setTimeout(() => { send(data); const after = held; held = null; after.forEach(typed); }, 200);
+    };
+    this.term.onData(typed);
     this.start = { id, dir, agent, session, install, task, key };
     this.observer = new ResizeObserver(() => this.fitSoon());
     this.observer.observe(el);
@@ -71,6 +83,16 @@ export class TermTile {
         this.start = null;
       } else host.call('term:resize', { id: this.id, ...size });
     }, 90);
+  }
+
+  /** Whether the message being written starts with /ion: 0 if not, else how many lines it has so far. */
+  asksIon() {
+    const b = this.term.buffer.active;
+    for (let up = 0; up < 30; up += 1) {
+      const line = b.getLine(b.baseY + b.cursorY - up)?.translateToString(true) ?? '';
+      if (/^\s*[›❯>] /.test(line)) return /^\s*[›❯>] \/ion(\s|$)/.test(line) ? up + 1 : 0;
+    }
+    return 0;
   }
 
   tint(hue) { this.term.options.theme = terminalTheme(hue); }

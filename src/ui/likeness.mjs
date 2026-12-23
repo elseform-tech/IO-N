@@ -12,31 +12,43 @@ function mascot() {
   return svg;
 }
 
+const dim = (textContent) => h('span', { className: 'dim', textContent });
+/** How each agent looks: its header, prompt, bullet, what it says while it works, and its class in style.css. */
+export const LOOKS = {
+  claude: {
+    head: (v) => [mascot(), [h('strong', { textContent: 'Claude Code' }), v ? ` v${v}` : '']],
+    prompt: '❯', bullet: '⏺', busy: '✻ Working…',
+  },
+  codex: {
+    head: (v) => [null, [dim('>_ '), h('strong', { textContent: 'OpenAI Codex' }), v ? dim(` (v${v})`) : '']],
+    prompt: '›', bullet: '•', busy: '• Working (esc to interrupt)',
+  },
+};
+
 export class Likeness {
   constructor(agent, version, dir) {
-    this.claude = agent !== 'codex';
+    this.look = LOOKS[agent];
     this.typed = h('span');
     this.log = h('div', { className: 'l-log' });
-    const input = h('div', { className: 'l-input' }, h('b', { textContent: this.claude ? '❯ ' : '› ' }), this.typed);
-    const head = this.claude
-      ? h('div', { className: 'l-head' }, mascot(), h('div', {}, h('p', {}, h('strong', { textContent: 'Claude Code' }), version ? ` v${version}` : ''), line(dir, 'dim')))
-      : h('div', { className: 'l-head' }, h('div', {}, h('p', {}, h('span', { className: 'dim', textContent: '>_ ' }), h('strong', { textContent: 'OpenAI Codex' }), version ? h('span', { className: 'dim', textContent: ` (v${version})` }) : ''), line(dir, 'dim')));
-    this.el = h('div', { className: `likeness ${this.claude ? 'claude' : 'codex'}` }, head, this.log, input, line('? for shortcuts', 'dim l-foot'));
+    const [picture, title] = this.look.head(version);
+    const head = h('div', { className: 'l-head' }, ...(picture ? [picture] : []), h('div', {}, h('p', {}, ...title), line(dir, 'dim')));
+    const input = h('div', { className: 'l-input' }, h('b', { textContent: `${this.look.prompt} ` }), this.typed);
+    this.el = h('div', { className: `likeness ${agent}` }, head, this.log, input, line('? for shortcuts', 'dim l-foot'));
   }
 
   type(c) { this.typed.textContent += c; }
   /** Enter: what was typed moves up into the conversation. */
   enter(text = this.typed.textContent) {
     this.typed.textContent = '';
-    this.log.append(h('p', { className: 'l-said' }, h('b', { textContent: this.claude ? '❯ ' : '› ' }), h('span', { textContent: text })));
+    this.log.append(h('p', { className: 'l-said' }, h('b', { textContent: `${this.look.prompt} ` }), h('span', { textContent: text })));
   }
 
-  busy() { this.doing = line(this.claude ? '✻ Working…' : '• Working (esc to interrupt)', 'l-busy'); this.log.append(this.doing); }
-  reply(text) { this.doing?.remove(); this.log.append(line(`${this.claude ? '⏺' : '•'} ${text}`)); }
+  busy() { this.doing = line(this.look.busy, 'l-busy'); this.log.append(this.doing); }
+  reply(text) { this.doing?.remove(); this.log.append(line(`${this.look.bullet} ${text}`)); }
   ask(text) {
     this.doing?.remove();
     this.el.classList.add('choosing');
-    this.question = h('div', { className: 'l-ask' }, line(text), line(`${this.claude ? '❯' : '›'} 1. Yes`, 'l-pick'), line('  2. No', 'dim'));
+    this.question = h('div', { className: 'l-ask' }, line(text), line(`${this.look.prompt} 1. Yes`, 'l-pick'), line('  2. No', 'dim'));
     this.log.append(this.question);
   }
 

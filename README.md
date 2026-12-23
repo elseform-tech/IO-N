@@ -13,11 +13,12 @@ A quiet tiling workspace for coding agents. Type `/ion` and what you want to see
 
 - There is no default project. The first screen shows how Ion works, with a small Ion that plays itself, and asks who builds (Claude Code, Codex or a plain terminal) and where. It says which agents are here, their version, and whether they are signed in. A missing agent can be installed there, and then signed in to: the agent's official command is shown, and runs only when you press the button.
 - A project is a folder with its own board of tiles. Hold `Ctrl` and tap `Tab` to look through projects, latest first, and let go to land. `Cmd+1` to `Cmd+9` go straight to a project, in the order they were opened. `Cmd+P` or the icon at the right opens the same row and keeps it open. Projects out of sight keep running.
-- Ion's face at the top left is an n with an I and an O for eyes. It works when an agent works and turns amber when one is asking, in any project; press it to go there. Beside it is the project, a folder in its own colour; press that to switch.
+- Ion's face at the top left is an n with an I and an O for eyes. It works when an agent works and turns amber when one is asking, in any project; press it, or `Cmd+J`, for the inbox: every agent with a question or a finished job, in any project. When Ion is not in front, they also arrive as notifications, which the bell in the inbox turns off. Beside it is the project, a folder in its own colour; press that to switch.
 - The picture at the top centre is the board. Hover to enlarge it, click a piece to focus it, drag a piece to rearrange, drag it out or press its cross to close it.
 - Every app is under the apps icon (`Cmd+E`), with its name. Type to narrow the list. The bin deletes an app permanently, after a second press.
 - Claude, Codex and a plain terminal each have an icon at the top right. `Cmd+N` starts the agent you used last.
 - The pulse icon (`Cmd+I`) shows each agent's version and what it is doing. It lights up when a newer version is out; Ion only looks, and the update runs when you press Update.
+- To get an app, type `/ion` and what you want, as in `/ion a tide clock`, in any agent. Asking for an Ion app in plain words works too.
 - Asking for an app makes room for it at once, with what you asked for and a running clock, until the app lands there. Stopping the agent pauses it, and your next message wakes it.
 - Codex asks once whether to trust Ion's hooks, which it passes for the session only. Without them Codex and its Ion tools still work, but Ion cannot tell when it is working or asking.
 - A folder's colour is its identity. `cd` changes it.
@@ -35,6 +36,8 @@ A quiet tiling workspace for coding agents. Type `/ion` and what you want to see
 - `src/shell/` runs your own zsh or bash files, then attaches Ion to `claude` and `codex`; global config is never changed
 - `src/agent/` the MCP server, the plugin that holds the `/ion` command, and `design.md`, the design language apps follow
 - `src/ui/` the interface, with its own tiling in `layout.mjs`, projects in `switcher.mjs`, live previews in `mini.mjs` and the face in `brand.mjs`
+
+To add another coding agent, see [docs/agents.md](docs/agents.md).
 
 Apps have no network or file access. The commands that feed them run only after the user presses run, and any change to them asks again.
 

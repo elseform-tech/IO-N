@@ -11,14 +11,14 @@ const SHELL = { id: 'shell', name: 'Terminal', installed: true };
 
 export class Welcome {
   /** onDone(dir, agent) opens a project. onLeave is given when there is a project to go back to. */
-  constructor({ agent, home, hue, onDone, onLeave }) {
-    Object.assign(this, { chosen: agent, home, hue, onDone, onLeave, agents: [SHELL], recent: [] });
+  constructor({ agent, about, home, hue, onDone, onLeave }) {
+    Object.assign(this, { chosen: agent, about, home, hue, onDone, onLeave, agents: [SHELL], recent: [] });
     this.face = new Face(150);
     this.who = h('div', { className: 'who' });
     this.gate = h('div', { className: 'need' });
     this.where = h('div', { className: 'where' });
     this.el = h('section', { id: 'welcome', ariaLabel: 'Get started' }, h('div', { className: 'setup' }, this.face.el, this.who, this.gate, this.where));
-    this.tour = new Tour(agent === 'codex' ? 'codex' : 'claude');
+    this.tour = new Tour(about.some((a) => a.id === agent) ? agent : about[0].id);
     this.el.prepend(this.tour.el);
     if (onLeave) {
       const x = h('button', { className: 'leave', ariaLabel: 'Back' }, icon(ICON.close, 16));
@@ -60,7 +60,7 @@ export class Welcome {
   /** The one thing to do next about the chosen agent: { say, act, task, command }. */
   next(a) {
     if (a.id === 'shell') return { say: 'A plain terminal, with no agent. You can start one later from the top right.' };
-    const account = a.id === 'codex' ? 'ChatGPT' : 'Claude';
+    const { account, note } = this.about.find((x) => x.id === a.id);
     if (!a.installed) {
       const none = !this.agents.some((x) => x.installed && x.id !== 'shell');
       return {
@@ -73,7 +73,7 @@ export class Welcome {
     if (a.signedOut) return { say: `${a.name} is installed. Sign in with your ${account} account to use it.`, act: a.signin && 'Sign in', task: 'signin', command: a.signin };
     if (a.failed) return { say: `The update did not work: ${a.failed}`, act: 'Try again', task: 'update' };
     if (a.behind) return { say: `${a.name} is ready to use. Version ${a.latest} is out.`, act: 'Update', task: 'update' };
-    return { say: `${a.name} is ready to use.${a.id === 'codex' ? ' The first time, it asks whether to trust Ion’s hooks. They tell Ion when it is working or needs you.' : ''}` };
+    return { say: `${a.name} is ready to use.${note ? ` ${note}` : ''}` };
   }
 
   /** What stands under each agent's name. */
