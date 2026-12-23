@@ -7,11 +7,11 @@ const path = require('node:path');
 // `update` and `login` are the agent's own subcommands. `feed` says what the newest version is.
 const AGENTS = {
   claude: {
-    name: 'Claude Code', install: 'curl -fsSL https://claude.ai/install.sh | bash', update: ['update'], login: ['auth', 'status'],
+    name: 'Claude Code', install: 'curl -fsSL https://claude.ai/install.sh | bash', update: ['update'], login: ['auth', 'status'], signin: 'claude auth login',
     feed: 'https://registry.npmjs.org/-/package/@anthropic-ai/claude-code/dist-tags',
   },
   codex: {
-    name: 'Codex', install: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh', update: ['update'], login: ['login', 'status'],
+    name: 'Codex', install: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh', update: ['update'], login: ['login', 'status'], signin: 'codex login',
     feed: 'https://registry.npmjs.org/@openai/codex/latest',
   },
 };
@@ -53,14 +53,18 @@ class Agents {
     return this.env;
   }
 
-  async find(id) {
+  /** Every folder an agent may be in, including where an installer has only just put it. */
+  async dirs() {
     const { PATH } = await this.env;
-    const dirs = process.env.ION_AGENTS ? [path.dirname(process.env.ION_AGENTS)] : [...PATH.split(path.delimiter), ...USUAL];
-    return dirs.map((d) => path.join(d, id)).find((f) => { try { fs.accessSync(f, fs.constants.X_OK); return fs.statSync(f).isFile(); } catch { return false; } });
+    return process.env.ION_AGENTS ? [path.dirname(process.env.ION_AGENTS)] : [...PATH.split(path.delimiter), ...USUAL];
+  }
+
+  async find(id) {
+    return (await this.dirs()).map((d) => path.join(d, id)).find((f) => { try { fs.accessSync(f, fs.constants.X_OK); return fs.statSync(f).isFile(); } catch { return false; } });
   }
 
   async list() {
-    return Promise.all(Object.entries(AGENTS).map(async ([id, a]) => ({ id, name: a.name, install: a.install, installed: !!(await this.find(id)) })));
+    return Promise.all(Object.entries(AGENTS).map(async ([id, a]) => ({ id, name: a.name, install: a.install, signin: a.signin, installed: !!(await this.find(id)) })));
   }
 
   async ask(file, args) {

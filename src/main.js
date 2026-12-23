@@ -120,7 +120,11 @@ on('agent', ({ id }) => { state.agent = id === 'shell' || Object.hasOwn(AGENTS, 
 on('folder', pickFolder);
 on('recent', () => state.folders.filter(isDir));
 on('isdir', ({ dir }) => isDir(dir));
-on('term:start', (t) => { terminals.start(t); if (!t.install) remember(terminals.all.get(t.id).dir); });
+on('term:start', async (t) => {
+  const PATH = t.install && [...await agents.dirs(), process.env.PATH].join(path.delimiter);
+  terminals.start({ ...t, PATH });
+  if (!t.install) remember(terminals.all.get(t.id).dir);
+});
 on('term:write', ({ id, data }) => terminals.write(id, data));
 on('term:resize', ({ id, cols, rows }) => terminals.resize(id, cols, rows));
 on('term:dir', ({ id, dir }) => terminals.moved(id, dir));
