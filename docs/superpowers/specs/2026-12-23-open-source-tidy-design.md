@@ -1,6 +1,6 @@
 # Making Ion easy to contribute to
 
-Status: waiting for approval.
+Status: approved on 23 December 2026.
 
 ## Why
 
@@ -138,8 +138,8 @@ pictures. `main.mjs` keeps the toolbar, the panels, events and start.
 ## Before the first push
 
 - **License.** The owner's choice. MIT is suggested: short, well known, and few conditions.
-- **Author email.** Every commit carries a name made from the owner's computer. Changing it means rewriting history, so it is
-  done before anything is pushed, or not at all.
+- **Author email.** Every commit carried a name made from the owner's computer. The history was rewritten on
+  23 December 2026 to use `cutedandelion@ion-dev`, before anything was pushed.
 
 ## Afterwards, each on its own
 
