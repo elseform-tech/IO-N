@@ -1,0 +1,7 @@
+{
+  "name": "ion",
+  "version": "1.0.0",
+  "description": "Small live apps beside the terminal, in Ion",
+  "skills": "./skills/",
+  "interface": { "displayName": "Ion", "shortDescription": "Make a live app beside this terminal" }
+}

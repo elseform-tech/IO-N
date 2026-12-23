@@ -22,11 +22,12 @@ things in Ion**. Where an agent cannot do something itself, Ion makes up the dif
 | Agent | `/ion` | Being stopped | Hooks | Tools approved by |
 |---|---|---|---|---|
 | Claude Code | A plugin for the session (`src/agent/plugin`) | Worked out from its transcript and a still screen (`doubt` in `terminals.js`) | A settings file for the session | `--allowedTools` |
-| Codex | It refuses unknown commands, so Ion puts a space before `/ion` as it is sent (`asksIon` in `terminal.mjs`). Codex cannot list it in its own `/` menu, so Ion shows it under the message box as it is typed (`hint` in `terminal.mjs`) | Reported by its `Interrupt` hook | `-c hooks=…`; Codex asks the user once to trust them | `default_tools_approval_mode` |
+| Codex | `@Ion`, from a plugin (`src/agent/codex`) that the user adds with a button. Codex reads plugins only from its own settings, so this one thing cannot be done per session. `/ion` works too: Codex refuses unknown commands, so Ion puts a space before it as it is sent (`asksIon` in `terminal.mjs`) | Reported by its `Interrupt` hook | `-c hooks=…`; Codex asks the user once to trust them | `default_tools_approval_mode` |
 
 ## Rules
 
-- **Never change the user's own configuration.** Everything is passed for one session, by flag or variable. An agent started outside Ion must behave as if Ion were not there.
+- **Never change the user's own configuration.** Everything is passed for one session, by flag or variable. An agent started outside Ion must behave as if Ion were not there. The one exception is a plugin the user adds by pressing a button.
+- **Look native.** Use the agent's own lists and commands. Draw nothing over its screen.
 - **Never switch off an agent's safety checks.** For example, `--dangerously-bypass-hook-trust` would also trust the hooks of any project that is opened. Let the agent ask, and explain it in `note`.
 - **Approve only Ion's own tools.** They open sandboxed apps. The commands an app wants to run are approved in Ion, by the user, and again when an agent rather than the user reopens the app.
 - **Keep text the user is asked to trust the same every time.** Put what varies in variables such as `$ION_SOCKET`, or they are asked again at each start.
@@ -47,7 +48,9 @@ things in Ion**. Where an agent cannot do something itself, Ion makes up the dif
    | `update` | Arguments that update it |
    | `feed`, `channel` | JSON with the newest version (`latest` or `version`), and which release channel this user follows. Optional: `channel` |
    | `resume` | The command that goes back to a session |
-   | `slash` | `'space'` if it refuses unknown commands but accepts them after a space. Ion then also shows the `/ion` hint |
+   | `ask` | How it is asked for an app in Getting Started, if not `/ion` |
+   | `plugin` | How to put Ion in the agent's own list, if that needs an install: `id`, `version`, `files` (a folder in `src/agent`), `list` and `add`. Raise `version` here and in the plugin when it changes, and users are offered it again |
+   | `slash` | `'space'` if it refuses unknown commands but accepts them after a space. |
    | `interrupts` | `true` if a hook reports being stopped |
    | `note` | One line for setup, if its first start asks the user something |
 

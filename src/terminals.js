@@ -17,8 +17,8 @@ function readFrom(file, start) {
 }
 const shellDir = path.join(__dirname, 'shell');
 
-/** Whether a prompt asks for an Ion app: /ion, "ion a clock", or Ion by name together with a request to make something. */
-const wantsApp = (prompt) => /^\/ion(:ion)?(\s|$)/.test(prompt) || /^ion(\s*:|,?\s+(an?|the|my|some)\s)/i.test(prompt)
+/** Whether a prompt asks for an Ion app: /ion, @ion, "ion a clock", or Ion by name together with a request to make something. */
+const wantsApp = (prompt) => /^[/@]ion(:ion)?(\s|$)/i.test(prompt) || /^ion(\s*:|,?\s+(an?|the|my|some)\s)/i.test(prompt)
   || (/\bion\b/i.test(prompt) && /\b(make|build|create|show|give|draw|design|generate|want|need|add|open)\b/i.test(prompt));
 
 /** A session's id becomes part of a command, and anything in a tile can report one, so it must not read as an option. */
@@ -169,8 +169,8 @@ class Terminals {
     if (t.live !== e.session_id) return;
     if (name === 'UserPromptSubmit') {
       t.session = isSession(e.session_id) ? e.session_id : null; // only a session with a prompt can be resumed
-      const prompt = (e.prompt || '').trim();
-      this.set(id, t, 'working', !!t.forming || wantsApp(prompt), prompt.replace(/^\/?ion(:ion\b|:)?,?\s+|^(please\s+)?(make|build|create)\s+(me\s+)?an?\s+ion\s+app(\s*:|\s+(for|of|that\s+shows))?\s*/i, '').slice(0, 160));
+      const prompt = (e.prompt || '').trim().replace(/^\[@Ion\]\(plugin:[^)]*\)\s*/i, '@ion '); // how Codex writes a mention
+      this.set(id, t, 'working', !!t.forming || wantsApp(prompt), prompt.replace(/^[/@]?ion(:ion\b|:)?,?\s+|^(please\s+)?(make|build|create)\s+(me\s+)?an?\s+ion\s+app(\s*:|\s+(for|of|that\s+shows))?\s*/i, '').slice(0, 160));
       this.changed();
     } else if (name === 'PermissionRequest' || (name === 'Notification' && e.notification_type === 'permission_prompt')) {
       if (t.state === 'working') this.set(id, t, 'asking', undefined, undefined, noteOf(e));

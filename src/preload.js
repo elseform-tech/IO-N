@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
-const CALLS = ['init', 'layout', 'agents', 'agent', 'agents:check', 'agents:update', 'folder', 'recent', 'isdir', 'shoot', 'shots', 'link', 'quit', 'notify', 'waiting', 'quiet',
+const CALLS = ['init', 'layout', 'agents', 'agent', 'agents:check', 'agents:update', 'agents:add', 'folder', 'recent', 'isdir', 'shoot', 'shots', 'link', 'quit', 'notify', 'waiting', 'quiet',
   'term:start', 'term:write', 'term:resize', 'term:dir', 'term:agent', 'term:formed', 'term:close',
   'app:open', 'app:close', 'app:approve', 'app:error', 'app:delete', 'app:link'];
 const EVENTS = ['do', 'project', 'agents', 'switch', 'goto', 'visit', 'agent', 'feed', 'term:data', 'term:exit', 'app:show', 'app:hide', 'app:gone'];

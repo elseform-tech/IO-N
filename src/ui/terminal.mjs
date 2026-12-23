@@ -47,7 +47,6 @@ export class TermTile {
       setTimeout(() => { send(data); const after = held; held = null; after.forEach(typed); }, 200);
     };
     this.term.onData(typed);
-    if (slash) this.hint(() => slash() === 'space', send);
     this.start = { id, dir, agent, session, install, task, key };
     this.observer = new ResizeObserver(() => this.fitSoon());
     this.observer.observe(el);
@@ -94,35 +93,6 @@ export class TermTile {
       if (/^\s*[›❯>] /.test(line)) return /^\s*[›❯>] \/ion(\s|$)/.test(line) ? up + 1 : 0;
     }
     return 0;
-  }
-
-  /** Some agents cannot list /ion among their commands, so Ion shows it as it is typed. Pressing it writes the rest. */
-  hint(wanted, send) {
-    const el = Object.assign(document.createElement('button'), { className: 'ion-hint', hidden: true, tabIndex: -1 });
-    el.append(Object.assign(document.createElement('b'), { textContent: '/ion' }), Object.assign(document.createElement('span'), { textContent: 'make an Ion app: say what it should show' }));
-    el.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); });
-    el.onclick = () => { send('/ion '.slice(this.begun().length)); this.focus(); };
-    this.el.append(el);
-    const look = () => {
-      const begun = wanted() ? this.begun() : '';
-      el.hidden = !begun;
-      if (!begun || !this.cell) return;
-      const b = this.term.buffer.active;
-      // Under the message box, clear of the agent's own list above it.
-      const row = Math.min(this.term.rows - 1, b.cursorY + 2);
-      const screen = this.el.querySelector('.xterm-screen').getBoundingClientRect();
-      const box = this.el.getBoundingClientRect();
-      Object.assign(el.style, { top: `${screen.top - box.top + row * this.cell.h}px`, left: `${screen.left - box.left}px`, height: `${this.cell.h}px`, fontSize: `${fontSize}px`, paddingLeft: `${2 * this.cell.w}px` });
-    };
-    this.term.onWriteParsed(look);
-    this.term.onResize(look);
-  }
-
-  /** The part of /ion written so far, when that is the whole message. */
-  begun() {
-    const b = this.term.buffer.active;
-    const line = b.getLine(b.baseY + b.cursorY)?.translateToString(true) ?? '';
-    return line.match(/^\s*[›❯>] (\/(?:i(?:on?)?)?)\s*$/)?.[1] ?? '';
   }
 
   tint(hue) { this.term.options.theme = terminalTheme(hue); }

@@ -10,8 +10,6 @@ const TIDE = 'M3 15c2-2.4 4-2.4 6 0s4 2.4 6 0 4-2.4 6 0M12 4a6.5 6.5 0 0 1 6.5 6
 const HERE = { name: 'harbour', hue: 285 };
 const THERE = { name: 'greenhouse', hue: 165 };
 
-const ASK = '/ion a tide clock';
-
 /** The app that arrives: a day of tide as a ring, with now marked in light. */
 function tideClock() {
   const at = (i, r) => { const a = (i / 72) * Math.PI * 2 - Math.PI / 2; return `${(50 + Math.cos(a) * r).toFixed(2)} ${(50 + Math.sin(a) * r).toFixed(2)}`; };
@@ -26,7 +24,9 @@ function tideClock() {
 }
 
 export class Tour {
-  constructor(agent) {
+  /** asks: how each agent is asked for an app, by id. */
+  constructor(agent, asks) {
+    this.asks = asks;
     this.fast = matchMedia('(prefers-reduced-motion: reduce)').matches; // then each part is a still picture
     this.agent = agent;
     this.versions = {};
@@ -40,7 +40,7 @@ export class Tour {
       h('div', { className: 't-top' }, this.face.el, icon(ICON.folder, 12), this.name),
       h('div', { className: 't-tools' }, ...['agents', 'apps', ...Object.keys(LOOKS), 'shell', 'projects'].map((k) => icon(ICON[k], 12))), this.stage, this.map, this.keys, this.pointer);
     this.parts = [
-      ['Ask for an app', `Type ${ASK}`, 11000, () => this.ask()],
+      ['Ask for an app', `Type ${this.line}`, 11000, () => this.ask()],
       ['Arrange', 'Drag in the picture at the top', 7000, () => this.arrange()],
       ['Switch projects', 'Hold Ctrl, tap Tab', 6500, () => this.change()],
       ['When it needs you', 'The face turns amber. Press it for your inbox', 11500, () => this.answer()],
@@ -55,10 +55,13 @@ export class Tour {
     this.play(0);
   }
 
+  get line() { return `${this.asks[this.agent] ?? '/ion'} a tide clock`; }
+
   /** The small Ion shows whichever agent is picked. */
   for(agent) {
     if (agent === 'shell' || agent === this.agent) return;
     this.agent = agent;
+    this.parts[0].hint.textContent = `Type ${this.line}`;
     this.play(0);
   }
 
@@ -140,7 +143,7 @@ export class Tour {
   harbour() {
     const b = this.board(HERE);
     const coder = this.coder(b, 0, 49.4);
-    coder.enter(ASK);
+    coder.enter(this.line);
     coder.reply('Your tide clock is open.');
     const app = this.tile(b, 50.6, 49.4, tideClock());
     return { b, term: coder.tile, app };
@@ -152,7 +155,7 @@ export class Tour {
     const coder = this.coder(b, 0, 100);
     const one = this.piece(0, 100, true);
     await this.wait(1100);
-    for (const c of ASK) { coder.type(c); await this.wait(62); }
+    for (const c of this.line) { coder.type(c); await this.wait(62); }
     await this.wait(600);
     coder.enter();
     coder.busy();

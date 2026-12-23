@@ -455,6 +455,7 @@ const map = createMap($('map'), {
 });
 
 const drawer = createDrawer($('drawer'), {
+  ask: () => known.find((a) => a.id === agent)?.ask ?? '/ion',
   list: () => [...apps.values()].map((a) => ({ ...a, shown: boards.some((b) => L.ids(b.tree).includes(a.id)) })),
   open(id) {
     const b = boards.find((x) => L.ids(x.tree).includes(id));
@@ -470,6 +471,7 @@ const drawer = createDrawer($('drawer'), {
 const status = createStatus($('status'), $('agents'), {
   check: () => host.call('agents:check'),
   update: (id) => host.call('agents:update', { id }),
+  add: (id) => host.call('agents:add', { id }),
   setup: (id) => begin(id),
   tiles: () => [...tiles.values()].filter((t) => t.kind === 'term'),
   onClose() { if (now && !welcome) setFocus(now.focus); },

@@ -23,7 +23,7 @@ const call = (method, params) => new Promise((resolve, reject) => {
 const server = new McpServer({ name: 'ion', version: '0.1.0' }, {
   instructions: `This terminal is a tile inside Ion, a tiling workspace. An "Ion app" is a small disposable app shown as another tile beside it. It is not part of the user's project.
 
-Create one only when the user types /ion, begins a message with the word ion ("ion a tide clock"), or asks for Ion by name, meaning this workspace and not something else called ion. Otherwise treat requests for apps, dashboards and games as normal project work. Once an Ion app exists, follow-up requests about it need no special word.
+Create one only when the user types /ion or @Ion, begins a message with the word ion ("ion a tide clock"), or asks for Ion by name, meaning this workspace and not something else called ion. Otherwise treat requests for apps, dashboards and games as normal project work. Once an Ion app exists, follow-up requests about it need no special word.
 
 For an Ion app, write no project files. Build a complete first version right away instead of asking design questions, then refine it from feedback.`,
 });
@@ -42,7 +42,7 @@ const feeds = z.array(z.object({
   every: z.number().min(5).max(86400).describe('Seconds between runs'),
 }).strict()).max(10);
 
-tool('create_ion_app', `Create an Ion app and open it as a tile beside this terminal. Only when the user types /ion, begins a message with the word ion, or asks for Ion by name.
+tool('create_ion_app', `Create an Ion app and open it as a tile beside this terminal. Only when the user types /ion or @Ion, begins a message with the word ion, or asks for Ion by name.
 
 It runs in a sandbox: no network, no external scripts, fonts or images, no localStorage, no alert or prompt. Everything is inline.
 

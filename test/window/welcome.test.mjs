@@ -34,8 +34,8 @@ case "$1" in --version) echo 2.1.9 ;; auth) [ -f ${bin}/signed ] && echo '{"logg
   assert.equal(await w.locator('.likeness.claude .mascot').count(), 1, 'it looks like Claude Code');
   await w.locator('.one').filter({ hasText: 'Codex' }).click();
   await until('it looks like Codex', () => w.locator('.likeness.codex').count());
-  await until('codex is asked with /ion too', async () => await typed() === '/ion a tide clock');
-  assert.match(await w.locator('.t-parts .on').textContent(), /\/ion a tide clock/);
+  await until('codex is asked with @Ion', async () => await typed() === '@Ion a tide clock');
+  assert.match(await w.locator('.t-parts .on').textContent(), /@Ion a tide clock/);
   await w.locator('.t-parts button').filter({ hasText: 'needs you' }).click();
   await until('the small face asks', () => w.locator('.t-top .face.asking').count());
   assert.equal(await w.locator('.t-top span').textContent(), 'greenhouse', 'the one asking is in another project');

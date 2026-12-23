@@ -68,7 +68,7 @@ function remember(dir) {
 }
 
 // ---------- parts ----------
-const agents = new Agents(pickShell(), (all) => send('agents', all));
+const agents = new Agents(pickShell(), (all) => send('agents', all), dataDir);
 const apps = new Apps({ dir: dataDir, send, env: () => agents.env });
 const bridge = openBridge({
   onHook: (tile, event, agent) => terminals.hook(tile, event, agent),
@@ -118,6 +118,7 @@ on('layout', ({ projects, now }) => {
 });
 on('agents', async ({ fresh }) => { if (fresh) await agents.refresh(); return agents.list(); });
 on('agents:check', () => agents.check());
+on('agents:add', ({ id }) => agents.add(id));
 on('agents:update', ({ id }) => agents.update(id));
 on('agent', ({ id }) => { state.agent = id === 'shell' || Object.hasOwn(AGENTS, id) ? id : state.agent; save(); });
 on('folder', pickFolder);

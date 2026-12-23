@@ -18,7 +18,7 @@ A quiet tiling workspace for coding agents. Type `/ion` and what you want to see
 - Every app is under the apps icon (`Cmd+E`), with its name. Type to narrow the list. The bin deletes an app permanently, after a second press.
 - Claude, Codex and a plain terminal each have an icon at the top right. `Cmd+N` starts the agent you used last.
 - The pulse icon (`Cmd+I`) shows each agent's version and what it is doing. It lights up when a newer version is out; Ion only looks, and the update runs when you press Update.
-- To get an app, type `/ion` and what you want, as in `/ion a tide clock`, in any agent. Asking for an Ion app in plain words works too.
+- To get an app, type `/ion` and what you want, as in `/ion a tide clock`, in Claude Code, or `@Ion a tide clock` in Codex. For Codex, press **Add @Ion** once in Getting Started or the Agents panel. Asking for an Ion app in plain words works too.
 - Asking for an app makes room for it at once, with what you asked for and a running clock, until the app lands there. Stopping the agent pauses it, and your next message wakes it.
 - Codex asks once whether to trust Ion's hooks, which it passes for the session only. Without them Codex and its Ion tools still work, but Ion cannot tell when it is working or asking.
 - A folder's colour is its identity. `cd` changes it.

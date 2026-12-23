@@ -11,7 +11,7 @@ test('agents: versions, an update by hand, a failure, one that is missing', asyn
   const list = path.join(bin, 'agents.json');
   fs.writeFileSync(list, JSON.stringify({
     claude: { name: 'Claude Code', install: 'true', update: ['update'], login: ['auth', 'status'], feed: feed('2.1.10') },
-    codex: { name: 'Codex', install: 'true' },
+    codex: { name: 'Codex', install: 'true', plugin: { id: 'ion@ion', version: '1.0.0', files: 'codex', list: ['list'], add: [['put', '{files}'], ['add']] } },
   }));
   // The first update fails, the second works.
   fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh
@@ -23,7 +23,7 @@ case "$1" in
 esac
 `, { mode: 0o755 });
   const dir = folder('agents');
-  const { app, w, errors, snap } = await launch({ env: { ION_AGENTS: list, ION_DIR: dir } });
+  const { app, w, errors, snap, data } = await launch({ env: { ION_AGENTS: list, ION_DIR: dir } });
   t.after(() => app.close());
   const { hook } = await tileSocket(w, dir);
   await hook('SessionStart', { source: 'startup' });
@@ -54,9 +54,25 @@ esac
   await w.click('#new-codex');
   await w.locator('#welcome [aria-pressed="true"]').filter({ hasText: 'Codex' }).waitFor();
   await w.click('#welcome .leave');
-  fs.writeFileSync(path.join(bin, 'codex'), '#!/bin/sh\necho 0.1.0\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'codex'), `#!/bin/sh
+cd ${bin}
+case "$1" in
+  --version) echo 0.1.0 ;;
+  list) if [ -f added ]; then echo '{"installed":[{"pluginId":"ion@ion","version":"1.0.0","enabled":true}]}'; else echo '{"installed":[]}'; fi ;;
+  put) echo "$2" >> put ;;
+  add) if [ -f once ]; then touch added; else touch once; echo "disk full"; exit 1; fi ;;
+esac
+`, { mode: 0o755 });
   await w.click('#agents');
   await until('codex noticed', () => w.locator('.agent').filter({ hasText: '0.1.0' }).count());
+  // Codex lists only installed plugins under @, so Ion offers to add itself. It never does so unasked.
+  await w.click('[aria-label="Add @Ion to Codex"]');
+  await until('says why it was not added', () => w.locator('.agent.failed').filter({ hasText: 'disk full' }).count());
+  await w.click('[aria-label="Add @Ion to Codex"]');
+  await until('added', async () => !(await w.locator('[aria-label="Add @Ion to Codex"]').count()) && !(await w.locator('.agent.busy').count()));
+  const files = fs.readFileSync(path.join(bin, 'put'), 'utf8').trim().split('\n').at(-1);
+  assert.ok(files.startsWith(data), 'its files are kept with Ion\'s data');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(files, 'plugins/ion/.codex-plugin/plugin.json'), 'utf8')).name, 'ion');
   await w.keyboard.press('Escape');
   await w.click('#new-codex');
   await until('a codex tile', async () => await w.locator('.tile').count() === 3);
