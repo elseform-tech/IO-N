@@ -1,5 +1,5 @@
 // How Ion works, shown by a small Ion that plays itself: asking for an app, arranging, switching projects,
-// and going to an agent that needs an answer. It uses the real face and the real particles, so what it shows is what happens.
+// and answering an agent in another project. It uses the real face and the real particles, so what it shows is what happens.
 import { Face } from './brand.mjs';
 import { Forming } from './forming.mjs';
 import { LOOKS, Likeness } from './likeness.mjs';
@@ -43,7 +43,7 @@ export class Tour {
       ['Ask for an app', `Type ${this.line}`, 11000, () => this.ask()],
       ['Arrange', 'Drag in the picture at the top', 7000, () => this.arrange()],
       ['Switch projects', 'Hold Ctrl, tap Tab', 6500, () => this.change()],
-      ['When it needs you', 'The face turns amber. Press it for your inbox', 11500, () => this.answer()],
+      ['When it needs you', 'The face turns amber. Press it to answer from here', 11500, () => this.answer()],
     ].map(([title, how, ms, play], i) => {
       const hint = h('span', { textContent: how });
       const line = h('i');
@@ -259,17 +259,18 @@ export class Tour {
     await this.wait(700);
     await this.point(letter, 0.5, 0.6);
     await this.wait(200);
-    letter.remove();
-    away.classList.add('gone');
-    b.classList.remove('gone');
-    coder.tile.classList.add('asking');
-    this.go(HERE);
-    await this.wait(1700);
-    this.pointer.classList.remove('shown');
+    // Its question opens right there. The project behind stays the same.
+    letter.append(coder.question);
+    await this.wait(900);
+    await this.point(coder.question, 0.12, 0.5);
+    await this.wait(500);
     coder.answered('Deleted 3 old charts.');
-    coder.tile.classList.remove('asking');
+    letter.replaceChildren(h('p', { textContent: 'Nothing is waiting for you' }));
     this.face.mood(null);
     this.face.feel('glad', 1500);
+    await this.wait(1300);
+    this.pointer.classList.remove('shown');
+    letter.remove();
   }
 
   end() { this.run = null; this.parts.forEach((p) => p.sweep?.cancel()); this.forming?.end(); this.face.end(); }

@@ -3,7 +3,7 @@
 
 /* A room dyed by its folder: --h is the hue, set on the page and again on every tile. */
 @property --h { syntax: "<number>"; inherits: true; initial-value: 220; }
-:root, .tile, .t-screen, .t-board, .letter, .piece, .card, .app, .known, #here, #names button {
+:root, .tile, .t-screen, .t-board, .letter, .unfolded, .t-inbox, .piece, .card, .app, .known, #here, #names button {
   --gutter: oklch(.165 .034 var(--h));
   --surface: oklch(.25 .048 var(--h));
   --raised: oklch(.32 .042 var(--h));
@@ -196,6 +196,16 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 .letter .from svg { color: oklch(.8 .12 var(--h)); fill: oklch(.8 .12 var(--h) / .22); }
 .letter time { font-size: 12px; color: var(--dim); }
 .letter .says { grid-column: 2 / 4; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+#inbox { transition: width .3s var(--glide); }
+#inbox.wide { width: min(720px, calc(100vw - 16px)); }
+.unfolded { margin: 2px 0 8px; padding-bottom: 10px; border-radius: 10px; background: var(--surface); animation: born .3s var(--glide); }
+.peek { margin: 2px 12px 8px 46px; max-height: min(44vh, 400px); overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.4; outline: 0; user-select: text; }
+.peek > div { min-height: 1.4em; }
+.peek span { padding: .2em 0; }
+.peek .rule { min-height: 0; margin: .7em 0; border-top: 1px solid var(--faint); }
+.peek:focus .at { box-shadow: -2px 0 var(--light); }
+.there { margin-left: 46px; font-size: 12px; color: var(--dim); }
+.there:hover { color: var(--light); }
 #inbox .none { margin: 24px 0 20px; text-align: center; color: var(--dim); }
 #inbox .bell { margin: 6px 0 2px; padding: 8px 12px; display: flex; align-items: center; gap: 14px; font-size: 12px; border-radius: 8px; color: var(--dim); }
 #inbox .bell:hover { color: var(--ink); }
@@ -346,6 +356,7 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 .t-inbox p { margin: 0; }
 .t-inbox .from { display: flex; align-items: center; gap: 1cqw; color: var(--dim); }
 .t-inbox .from svg { color: oklch(.8 .12 285); fill: oklch(.8 .12 285 / .22); }
+.t-inbox .l-ask { margin-top: 1.4cqh; }
 .t-top { z-index: 1; }
 .t-keys { position: absolute; z-index: 2; left: 50%; bottom: 5cqh; display: flex; gap: 1cqw; transform: translateX(-50%); opacity: 0; transition: opacity .25s; }
 .t-keys.shown { opacity: 1; }

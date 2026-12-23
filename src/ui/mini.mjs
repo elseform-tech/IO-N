@@ -2,9 +2,9 @@
 // a screenshot, so a preview is instant, never stale, and works for projects that are out of sight.
 const CUBE = [0, 95, 135, 175, 215, 255];
 const NAMES = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'];
-const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
+export const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
 
-function palette(theme, n) {
+export function palette(theme, n) {
   if (n < 8) return theme[NAMES[n]];
   if (n < 16) return theme[`bright${NAMES[n - 8][0].toUpperCase()}${NAMES[n - 8].slice(1)}`];
   if (n > 231) return hex((8 + (n - 232) * 10) * 0x10101);

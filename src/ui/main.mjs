@@ -480,7 +480,9 @@ const inbox = createInbox($('inbox'), $('brand'), {
   waiting: () => [...tiles.values()].filter((t) => t.state === 'asking' || t.state === 'done')
     .map((t) => ({ id: t.id, state: t.state, agent: t.agent, note: t.note, since: t.since, project: t.board.name, hue: t.board.hue }))
     .sort((a, b) => (b.state === 'asking') - (a.state === 'asking') || a.since - b.since),
+  body: (id) => tiles.get(id)?.body,
   go: visit,
+  read(id) { const t = tiles.get(id); if (t?.state === 'done') setState(t, 'idle'); },
   onQuiet: (quiet) => host.call('quiet', { quiet }),
   onClose() { if (now && !welcome) setFocus(now.focus); },
 });

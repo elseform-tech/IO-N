@@ -39,7 +39,9 @@ case "$1" in --version) echo 2.1.9 ;; auth) [ -f ${bin}/signed ] && echo '{"logg
   await w.locator('.t-parts button').filter({ hasText: 'needs you' }).click();
   await until('the small face asks', () => w.locator('.t-top .face.asking').count());
   assert.equal(await w.locator('.t-top span').textContent(), 'greenhouse', 'the one asking is in another project');
-  await until('taken there', async () => await w.locator('.t-top span').textContent() === 'harbour' && await w.locator('.t-tile.asking').count());
+  await until('its question opens in the inbox', async () => /1\. Yes/.test(await w.locator('.t-inbox').textContent({ timeout: 6000 })));
+  await until('answered', async () => !(await w.locator('.t-top .face.asking').count()));
+  assert.equal(await w.locator('.t-top span').textContent(), 'greenhouse', 'without leaving the project');
   assert.equal(await w.locator('.t-parts .on').count(), 1);
 
   await w.locator('.one').filter({ hasText: 'Codex' }).click();

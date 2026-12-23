@@ -12,7 +12,7 @@ things in Ion**. Where an agent cannot do something itself, Ion makes up the dif
 | A button, setup, install, sign-in, version, update | The catalog, `src/agents.js` |
 | Ion's six tools, with no permission question | The wrapper, `src/shell/agents.sh`, passes the MCP server (`src/agent/mcp.mjs`) and pre-approves those tools only |
 | `/ion a tide clock` | A command where the agent allows one; otherwise `slash` in the catalog |
-| Working, asking and finished: the face, the tile's edge, the inbox, notifications | Hooks, `src/bridge.js`, read in `src/terminals.js` |
+| Working, asking and finished: the face, the tile's edge, the inbox, notifications | Hooks, `src/bridge.js`, read in `src/terminals.js`. The inbox shows the agent's own screen and passes on what is typed (`src/ui/peek.mjs`), so any kind of question can be answered there |
 | Room for an app from the moment it is asked for, which rests when the agent is stopped | The prompt and interrupt hooks |
 | The conversation back after a restart | `resume` in the catalog, with the session id from the hooks |
 | Its likeness in Getting Started | `src/ui/likeness.mjs` |

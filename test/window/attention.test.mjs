@@ -35,6 +35,7 @@ test('projects: attention, closing, restart', async (t) => {
   assert.match(await w.locator('.letter').innerText(), /harbour[\s\S]*Wants to run rm -r pier/);
   await wait(400); await snap('inbox');
   await w.keyboard.press('Enter');
+  await w.click('.there');
   await until('taken there', async () => await where() === 'harbour');
   assert.equal(await w.locator('.board:not([hidden]) .tile').count(), 3);
   await hook('Stop');

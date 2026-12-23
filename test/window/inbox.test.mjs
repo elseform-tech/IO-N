@@ -118,14 +118,70 @@ test('one inbox for every project and both agents', async (t) => {
   assert.match(letters[0], /lantern[\s\S]*Wants to run rm wick/, 'questions come first');
   assert.match(letters[1], /harbour[\s\S]*The pier is mended/);
   await wait(300); await snap('inbox-projects');
+  // Reading one leaves you where you are, and it is then off the list.
   await w.locator('.letter').nth(1).click();
-  await until('harbour', async () => await w.locator('#where').textContent() === 'harbour');
+  await w.locator('.peek').waitFor();
+  await w.keyboard.press('Escape');
   await until('one left', async () => await w.locator('#brand .count').textContent() === '1');
-  await w.click('#brand');
+  assert.equal(await w.locator('#inbox[open]').count(), 1, 'Escape goes back to the list first');
+  assert.equal(await w.locator('#where').textContent(), 'orchard');
+  // A question stays until it is answered.
   await w.locator('.letter').click();
+  await w.click('.there');
   await until('lantern', async () => await w.locator('#where').textContent() === 'lantern');
-  assert.equal(await w.locator('#brand .count').textContent(), '1', 'a question stays until it is answered');
+  assert.equal(await w.locator('#inbox[open]').count(), 0);
+  assert.equal(await w.locator('#brand .count').textContent(), '1');
   await b.hook('PostToolUse', {}, 'codex');
   await until('none', async () => await w.locator('#brand .count').textContent() === '');
+  assert.deepEqual(errors, []);
+});
+
+test('agents are answered from the inbox, one after another, without leaving the project', async (t) => {
+  const dirs = ['harbour', 'lantern', 'orchard'].map(folder);
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ionbin-'));
+  fs.writeFileSync(path.join(bin, 'box.js'), BOX);
+  const { app, w, errors, snap } = await launch({ env: { ION_DIR: dirs[0] } });
+  t.after(() => app.close());
+  const sent = (dir) => { try { return fs.readFileSync(path.join(dir, 'sent.txt'), 'utf8').trim().split('\n').filter((l) => !/\bhi$/.test(l)); } catch { return []; } };
+  const hooks = [];
+  for (const dir of dirs) {
+    if (dir !== dirs[0]) await app.evaluate(({ BrowserWindow }, d) => BrowserWindow.getAllWindows()[0].webContents.send('project', { dir: d }), dir);
+    await until(dir, async () => await w.locator('#where').textContent() === path.basename(dir));
+    hooks.push((await tileSocket(w, dir)).hook);
+    if (dir === dirs[2]) break;
+    await w.keyboard.type(`clear; echo "May I mend ${path.basename(dir)}?"; node ${bin}/box.js\n`);
+    await until('box', async () => { await w.keyboard.type('hi\n'); await wait(400); return fs.existsSync(path.join(dir, 'sent.txt')); });
+  }
+  for (const hook of hooks.slice(0, 2)) {
+    await hook('UserPromptSubmit', { prompt: 'mend' });
+    await hook('PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'mend' } });
+  }
+  await until('two', async () => await w.locator('#brand .count').textContent() === '2');
+  await w.click('#brand');
+  await w.keyboard.press('Enter');
+  await w.keyboard.press('Enter'); // pressed twice: the second must not answer
+  await until('its own screen', async () => /May I mend harbour\?/.test(await w.locator('.peek').innerText()));
+  await wait(500); await snap('answering');
+  assert.deepEqual(sent(dirs[0]), []);
+  await w.keyboard.type('yes', { delay: 20 });
+  await until('shown as it is typed', async () => /yes/.test(await w.locator('.peek').innerText()));
+  await w.keyboard.press('Enter');
+  await until('answered', () => sent(dirs[0]).length === 1);
+  assert.deepEqual(sent(dirs[0]), ['sent yes']);
+  await hooks[0]('PostToolUse');
+  await until('back at the list', async () => !(await w.locator('.peek').count()) && await w.locator('.letter').count() === 1);
+  await w.keyboard.type('no');
+  await wait(200);
+  assert.deepEqual(sent(dirs[1]), [], 'nothing reaches the next one until it is opened');
+  await w.keyboard.press('Enter');
+  await until('the next', async () => /May I mend lantern\?/.test(await w.locator('.peek').innerText()));
+  await wait(400);
+  await w.keyboard.type('no', { delay: 20 });
+  await w.keyboard.press('Enter');
+  await until('answered too', () => sent(dirs[1]).length === 1);
+  await hooks[1]('PostToolUse');
+  await until('empty', async () => /Nothing is waiting/.test(await w.locator('#inbox').innerText()));
+  assert.equal(await w.locator('#where').textContent(), 'orchard');
+  assert.deepEqual(sent(dirs[0]), ['sent yes']);
   assert.deepEqual(errors, []);
 });
