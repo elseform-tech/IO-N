@@ -274,6 +274,8 @@ app.whenReady().then(() => {
   win.once('ready-to-show', () => (background ? win.showInactive() : win.show()));
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
+  // Only Ion decides what a tile shows. An app that moved its own frame could run another app's code with its own leave.
+  win.webContents.on('will-frame-navigate', (e) => { if (!e.isMainFrame && e.initiator !== win.webContents.mainFrame) e.preventDefault(); });
   // Hold Ctrl and tap Tab to look through projects; let go to land. Read here so it also works inside an app's frame.
   let held = false;
   // The Tab is not stopped here, because Chromium would then hide the release of Ctrl too; the page ignores it instead.

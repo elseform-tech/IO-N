@@ -22,8 +22,8 @@ export class AppTile {
 
   show(app) {
     this.id = app.id;
-    // One that goes online starts again once it is allowed: what it asked for before then was refused.
-    const allowed = app.approved && this.gate && app.access?.length;
+    // It starts again once it is allowed: what it asked for before then was refused.
+    const allowed = app.approved && this.gate;
     if (this.version !== app.version || allowed) {
       this.starts = (this.starts ?? 0) + 1;
       this.version = app.version;
@@ -79,7 +79,7 @@ export class AppTile {
   message(m) {
     if (m.type === 'ready') Object.values(this.latest).forEach((x) => this.post(x));
     if (m.type === 'error') host.call('app:error', { id: this.id, message: m.message });
-    if (m.type === 'ask') {
+    if (m.type === 'ask' && !this.gate) { // before it is allowed its questions go unanswered; it starts again after
       const { starts } = this;
       host.call('app:ask', { id: this.id, what: m.what, params: m.params }).then((said) => { if (starts === this.starts) this.frame.contentWindow?.postMessage({ type: 'answer', n: m.n, ...said }, '*'); });
     }

@@ -54,13 +54,22 @@ test('an app goes online once allowed, with a key it never sees, and works offli
   assert.ok(!known.includes('sesame'), 'the agent is not told the key');
   assert.ok(!fs.readFileSync(path.join(data, 'keys.json'), 'utf8').includes('sesame'));
 
+  // An app cannot move its own frame to another app's code.
+  const other = await call('create_ion_app', { title: 'Other', html: '<output id="o">other</output>' });
+  await until('both', async () => await w.locator('.tile iframe').count() === 2);
+  const mine = w.frames().find((f) => f.url().includes(made.id));
+  await mine.evaluate((to) => { location.href = to; }, `ion-app://${other.id}/`).catch(() => {});
+  await wait(500);
+  assert.equal(w.frames().filter((f) => f.url().includes(other.id)).length, 1);
+  await call('close_ion_app', { id: other.id });
+
   // The connection goes, and the app is opened again.
   s.closeAllConnections();
   await new Promise((done) => { s.close(done); });
   await call('close_ion_app', { id: made.id });
   await until('put away', async () => await w.locator('.tile').count() === 1);
   await w.click('#apps');
-  await w.locator('#drawer .face-of').click();
+  await w.locator('#drawer .face-of').filter({ hasText: 'Tide' }).click();
   await until('what it last knew', async () => /^offline 3 Could not reach/.test(await frame.locator('#o').textContent()));
   assert.deepEqual(errors, []);
 });

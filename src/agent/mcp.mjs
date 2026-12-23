@@ -60,6 +60,7 @@ To call an API, list its site in access and use ion.fetch. The user allows the s
   const r = await ion.fetch('https://api.example.com/v1/tides?day=' + day)  // takes method, headers, body; gives a normal Response, for any status
   Images: URL.createObjectURL(await r.blob()), with their site in access too.
   If the API needs a key, describe it in access[].key. Ion asks the user for it and adds it to each request. Never ask for a key in the chat, put one in the app, or read one from the project. Prefer an API that needs none when it is as good.
+  Do not try the API from the terminal first: that stops to ask the user. Write the app from what you know of the API, tolerant of missing fields, and correct it from list_ion_apps.
   Name as few sites as you can, and ask for send only if the app changes something there. Act on what the user does; when polling, a minute or more is usually enough.
 
 To remember things, use await ion.save('name', value) and await ion.load('name') (JSON; undefined if there is none; 2 MB in all). For an app that is online, save the last good answer, draw it at once when the app opens, and keep it, visibly older, when a request fails. It should be worth opening with no connection.

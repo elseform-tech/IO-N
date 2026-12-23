@@ -23,6 +23,7 @@ async function server(t) {
       if (pathname === '/zip') { res.writeHead(200, { 'content-encoding': 'gzip' }).end(zlib.gzipSync('squeezed')); return; }
       if (pathname === '/bomb') { res.writeHead(200, { 'content-encoding': 'gzip' }).end(zlib.gzipSync(Buffer.alloc(11 * 1024 * 1024))); return; }
       if (pathname === '/locked') { res.writeHead(req.headers.authorization === 'Bearer right' ? 200 : 401).end('{}'); return; }
+      if (pathname === '/echo') { res.writeHead(200, { 'x-said': req.headers['x-key'] }).end(`you said ${req.headers['x-key']} ok`); return; }
       res.writeHead(200, { 'content-type': 'application/json', 'set-cookie': 'a=b' }).end('{"tide":3}');
     });
   });
@@ -65,8 +66,8 @@ test('an app reaches only the sites it was allowed, in the way it was allowed', 
 test('sending, and what a redirect does to it', async (t) => {
   const { host, seen } = await server(t);
   const access = [{ host, send: true }];
-  await request(access, none, { url: `http://${host}/x`, method: 'post', body: '{"é":1}', headers: { 'Content-Type': 'application/json', Host: 'evil', Cookie: 'c' } });
-  assert.deepEqual([seen[0].method, seen[0].body, seen[0].headers['content-type'], seen[0].headers.host, seen[0].headers.cookie], ['POST', '{"é":1}', 'application/json', host, undefined]);
+  await request(access, none, { url: `http://${host}/x`, method: 'post', body: '{"é":1}', headers: { 'Content-Type': 'application/json', Host: 'evil', Cookie: 'c', 'X-HTTP-Method-Override': 'DELETE' } });
+  assert.deepEqual([seen[0].method, seen[0].body, seen[0].headers['content-type'], seen[0].headers.host, seen[0].headers.cookie, seen[0].headers['x-http-method-override']], ['POST', '{"é":1}', 'application/json', host, undefined, undefined]);
   await request(access, none, { url: `http://${host}/to?url=/after`, method: 'POST', body: 'x' });
   assert.deepEqual([seen.at(-1).method, seen.at(-1).body], ['GET', '']);
   await request(access, none, { url: `http://${host}/to?as=307&url=/after`, method: 'POST', body: 'x' });
@@ -84,6 +85,14 @@ test('a key goes to its own site and nowhere else', async (t) => {
   assert.ok(!JSON.stringify(other.seen).includes('sesame'), 'not even after a redirect');
   await request([{ host, key: { name: 'appid', in: 'query' } }], keyFor, { url: `http://${host}/?q=1` });
   assert.equal(seen.at(-1).url, '/?q=1&appid=sesame');
+  const query = [{ host, key: { name: 'appid', in: 'query' } }, { host: other.host }];
+  await request(query, keyFor, { url: `http://${host}/to?url=${encodeURIComponent(`http://${other.host}/n?appid=sesame&b=1`)}` });
+  assert.equal(other.seen.at(-1).url, '/n?b=1', 'nor when the site passes it on');
+  const count = other.seen.length;
+  await assert.rejects(request(query, keyFor, { url: `http://${host}/to?url=${encodeURIComponent(`http://${other.host}/n?x=sesame`)}` }), /pass its key on/);
+  assert.equal(other.seen.length, count);
+  const echo = await request([{ host, key: { name: 'X-Key' } }], keyFor, { url: `http://${host}/echo` });
+  assert.deepEqual([echo.body.toString(), echo.headers['x-said']], ['you said ****** ok', '*'], 'nor is it handed back to the app');
 });
 
 test('keys are kept encrypted, per app and site', () => {
@@ -145,12 +154,18 @@ test('an app waits to be allowed, asks again when it matters, and keeps its note
   assert.equal(seen.length, before);
   assert.throws(() => apps.create({ title: 'x', html: 'x', dir, access: [{ host: 'https://a.com' }] }), /Not a site/);
 
+  await assert.rejects(apps.answer(a, 'load', { name: 'last' }), /Waiting/, 'nor read what the old code kept');
+  apps.approve(a, apps.hash(a));
   await apps.answer(a, 'save', { name: 'last', value: '{"tide":3}' });
   await assert.rejects(apps.answer(a, 'save', { name: 'big', value: 'x'.repeat(3e6) }), /2 MB/);
+  assert.ok(apps.approved(a));
+  apps.update({ id: a.id, html: 'three' });
+  assert.ok(!make().approved(make().need(a.id)), 'the hold outlives a restart');
+  apps.approve(a, apps.hash(a));
+  apps.approve(plain, apps.hash(plain));
   const later = make();
   assert.equal(await later.answer(later.need(a.id), 'load', { name: 'last' }), '{"tide":3}');
   assert.equal(await later.answer(later.need(plain.id), 'load', { name: 'last' }), null, 'each has its own');
-  assert.ok(!later.approved(later.need(a.id)), 'the hold outlives a restart');
   later.discard(later.need(a.id));
   assert.equal(fs.readFileSync(path.join(dir, 'keys.json'), 'utf8'), '{}', 'its key goes with it');
 });

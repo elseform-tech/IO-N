@@ -11,7 +11,7 @@ const PATIENCE = 30_000;
 const READS = new Set(['GET', 'HEAD']);
 const SENDS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 // Set by Ion or by the connection. A key's own header is refused as well.
-const OURS = /^(host|connection|content-length|transfer-encoding|accept-encoding|cookie|origin|referer|upgrade|te|trailer|keep-alive|expect|proxy-.*|sec-.*)$/i;
+const OURS = /^(host|connection|content-length|transfer-encoding|accept-encoding|cookie|origin|referer|upgrade|te|trailer|keep-alive|expect|proxy-.*|sec-.*|x-(http-)?method(-override)?)$/i;
 
 const home = new net.BlockList();
 for (const [a, n] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.168.0.0', 16]]) home.addSubnet(a, n, 'ipv4');
@@ -57,6 +57,18 @@ function once(url, { method, headers, body, signal }) {
   });
 }
 
+// A site may repeat a key in its answer. It is blotted out, byte for byte, before the app sees it.
+const forms = (secret) => [secret, encodeURIComponent(secret), Buffer.from(secret).toString('base64')].filter((s) => s.length > 3);
+function blot(res, secret) {
+  const body = Buffer.from(res.body);
+  let headers = JSON.stringify(res.headers);
+  for (const form of forms(secret)) {
+    for (let i = body.indexOf(form); i >= 0; i = body.indexOf(form, i + 1)) body.fill('*', i, i + Buffer.byteLength(form));
+    headers = headers.replaceAll(JSON.stringify(form).slice(1, -1), '*');
+  }
+  return { ...res, headers: JSON.parse(headers), body };
+}
+
 /**
  * access: the sites this app may reach, [{ host, send, key }]. keyFor: the user's key for a site, or null.
  * Resolves to { status, headers, body }, whatever the status; rejects when it was not allowed or got no answer.
@@ -71,6 +83,7 @@ async function request(access, keyFor, { url: asked, method = 'GET', headers = {
   let content = body || undefined;
   if (content && Buffer.byteLength(content) > MOST) throw new Error('The body is larger than 10 MB');
   const signal = AbortSignal.timeout(PATIENCE);
+  const used = new Set();
   for (let hop = 0; hop < 6; hop += 1) {
     const site = access.find((s) => s.host === url.host);
     if (!site) throw new Error(`${url.host} is not in this app's access list`);
@@ -84,6 +97,7 @@ async function request(access, keyFor, { url: asked, method = 'GET', headers = {
     to.hash = '';
     if (key) {
       const secret = keyFor(site.host);
+      if (secret) used.add(secret);
       if (secret && key.in === 'query') to.searchParams.set(key.name, secret);
       else if (secret) sent[key.name] = `${key.prefix ?? ''}${secret}`;
     }
@@ -93,8 +107,12 @@ async function request(access, keyFor, { url: asked, method = 'GET', headers = {
       throw new Error(signal.aborted ? `${url.host} did not answer in time` : `Could not reach ${url.host}: ${e.code ?? e.message}`);
     }
     const next = [301, 302, 303, 307, 308].includes(res.status) && res.headers.location;
-    if (!next) return res;
+    if (!next) return [...used].reduce(blot, res);
     try { url = new URL(next, url); } catch { throw new Error(`${site.host} sent it to an address that makes no sense`); }
+    if (url.host !== site.host) { // the key stays behind, even if the site put it in the new address
+      if (key) url.searchParams.delete(key.name);
+      if ([...used].some((s) => forms(s).some((f) => url.href.includes(f)))) throw new Error(`${site.host} tried to pass its key on to ${url.host}`);
+    }
     if (res.status === 303 || (res.status < 303 && how === 'POST')) { how = how === 'HEAD' ? 'HEAD' : 'GET'; content = undefined; }
   }
   throw new Error('Too many redirects');

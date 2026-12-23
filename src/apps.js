@@ -225,9 +225,10 @@ class Apps {
     }
   }
 
-  /** What an app asks of Ion itself. Its own notes need no approval; a site does. */
+  /** What an app asks of Ion itself. An app with nothing to allow may keep notes straight away. */
   async answer(a, what, params) {
     if (what === 'fetch') return this.fetch(a, params ?? {});
+    if (!this.approved(a)) throw new Error('Waiting for the user to allow this app'); // its notes may hold what a site said
     const file = path.join(this.dir, a.id, 'data.json');
     if (!a.data) { try { a.data = new Map(Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')))); } catch { a.data = new Map(); } }
     const { name, value } = params ?? {};
