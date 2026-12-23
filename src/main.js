@@ -288,8 +288,14 @@ app.whenReady().then(() => {
   win.loadURL('ion-ui://ion/');
 });
 app.on('window-all-closed', () => app.quit());
-app.on('will-quit', () => {
+let ended = false;
+app.on('will-quit', async (event) => {
+  if (ended) return;
+  ended = true;
   apps.all.forEach((a) => apps.stop(a));
-  terminals.closeAll();
   bridge.close();
+  if (!terminals.running.size) return;
+  event.preventDefault();
+  await terminals.closeAll().catch(() => {});
+  setImmediate(() => app.quit()); // asked again within this event, it would not be heard
 });

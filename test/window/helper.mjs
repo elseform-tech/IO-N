@@ -38,6 +38,11 @@ export async function launch({ data = fs.mkdtempSync(path.join(os.tmpdir(), 'ion
   await app.evaluate(({ Notification }) => { globalThis.notices = []; Notification.prototype.show = function show() { globalThis.notices.push(this); }; });
   // Someone may be using the computer: their pointer must not wander into a test. Playwright's own still works.
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setIgnoreMouseEvents(true));
+  // Even so, a window hears that a pointer passing over it has left, which would undo what a test is pointing at.
+  // Playwright's never leaves the window, so that is always someone else's.
+  const deaf = () => { for (const k of ['pointerleave', 'pointerout', 'mouseleave', 'mouseout']) window.addEventListener(k, (e) => { if (e.isTrusted && !e.relatedTarget) e.stopImmediatePropagation(); }, true); };
+  await w.addInitScript(deaf);
+  await w.evaluate(deaf);
   // Several test windows are open at once and only one can be in front, so each is told it is.
   await (await w.context().newCDPSession(w)).send('Emulation.setFocusEmulationEnabled', { enabled: true });
   const front = (on) => w.evaluate((v) => { document.hasFocus = () => v; }, on);

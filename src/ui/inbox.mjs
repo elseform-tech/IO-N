@@ -10,6 +10,8 @@ export function createInbox(el, button, { waiting, body, go, read, quiet, onQuie
   const badge = h('b', { className: 'count' });
   button.append(badge);
   let hushed = quiet;
+  let resting = false; // one was just answered: no other is chosen until the user does so
+  let pressed = 0; // when a key was last pressed
   let opened = null; // the one being answered: { id, state, peek }
 
   /** Leaves the one being answered. One that had finished has now been read. */
@@ -25,6 +27,7 @@ export function createInbox(el, button, { waiting, body, go, read, quiet, onQuie
     const same = opened?.id === t.id;
     fold();
     const it = !same && body(t.id);
+    resting = false;
     if (it) opened = { id: t.id, state: t.state, peek: createPeek(it, { label: `${t.project}, type to answer`, onBack: () => { fold(); draw(); el.querySelector(`[data-tile="${t.id}"]`)?.focus(); } }) };
     draw();
     opened?.peek.show();
@@ -44,7 +47,7 @@ export function createInbox(el, button, { waiting, body, go, read, quiet, onQuie
   function draw() {
     const all = waiting();
     const answered = opened && !all.some((t) => t.id === opened.id && t.state === opened.state);
-    if (answered) fold();
+    if (answered) { resting = document.activeElement === opened.peek.el; fold(); }
     const asking = all.filter((t) => t.state === 'asking').length;
     badge.textContent = all.length || '';
     button.classList.toggle('waiting-for-you', !!all.length);
@@ -69,12 +72,20 @@ export function createInbox(el, button, { waiting, body, go, read, quiet, onQuie
       });
       el.replaceChildren(...(rows.length ? rows : [h('p', { className: 'none', textContent: 'Nothing is waiting for you' })]), bell);
       if (typing) opened.peek.show();
+      else if (resting && letters.length) { letters[0].classList.add('next'); el.focus(); }
       else (letters.find((l) => l.dataset.tile === at) ?? letters[0] ?? bell).focus();
     }
     return all;
   }
 
+  el.tabIndex = -1;
+  el.addEventListener('keydown', (e) => { if (opened && e.target === opened.peek.el) pressed = performance.now(); }, true);
+  el.addEventListener('focusin', (e) => { if (e.target !== el) resting = false; });
   el.addEventListener('keydown', (e) => {
+    const calm = performance.now() - pressed > 700;
+    pressed = performance.now();
+    // Enter goes on to the next, but not as the end of something typed for the one before.
+    if (resting && e.target === el && e.key === 'Enter') { e.preventDefault(); if (calm && !e.repeat) el.querySelector('.letter')?.click(); return; }
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (!step || e.target === opened?.peek.el) return;
     e.preventDefault();
@@ -82,7 +93,7 @@ export function createInbox(el, button, { waiting, body, go, read, quiet, onQuie
     all[Math.max(0, Math.min(all.length - 1, all.indexOf(document.activeElement) + step))].focus();
   });
   el.addEventListener('click', (e) => { if (e.target === el) el.close(); }); // the backdrop
-  el.addEventListener('close', () => { fold(); onClose(); });
+  el.addEventListener('close', () => { resting = false; fold(); onClose(); });
   setInterval(() => { if (el.open) draw(); }, 30_000);
 
   return {

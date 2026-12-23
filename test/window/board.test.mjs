@@ -29,6 +29,8 @@ test('board: the map follows, seams, colour, restart', async (t) => {
   await wait(500); await snap('map');
   for (const i of [0, 1, 2]) assert.ok(await w.locator('#map .piece canvas').nth(i).evaluate(lit) > 20, `piece ${i} is drawn`);
   const before = await names('.tile');
+  // Told that the pointer left, when it only went on to a piece: the picture stays, or the drag would be lost.
+  assert.ok(await w.evaluate(() => { const m = document.querySelector('#map'); m.dispatchEvent(new PointerEvent('pointerleave', { relatedTarget: m.querySelector('.piece button') })); return m.classList.contains('open'); }));
   const piece = await w.locator('#map .piece').last().boundingBox();
   const first = await w.locator('#map .piece').first().boundingBox();
   await w.mouse.move(piece.x + piece.width / 2, piece.y + piece.height / 2);
