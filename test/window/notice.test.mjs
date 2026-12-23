@@ -41,11 +41,24 @@ test('an app that ignores what went wrong still cannot hide it', async (t) => {
   const three = await call('create_ion_app', { title: 'Three', glyph, html: '<script>throw new Error("planned")</script>' });
   await w.locator('.notice.whole').waitFor();
   assert.match(await w.locator('.notice.whole').innerText(), /Something in this app broke\s+.*planned/);
+  const how = async () => (await call('list_ion_apps')).find((a) => a.id === three.id);
+  await until('the agent hears that it is blank', async () => (await how()).blank);
   await call('update_ion_app', { id: three.id, html: '<p>drawn</p><script>setTimeout(() => { throw new Error("planned") })</script>' });
   await w.locator('.notice.line').waitFor();
   assert.equal(await w.locator('.notice.whole:not(.mended)').count(), 0);
+  assert.equal((await how()).blank, undefined);
   await call('update_ion_app', { id: three.id, html: '<p>drawn</p><script>ion.trouble("No recipes <b>here"); setTimeout(() => ion.trouble(null), 1500)</script>' });
   await until('its own words', async () => (await w.locator('.notice.line p').allTextContents()).join() === 'No recipes <b>here');
+  assert.equal((await how()).trouble, 'No recipes <b>here');
   await until('taken back', async () => await w.locator('.notice').count() === 0);
+  await until('for the agent too', async () => !(await how()).trouble);
+
+  // An agent undoes its change, by number, and can undo that.
+  const { version, earlierVersions } = await call('get_ion_app', { id: three.id });
+  assert.deepEqual([version, earlierVersions.map((v) => v.version)], [3, [2, 1]]);
+  assert.match((await call('get_ion_app', { id: three.id, version: 2 })).html, /setTimeout\(\(\) => \{ throw/);
+  await call('revert_ion_app', { id: three.id, version: 2 });
+  await w.locator('.notice.line').waitFor();
+  assert.deepEqual((await call('get_ion_app', { id: three.id })).earlierVersions.map((v) => v.version), [3, 1]);
   assert.deepEqual(errors, []);
 });

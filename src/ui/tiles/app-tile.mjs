@@ -83,8 +83,8 @@ export class AppTile {
 
   message(m) {
     if (m.type === 'ready') Object.values(this.latest).forEach((x) => this.post(x));
-    if (m.type === 'blank') this.notice.blank();
-    if (m.type === 'trouble') this.notice.told(m.text);
+    if (m.type === 'blank') { if (this.notice.blank()) this.health({ blank: true }); }
+    if (m.type === 'trouble') { this.notice.told(m.text); this.health({ trouble: m.text }); }
     if (m.type === 'error') this.notice.code(String(m.message));
     if (m.type === 'error') host.call('app:error', { id: this.id, project: this.project, message: m.message });
     if (m.type === 'ask' && !this.gate) { // before it is allowed its questions go unanswered; it starts again after
@@ -93,6 +93,9 @@ export class AppTile {
     }
     if (m.type === 'link') host.call('app:link', { id: this.id, url: m.url });
   }
+
+  /** For the agent, which cannot see the tile. */
+  health(how) { host.call('app:health', { id: this.id, project: this.project, ...how }); }
 
   tint() {}
   focus() { (this.gate?.querySelector('input:required') ?? this.gate?.querySelector('.run') ?? this.frame).focus(); }

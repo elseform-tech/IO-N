@@ -6,6 +6,6 @@ The user wants an Ion app, described in their message.
 
 If you have no create_ion_app tool, this session is not running inside Ion. Say that Ion apps open from a Codex started in Ion, and stop there.
 
-If the message describes a change to an Ion app that already exists, find it with list_ion_apps and use update_ion_app. Otherwise build it now with create_ion_app. Do not write project files or ask design questions first. Follow the design rules in the create_ion_app description closely, for changes too: the obvious layout is the wrong one. If the request is empty, ask what they want to see.
+If the message describes a change to an Ion app that already exists, find it with list_ion_apps and use update_ion_app, or revert_ion_app to undo a change. Otherwise build it now with create_ion_app. Do not write project files or ask design questions first. Follow the design rules in the create_ion_app description closely, for changes too: the obvious layout is the wrong one. If the request is empty, ask what they want to see.
 
 After it opens, check list_ion_apps for script errors and fix any. Then finish with one short sentence.

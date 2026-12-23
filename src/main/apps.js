@@ -1,74 +1,14 @@
-// Ion apps: storage, the sandboxed document, the commands that feed them, and the sites they may reach.
+// Ion apps: storage, versions, approval, the commands that feed them, and the sites they may reach.
 const { execFile } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { page } = require('./app-page.js');
 const files = require('./files.js');
 const { log } = require('./log.js');
 const { isHost, request } = require('./net.js');
 const { why } = require('./trouble.js');
-
-const CSP = [
-  'sandbox allow-scripts', "default-src 'none'", "script-src 'unsafe-inline'", "style-src 'unsafe-inline'",
-  'img-src data: blob:', 'media-src data: blob:', 'font-src data:', "form-action 'none'", "base-uri 'none'",
-].join('; ');
-
-const bridge = (pass) => `<script>(() => {
-  const { pass } = ${JSON.stringify({ pass })};
-  for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCDataChannel', 'WebTransport']) delete window[k];
-  const latest = {}, subs = {}, asked = new Map();
-  let count = 0;
-  const post = (m) => parent.postMessage(m, '*');
-  addEventListener('message', (e) => {
-    if (e.source !== parent) return;
-    if (e.data?.type === 'answer') {
-      if (e.data.pass !== pass) return; // meant for the code that was here before
-      const { n, error, value } = e.data, { resolve, reject } = asked.get(n) || {};
-      asked.delete(n);
-      if (error) reject?.(new Error(error)); else resolve?.(value);
-      return;
-    }
-    if (e.data?.type !== 'feed') return;
-    const { feedId, data, error } = e.data;
-    latest[feedId] = [data, error];
-    (subs[feedId] || []).forEach((cb) => cb(data, error));
-  });
-  const wrong = (message) => {
-    post({ type: 'error', message });
-    // Whether anything was drawn is known only once the page has had time to.
-    setTimeout(() => { const b = document.body; if (!b || (!b.innerText.trim() && !b.querySelector('canvas,svg,img,video,input,button'))) post({ type: 'blank' }); }, 400);
-  };
-  addEventListener('error', (e) => wrong(e.message + ' (line ' + e.lineno + ')'));
-  addEventListener('unhandledrejection', (e) => wrong(String(e.reason)));
-  addEventListener('focus', () => post({ type: 'focus' }));
-  const ask = (what, params) => new Promise((resolve, reject) => { asked.set(++count, { resolve, reject }); post({ type: 'ask', n: count, pass, what, params }); });
-  window.ion = {
-    onFeed(id, cb) { (subs[id] ||= []).push(cb); if (latest[id]) cb(...latest[id]); },
-    async fetch(url, { method, headers, body } = {}) {
-      if (headers instanceof Headers) headers = Object.fromEntries(headers);
-      if (body && typeof body !== 'string') body = body instanceof URLSearchParams ? String(body) : JSON.stringify(body);
-      const r = await ask('fetch', { url: String(url), method, headers: headers && { ...headers }, body });
-      return new Response([204, 205, 304].includes(r.status) ? null : r.body, { status: r.status, headers: r.headers });
-    },
-    save: (name, value) => ask('save', { name: String(name), value: JSON.stringify(value) }),
-    load: async (name) => { const v = await ask('load', { name: String(name) }); return v == null ? undefined : JSON.parse(v); },
-    trouble(text) { post({ type: 'trouble', text: text ? String(text) : null }); },
-    openLink(url) { post({ type: 'link', url: String(url) }); },
-  };
-  post({ type: 'ready' });
-})();</script>`;
-
-const font = (weight) => fs.readFileSync(require.resolve(`@fontsource/commit-mono/files/commit-mono-latin-${weight}-normal.woff2`)).toString('base64');
-const FONTS = [400, 700].map((w) => `@font-face{font-family:"Commit Mono";font-weight:${w};src:url(data:font/woff2;base64,${font(w)})}`).join('');
-
-// Ion's material: colour, type and motion. Deliberately no components. In a layer, so an app's own CSS wins.
-const material = (hue) => `<style>${FONTS}@layer ion{
-:root{color-scheme:dark;--h:${hue};--surface:oklch(.25 .048 var(--h));--faint:oklch(.4 .042 var(--h));--dim:oklch(.7 .04 var(--h));--ink:oklch(.93 .022 var(--h));
---light:oklch(.9 .115 calc(var(--h) + 55));--ember:oklch(.76 .15 48);--leaf:oklch(.8 .11 155);
---glide:cubic-bezier(.3,.9,.25,1);--settle:cubic-bezier(.34,1.45,.5,1)}
-*{box-sizing:border-box}html,body{height:100%}body{margin:0;color:var(--ink);font:13px/1.5 "Commit Mono",monospace}
-:focus-visible{outline:1.5px solid var(--light);outline-offset:3px}button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}}</style>`;
 
 const SPACE = 2 * 1024 * 1024; // what one app may keep
 const KEEP = 10; // earlier versions of each app
@@ -171,9 +111,11 @@ class Apps {
     const p = this.place(a, project);
     const tied = a.only ? [] : ties(a, a.home);
     return {
-      id: a.id, title: a.title, open: p.open, folder: p.dir, feeds: a.feeds, access: a.access,
+      id: a.id, title: a.title, version: this.number(a), open: p.open, folder: p.dir, feeds: a.feeds, access: a.access,
       approval: !this.needs(a) ? 'not needed' : this.approved(a, p.project) ? 'approved' : 'waiting for the user to press run in the app window',
       feedStatus: p.status, siteStatus: p.net, recentErrors: p.errors,
+      ...(p.blank ? { blank: 'It broke before it drew anything, so the user sees only that it broke' } : {}),
+      ...(p.trouble ? { trouble: p.trouble } : {}),
       ...(a.only ? { belongsTo: a.home } : {}),
       alsoOpenIn: [...a.places.values()].filter((x) => x.open && x !== p).map((x) => x.project),
       ...(tied.length ? { portability: `This app can be opened in any project, but it contains ${tied.join(' and ')}. Unless that is harmless, work it out from the folder the commands run in, or set only_here if the app is about this one project.` } : {}),
@@ -218,13 +160,13 @@ class Apps {
     return a;
   }
 
-  /** Puts new code, commands or sites in the place of the old, which are kept as a version. */
-  change(a, fields) {
+  /** Puts new code, commands or sites in the place of the old, which are kept as a version. back: the version it goes back to. */
+  change(a, fields, back) {
     const next = { ...pick(a), ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) };
     const before = this.hash(a);
     const [needed, online] = [this.needs(a), a.access.length > 0];
     const hold = () => a.places.forEach((p) => { p.held = true; });
-    if (JSON.stringify(next) !== JSON.stringify(pick(a))) { this.retain(a); a.at = Date.now(); }
+    if (JSON.stringify(next) !== JSON.stringify(pick(a))) { this.retain(a, back); a.at = Date.now(); }
     if (JSON.stringify(next.feeds) !== JSON.stringify(a.feeds)) hold(); // even back to commands approved before
     Object.assign(a, next, { version: a.version + 1, pass: newPass() });
     a.places.forEach((p) => Object.assign(p, { errors: [], net: {} }));
@@ -249,12 +191,16 @@ class Apps {
     try { return fs.readdirSync(path.join(this.dir, a.id, 'versions')).map((f) => Number(/^(\d+)\.json$/.exec(f)?.[1])).filter(Boolean).sort((x, y) => y - x); } catch { return []; }
   }
 
-  retain(a) {
+  /** The number an app as it now is would be kept under. No two versions of an app ever have the same. */
+  number(a) { return (this.past(a)[0] ?? 0) + 1; }
+
+  /** back: a version that is in use again, so it need not be kept as well. */
+  retain(a, back) {
     const dir = path.join(this.dir, a.id, 'versions');
     const all = this.past(a);
     fs.mkdirSync(dir, { recursive: true });
     files.write(path.join(dir, `${(all[0] ?? 0) + 1}.json`), JSON.stringify({ at: a.at, ...pick(a) }));
-    for (const n of all.slice(KEEP - 1)) fs.rmSync(path.join(dir, `${n}.json`), { force: true });
+    for (const n of [back, ...all.filter((x) => x !== back).slice(KEEP - 1)]) fs.rmSync(path.join(dir, `${n}.json`), { force: true });
   }
 
   version(a, n) {
@@ -263,17 +209,22 @@ class Apps {
     return v;
   }
 
+  /** One of them, for an agent to read. */
+  earlier(a, n) { const { at, ...v } = this.version(a, n); return { version: Number(n), at: new Date(at).toISOString(), ...v }; }
+
   /** The latest first. */
   versions(a) {
     return this.past(a).flatMap((n) => { try { const { at, title, glyph } = this.version(a, n); return [{ n, at, title, glyph }]; } catch { return []; } });
   }
 
-  /** Back to an earlier version, for the user only. The one it replaces takes its place among the versions. */
+  /**
+   * Back to an earlier version, for the user or an agent. The one it replaces takes its place among the versions.
+   * It is a change like any other: what would ask the user again in an update does so here.
+   */
   revert(a, n) {
     const { at, ...old } = this.version(a, n);
-    fs.rmSync(path.join(this.dir, a.id, 'versions', `${Number(n)}.json`));
     // An icon it did not have then is not to be kept from later.
-    this.change(a, { ...old, glyph: old.glyph ?? null });
+    this.change(a, { ...old, glyph: old.glyph ?? null }, Number(n));
     a.at = at;
     this.save(a);
     this.refresh(a);
@@ -346,7 +297,7 @@ class Apps {
   async start(a, project) {
     const p = this.place(a, project);
     this.stop(p);
-    p.status = {};
+    Object.assign(p, { status: {}, blank: false, trouble: null });
     if (!this.approved(a, p.project)) return;
     const { run } = p;
     const env = await this.env();
@@ -363,8 +314,9 @@ class Apps {
           let data = null;
           const error = err ? (stderr || err.message).trim().slice(0, 2000) : null;
           if (!err) { try { data = JSON.parse(stdout); } catch { data = stdout; } }
-          p.status[feed.id] = { ok: !err, at: new Date().toISOString(), error, sample: stdout.slice(0, 500) };
-          this.send('feed', { appId: a.id, project: p.project, feedId: feed.id, data, error, why: err ? why(err, stdout, stderr, feed.command, p.dir) : null });
+          const reason = err ? why(err, stdout, stderr, feed.command, p.dir) : null;
+          p.status[feed.id] = { ok: !err, at: new Date().toISOString(), error, ...(reason ? { why: reason } : {}), sample: stdout.slice(0, 500) };
+          this.send('feed', { appId: a.id, project: p.project, feedId: feed.id, data, error, why: reason });
         });
       };
       tick();
@@ -428,12 +380,17 @@ class Apps {
 
   report(a, message, project) { const p = this.place(a, project); p.errors = [...p.errors, String(message).slice(0, 500)].slice(-10); }
 
+  /** How an app says it is doing: blank after an error, or in trouble, in its own words, until it says that is over. */
+  health(a, { blank, trouble }, project) {
+    const p = this.place(a, project);
+    if (blank) p.blank = true;
+    if (trouble !== undefined) p.trouble = typeof trouble === 'string' ? trouble.slice(0, 140) : null;
+  }
+
   document(id, hue) {
     const a = this.all.get(id);
     if (!a) return new Response('', { status: 404 });
-    return new Response(`<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="dark">${material(Number(hue) || 0)}${bridge(a.pass)}\n${a.html}`, {
-      headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP, 'cache-control': 'no-store' },
-    });
+    return page(a, hue);
   }
 }
 

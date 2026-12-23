@@ -25,7 +25,7 @@ codex() {
     agents|exec|e|review|login|logout|mcp|plugin|app-server|remote-control|app|completion|update|doctor|sandbox|debug|queue|archive|delete|migrate-rollouts|migrate-nfs-db|unarchive|exec-server|features|help) _ion_codex "$@"; return ;;
   esac
   _ion_ran codex
-  # Ion's own six tools need no asking, as with Claude: they open sandboxed apps, and any command an app wants still waits for you.
+  # Ion's own seven tools need no asking, as with Claude: they open sandboxed apps, and any command an app wants still waits for you.
   _ion_codex -c 'mcp_servers.ion.default_tools_approval_mode="approve"' -c "mcp_servers.ion.command=\"$ION_NODE\"" -c "mcp_servers.ion.args=[\"$ION_MCP_SCRIPT\"]" \
     -c "mcp_servers.ion.env={ELECTRON_RUN_AS_NODE=\"1\",ION_SOCKET=\"$ION_SOCKET\",ION_TILE=\"$ION_TILE\"}" -c "$ION_CODEX_HOOKS" "$@"
   r=$?

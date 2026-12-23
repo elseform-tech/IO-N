@@ -52,6 +52,7 @@ const access = z.array(z.object({
   }).strict().optional().describe('If the site needs an API key'),
 }).strict()).max(10).describe('Sites the app calls with ion.fetch');
 
+const version = z.number().int().min(1).describe('The number of an earlier version, from get_ion_app');
 const onlyHere = z.boolean().describe('The app is about this one project. It is listed under it, and opening it goes there.');
 
 tool('create_ion_app', `Create an Ion app and open it as a tile beside this terminal. Only when the user types /ion or @Ion, begins a message with the word ion, or asks for Ion by name.
@@ -83,7 +84,8 @@ tool('update_ion_app', 'Change an Ion app, in every project where it is open; it
   { id, title: title.optional(), glyph: glyph.optional(), html: html.optional(), feeds: feeds.optional(), access: access.optional(), only_here: onlyHere.optional() });
 tool('open_ion_app', 'Open an Ion app in this project, also one made in another. If it has feeds or access, the user presses run again before it starts.', { id });
 tool('close_ion_app', 'Put an Ion app away in this project. It is kept, stays open in other projects, and can be opened again.', { id });
-tool('get_ion_app', 'Read an Ion app, including its HTML.', { id });
-tool('list_ion_apps', 'List all Ion apps, from any project, and how each stands in this one: approval state, latest feed results, how each site answered, and script errors.', {});
+tool('get_ion_app', 'Read an Ion app, including its HTML, and which earlier versions there are. With version, read that earlier one instead: its HTML, feeds and access as they were.', { id, version: version.optional() });
+tool('revert_ion_app', 'Take an Ion app back to an earlier version, in every project where it is open. Use it when the user wants a change undone, or when your last change broke an app that worked and the fix is not plain; do not write the old code again yourself. The version it replaces is kept, so this can be undone too. As with an update, the user must allow it again if the feeds or access differ, or the code of an app that has a key, may send, or has both.', { id, version });
+tool('list_ion_apps', 'List all Ion apps, from any project, and how each stands in this one: approval state, latest feed results, how each site answered, script errors, whether it is blank, and trouble it reports itself.', {});
 
 await server.connect(new StdioServerTransport());

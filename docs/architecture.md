@@ -32,7 +32,7 @@ Ion has no AI of its own.
 - `src/main/log.js` the log, and what must never be in it
 - `src/main/ui-files.js` the only files the window can load
 - `src/main/agents.js` the agents Ion knows, their versions, and how to install or update them
-- `src/main/apps.js` app storage, sandbox, and approved commands on a timer
+- `src/main/apps.js` app storage, versions, approval, and approved commands on a timer; `app-page.js` the sandboxed page an app runs in
 - `src/main/net.js` requests made for apps, to the sites the user allowed
 - `src/main/keys.js` the user's API keys, encrypted
 - `src/main/trouble.js` why a command failed, in plain words

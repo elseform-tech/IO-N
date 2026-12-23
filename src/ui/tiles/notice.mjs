@@ -45,7 +45,13 @@ export class Notice {
     this.set('code', 'Something in this app broke', message);
   }
 
-  blank() { if (this.bad.has('code')) { this.empty = true; this.draw(); } }
+  /** Whether that is the app's own doing. */
+  blank() {
+    if (!this.bad.has('code')) return false;
+    this.empty = true;
+    this.draw();
+    return true;
+  }
   told(text) { this.set('app', typeof text === 'string' ? text : null); }
 
   draw() {
