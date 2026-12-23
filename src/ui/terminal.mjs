@@ -16,7 +16,7 @@ export function scaleText(step) {
 
 /** A shell in a tile. onDir runs when the shell changes folder. */
 export class TermTile {
-  constructor({ id, el, dir, agent, session, install, hue, onDir, onAgent }) {
+  constructor({ id, el, dir, agent, session, install, task, hue, onDir, onAgent }) {
     this.id = id;
     this.el = el;
     const openLink = (_e, url) => host.call('link', { url });
@@ -35,7 +35,7 @@ export class TermTile {
     this.term.parser.registerOscHandler(7, (said) => { const path = trusted(said); if (path?.startsWith('/')) onDir(path); return true; });
     this.term.parser.registerOscHandler(7777, (said) => { const name = trusted(said); if (name !== null) onAgent?.(name || null); return true; });
     this.term.onData((data) => host.call('term:write', { id, data }));
-    this.start = { id, dir, agent, session, install, key };
+    this.start = { id, dir, agent, session, install, task, key };
     this.observer = new ResizeObserver(() => this.fitSoon());
     this.observer.observe(el);
     el.addEventListener('dragover', (e) => e.preventDefault());

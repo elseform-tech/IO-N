@@ -9,36 +9,45 @@ test('getting started: install an agent, choose a folder, begin', async (t) => {
   // Pretend agents and installers: one installs, one fails to at first.
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ionbin-'));
   const list = path.join(bin, 'agents.json');
-  const put = `printf '#!/bin/sh\\nexit 0\\n' > ${bin}/claude && chmod +x ${bin}/claude`;
+  // Once installed, this one is signed out until its sign-in command has run.
+  fs.writeFileSync(path.join(bin, 'fresh'), `#!/bin/sh
+case "$1" in --version) echo 2.1.9 ;; auth) [ -f ${bin}/signed ] && echo '{"loggedIn": true}' || echo '{"loggedIn": false}' ;; esac
+`, { mode: 0o755 });
+  const put = `cp ${bin}/fresh ${bin}/claude`;
   fs.writeFileSync(list, JSON.stringify({
-    claude: { name: 'Claude Code', install: `echo fetching; sleep 1; ${put}; echo done` },
+    claude: { name: 'Claude Code', install: `echo fetching; sleep 1; ${put}; echo done`, login: ['auth', 'status'], signin: `echo opening browser; sleep 1; touch ${bin}/signed` },
     codex: { name: 'Codex', install: 'echo no network; exit 7' },
   }));
   const dir = folder('greenhouse');
   const { app, w, errors, snap } = await launch({ env: { ION_AGENTS: list, ION_DIR: '' }, expect: '#welcome .one' });
   t.after(() => app.close());
   assert.equal(await w.locator('.tile').count(), 0, 'there is no default project');
-  assert.deepEqual(await w.locator('.one').allTextContents(), ['Claude Code', 'Codex', 'Terminal']);
+  assert.deepEqual(await w.locator('.one').allInnerTexts().then((all) => all.map((x) => x.replace(/\s*\n\s*/g, ', '))), ['Claude Code, Not installed', 'Codex, Not installed', 'Terminal, No agent']);
+  assert.match(await w.locator('.need p').textContent(), /no coding agent on this computer yet.*installs Claude Code.*Claude account/);
   await wait(600); await snap('welcome');
 
   // The small Ion plays by itself, says what this agent needs to hear, and moves on when a part is pressed.
-  const typed = () => w.locator('.t-text .said').first().textContent();
+  const typed = () => w.locator('.l-said span').first().textContent({ timeout: 6000 });
   await until('claude is asked with /ion', async () => await typed() === '/ion a tide clock');
   await until('a place is kept', () => w.locator('.t-screen .waiting').count());
   await until('the app lands', () => w.locator('.t-screen .tide').count(), 9000);
+  assert.equal(await w.locator('.likeness.claude .mascot').count(), 1, 'it looks like Claude Code');
   await w.locator('.one').filter({ hasText: 'Codex' }).click();
+  await until('it looks like Codex', () => w.locator('.likeness.codex').count());
   await until('codex is asked in words', async () => await typed() === 'make an Ion app: a tide clock');
   assert.match(await w.locator('.t-parts .on').textContent(), /make an Ion app/);
   await w.locator('.t-parts button').filter({ hasText: 'Answer' }).click();
   await until('the small face asks', () => w.locator('.t-top .face.asking').count());
+  assert.equal(await w.locator('.likeness.codex').count(), 0, 'only Claude tells Ion that it is asking');
   assert.equal(await w.locator('.t-parts .on').count(), 1);
 
   await w.locator('.one').filter({ hasText: 'Codex' }).click();
   assert.equal(await w.locator('.need code').textContent(), 'echo no network; exit 7');
   assert.equal(await w.locator('.pick').isDisabled(), true);
   await w.click('.need .run');
-  await until('failure is offered again', () => w.locator('[aria-label="Try again"]').count());
-  await w.click('[aria-label="Try again"]');
+  await until('failure is offered again', () => w.locator('.need .run').filter({ hasText: 'Try again' }).count());
+  await snap('welcome-failed');
+  await w.click('.need .run');
 
   await w.locator('.one').filter({ hasText: 'Claude Code' }).click();
   await wait(300); await snap('welcome-install');
@@ -46,6 +55,18 @@ test('getting started: install an agent, choose a folder, begin', async (t) => {
   await wait(900); await snap('welcome-installing');
   await until('installed', async () => !(await w.locator('.one.on.missing').count()) && !(await w.locator('.need .term').count()), 15000);
   assert.equal(await w.locator('.pick').isDisabled(), false);
+
+  // Installed is not yet usable: signing in is the next step, and can be put off.
+  await until('asked to sign in', async () => /Sign in with your Claude account/.test(await w.locator('.need p').textContent()));
+  assert.match(await w.locator('.one.on').innerText(), /Not signed in/);
+  await snap('welcome-signin');
+  await w.click('.need .run');
+  await w.click('.need .stop');
+  await until('put off', () => w.locator('.need .run').filter({ hasText: 'Sign in' }).count());
+  assert.equal(fs.existsSync(path.join(bin, 'signed')), false);
+  await w.click('.need .run');
+  await until('ready', async () => (await w.locator('.need p').textContent()) === 'Claude Code is ready to use.', 12000);
+  assert.match(await w.locator('.one.on').innerText(), /2\.1\.9/);
 
   await w.locator('.one').filter({ hasText: 'Terminal' }).click();
   await app.evaluate(({ dialog }, d) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [d] }); }, dir);

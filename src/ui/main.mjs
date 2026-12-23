@@ -550,7 +550,7 @@ host.on('goto', (i) => {
   putDown();
   switcher.go(b);
 });
-host.on('agents', (all) => status.heard(all));
+host.on('agents', (all) => { status.heard(all); welcome?.heard(all); });
 host.on('switch', (what) => {
   if (welcome || !now) return;
   putDown();

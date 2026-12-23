@@ -2,6 +2,7 @@
 // and answering an agent. It uses the real face and the real particles, so what it shows is what happens.
 import { Face } from './brand.mjs';
 import { Forming } from './forming.mjs';
+import { Likeness } from './likeness.mjs';
 import { ICON, icon } from './look.mjs';
 
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -29,6 +30,7 @@ export class Tour {
   constructor(agent) {
     this.fast = matchMedia('(prefers-reduced-motion: reduce)').matches; // then each part is a still picture
     this.agent = agent;
+    this.versions = {};
     this.face = new Face(20);
     this.name = h('span');
     this.map = h('div', { className: 't-map' });
@@ -36,7 +38,8 @@ export class Tour {
     this.pointer = h('div', { className: 't-pointer' }, icon('M5 3l13 10-6 .8L9 20z', 30));
     this.keys = h('div', { className: 't-keys' }, h('kbd', { textContent: 'ctrl' }), h('kbd', { textContent: 'tab' }));
     this.screen = h('div', { className: 't-screen', ariaHidden: 'true' },
-      h('div', { className: 't-top' }, this.face.el, icon(ICON.folder, 12), this.name), this.stage, this.map, this.keys, this.pointer);
+      h('div', { className: 't-top' }, this.face.el, icon(ICON.folder, 12), this.name),
+      h('div', { className: 't-tools' }, ...['agents', 'apps', 'claude', 'codex', 'shell', 'projects'].map((k) => icon(ICON[k], 12))), this.stage, this.map, this.keys, this.pointer);
     this.parts = [
       ['Ask for an app', '', 11000, () => this.ask()],
       ['Arrange', 'Drag in the picture at the top', 7000, () => this.arrange()],
@@ -54,7 +57,10 @@ export class Tour {
     this.play(0);
   }
 
-  speak() { this.parts[0].hint.textContent = `Say “${ASK[this.agent]}”`; }
+  speak() {
+    this.parts[0].hint.textContent = `Say “${ASK[this.agent]}”`;
+    this.parts[3].hint.textContent = this.agent === 'claude' ? 'When the eyes turn amber, press them' : 'With Claude, the eyes turn amber. Press them';
+  }
 
   /** The agent someone picks changes what they will have to say. */
   for(agent) {
@@ -64,6 +70,9 @@ export class Tour {
     this.speak();
     this.play(0);
   }
+
+  /** The versions people have, so the likeness shows theirs. It is used from the next part on. */
+  about(all) { for (const a of all) this.versions[a.id] = a.version; }
 
   // ---------- playing ----------
   async play(i) {
@@ -131,28 +140,35 @@ export class Tour {
     await this.wait(800);
   }
 
+  /** A tile with the chosen agent in it. */
+  coder(b, x, w, dir = HERE.name, agent = this.agent) {
+    const it = new Likeness(agent, this.versions[agent], `~/${dir}`);
+    it.tile = this.tile(b, x, w, it.el);
+    return it;
+  }
+
   /** A project with its agent and the app it made, as the first part leaves it. */
   harbour() {
     const b = this.board(HERE);
-    const term = this.tile(b, 0, 49.4, this.text(this.line(ASK[this.agent], 'said'), this.line('Your tide clock is open.')));
+    const coder = this.coder(b, 0, 49.4);
+    coder.enter(ASK[this.agent]);
+    coder.reply('Your tide clock is open.');
     const app = this.tile(b, 50.6, 49.4, tideClock());
-    return { b, term, app };
+    return { b, term: coder.tile, app };
   }
 
   // ---------- the parts ----------
   async ask() {
     const b = this.board(HERE);
-    const said = this.line('', 'said typing');
-    const words = this.text(said);
-    const term = this.tile(b, 0, 100, words);
+    const coder = this.coder(b, 0, 100);
     const one = this.piece(0, 100, true);
-    await this.wait(900);
-    if (this.fast) said.textContent = ASK[this.agent];
-    else for (const c of ASK[this.agent]) { said.textContent += c; await this.wait(62); }
+    await this.wait(1100);
+    for (const c of ASK[this.agent]) { coder.type(c); await this.wait(62); }
     await this.wait(600);
-    said.classList.remove('typing');
+    coder.enter();
+    coder.busy();
     this.face.mood('working');
-    const split = () => { this.put(term, 0, 49.4); this.put(one, 0, 48); this.piece(52, 48, false, TIDE); };
+    const split = () => { this.put(coder.tile, 0, 49.4); this.put(one, 0, 48); this.piece(52, 48, false, TIDE); };
     let app;
     if (this.agent === 'claude') { // only Claude tells Ion what was asked, so only then is there a place kept
       app = this.tile(b, 50.6, 49.4);
@@ -163,9 +179,7 @@ export class Tour {
       this.forming = null;
       await this.wait(0);
     } else {
-      words.append(this.line('Working', 'dim'));
       await this.wait(2600);
-      words.lastChild.remove();
       app = this.tile(b, 50.6, 49.4);
       split();
     }
@@ -173,7 +187,7 @@ export class Tour {
     this.face.mood(null);
     this.face.feel('glad', 1800);
     await this.wait(500);
-    words.append(this.line('Your tide clock is open.'));
+    coder.reply('Your tide clock is open.');
   }
 
   async arrange() {
@@ -206,7 +220,9 @@ export class Tour {
     this.piece(0, 48, true);
     this.piece(52, 48);
     const next = this.board(THERE);
-    this.tile(next, 0, 100, this.text(this.line('which beds need water?', 'said'), this.line('Three of them, all by the door.')));
+    const other = this.coder(next, 0, 100, THERE.name);
+    other.enter('which beds need water?');
+    other.reply('Three of them, all by the door.');
     next.classList.add('after');
     await this.wait(700);
     this.keys.classList.add('shown', 'ctrl');
@@ -231,14 +247,16 @@ export class Tour {
 
   async answer() {
     const b = this.board(HERE);
-    const other = this.tile(b, 0, 49.4, this.text(this.line('ls', 'said'), this.line('boats   charts   tides', 'dim')));
-    const words = this.text(this.line('tidy the charts', 'said'), this.line('Sorting them by date.'));
-    const agent = this.tile(b, 50.6, 49.4, words);
+    const other = this.tile(b, 0, 49.4, this.text(this.line('harbour % ls'), this.line('boats   charts   tides'), this.line('harbour %')));
+    const coder = this.coder(b, 50.6, 49.4, HERE.name, 'claude'); // Codex does not tell Ion when it is asking
+    const agent = coder.tile;
+    coder.enter('tidy the charts');
+    coder.busy();
     this.piece(0, 48, true);
     const mark = this.piece(52, 48);
     this.face.mood('working');
     await this.wait(1200);
-    words.append(this.line('Delete 3 old charts?'), this.line('Yes   No', 'dim'));
+    coder.ask('Delete 3 old charts?');
     agent.classList.add('asking');
     mark.classList.add('asking');
     this.face.mood('asking');
@@ -250,7 +268,7 @@ export class Tour {
     this.pointer.classList.remove('down');
     other.classList.add('quiet');
     await this.wait(900);
-    words.lastChild.replaceWith(this.line('Yes', 'said'));
+    coder.answered('Deleted 3 old charts.');
     agent.classList.remove('asking');
     mark.classList.remove('asking');
     this.pointer.classList.remove('shown');
