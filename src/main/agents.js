@@ -176,7 +176,6 @@ class Agents {
       fs.closeSync(out);
       it.version = await this.version(await this.find(id) ?? file);
       if (code !== 0 || !it.version) {
-        // eslint-disable-next-line no-control-regex
         const said = fs.readFileSync(log, 'utf8').replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').split(/[\r\n]+/).map((l) => l.trim()).filter(Boolean);
         note('warn', `Updating ${id} failed (${code})`);
         it.failed = (said.at(-1) ?? 'The update did not finish').slice(0, 200);

@@ -1,0 +1,36 @@
+name: nightly
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  # What takes too long to do for every change. A failure here is something to look into, not to work around.
+  deep:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: Fuzzing, fifty times longer
+        run: node --test test/invariants.test.mjs
+        env:
+          FUZZ_RUNS: 5000
+      - name: Startup and memory
+        if: always()
+        continue-on-error: true
+        run: npm run speed
+      - name: Mutation
+        if: always()
+        run: npm run test:mutation
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutation
+          path: reports/mutation
+          if-no-files-found: ignore

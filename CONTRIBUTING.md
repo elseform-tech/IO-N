@@ -27,6 +27,9 @@ To leave your own projects and apps alone, give Ion another data folder:
 ## Before you send a change
 
     npm test           # quick, no window
+    npm run lint       # mistakes, not taste
+    npm run health     # long files and tangled functions
+    npm run coverage   # the quick tests, and that they reach as much as before
     npm run test:app   # drives real windows, about a minute, needs a display
 
 - Add a test for what you change.
@@ -36,6 +39,21 @@ To leave your own projects and apps alone, give Ion another data folder:
 - Ion has no framework and few dependencies. Please ask before adding one.
 
 If a window test fails, run its file alone (`node --test test/window/board.test.mjs`). They can run out of time on a busy computer.
+
+## The checks
+
+GitHub runs all but the last of these for every pull request, and they must pass. The window tests run there too, but
+cannot stop a merge until they have proved steady. Every night it also runs mutation tests, longer fuzzing, and a
+measure of startup time and memory.
+
+- **Health.** A function may have 15 ways through it and a file 450 lines. What was over that when the check began is
+  listed in `health.json`, and may shrink but not grow. After making something simpler, or testing more, run
+  `npm run health -- --update` or `npm run coverage -- --update` to keep the gain.
+- **Coverage** counts only files the quick tests load. It lists the rest, which only the window tests reach.
+- **Invariants** (`test/invariants.test.mjs`) try made-up input against what must always hold, such as that a key never
+  reaches another site. A failure prints the smallest case. `FUZZ_RUNS=5000` tries longer.
+- **Scaling** (`test/scaling.test.mjs`) counts steps rather than time, so a slow computer changes nothing.
+- **Mutation** (`npm run test:mutation`) breaks the code on purpose and lists what no test noticed. It is slow.
 
 ## Reporting a problem
 
@@ -55,4 +73,5 @@ For development and tests. Nobody needs them to use Ion.
 | `ION_AGENTS` | A file of pretend agents, so nothing real is installed or updated |
 | `ION_BACKGROUND` | Windows never take the keyboard |
 | `ION_APP` | Run the window tests on a packaged build: the path of its program |
+| `FUZZ_RUNS` | How many cases each invariant is tried on; 100 if not set |
 | `SHOTS` | A folder where the window tests save pictures |
