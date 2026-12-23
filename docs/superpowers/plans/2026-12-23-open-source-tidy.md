@@ -62,8 +62,8 @@ UI or vendor file, or null. It does not need Electron, so it can be tested on it
 - `calls.js`: `answerCalls({ win, send, store, agents, apps, terminals, background, refreshMenu, pickFolder })`. The check that a call
   comes from the window's main frame is here, once.
 
-- [ ] Move the code as it is. `main.js` keeps start, wiring, the bridge's answers and quitting.
-- [ ] Both suites pass. Commit, merge.
+- [x] Move the code as it is. `main.js` keeps start, wiring, the bridge's answers and quitting.
+- [x] Both suites pass. Commit, merge.
 
 ### Task 4: Safe saving and the log (branch `safe-saving`)
 
@@ -74,20 +74,20 @@ UI or vendor file, or null. It does not need Electron, so it can be tested on it
 `openLog(dir)`, `log(level: 'info' | 'warn' | 'error', message: string)` and `logFile() -> string`. Before `openLog`,
 `log` does nothing. Neither `log` nor a failed save ever throws into the caller's timer or window event.
 
-- [ ] Failing tests for `files.js`: `a damaged file is kept, and read as nothing`; `a second damaged file replaces the
+- [x] Failing tests for `files.js`: `a damaged file is kept, and read as nothing`; `a second damaged file replaces the
   first`; `a write that fails leaves the old file`; `a private file stays private` (mode 0600); `no temporary file is left`.
-- [ ] Failing tests for `log.js`: `a line has its time, level and message`; `past 1 MB the log starts afresh` (the old one is
+- [x] Failing tests for `log.js`: `a line has its time, level and message`; `past 1 MB the log starts afresh` (the old one is
   `ion.old.log`); `a log that cannot be written stops nothing`.
-- [ ] Failing test, in `test/apps.test.mjs`: `a failed command leaves no arguments in the log`.
-- [ ] Failing window test: `a damaged layout is kept, and Ion starts at the beginning`.
-- [ ] Implement, use both in the files above, and add Help > Show Log (`shell.showItemInFolder`).
-- [ ] Both suites pass. `npm run pack`, then the window tests with `ION_APP`. Commit, merge.
+- [x] Failing test, in `test/apps.test.mjs`: `a failed command leaves no arguments in the log`.
+- [x] Failing window test: `a damaged layout is kept, and Ion starts at the beginning`.
+- [x] Implement, use both in the files above, and add Help > Show Log (`shell.showItemInFolder`).
+- [x] Both suites pass. `npm run pack`, then the window tests with `ION_APP`. Commit, merge.
 
 ### Task 5: Split `ui/main.mjs` (branch `split-ui`)
 
 **Interfaces:** Produces `src/ui/board.mjs`, the only file that changes the projects, the one on show, the tiles and the
-apps, and `src/ui/previews.mjs` with `createPreviews({ ... }) -> { ready(cover, patience), photograph(after), tick() }`.
+apps, and `src/ui/previews.mjs` with `createPreviews({ ... }) -> { ready(cover, patience), photograph(after), refresh() }`.
 Other files read through what `board.mjs` exports. `main.mjs` keeps the toolbar, panels, events and start.
 
-- [ ] Move the code as it is, then remove what is no longer used.
-- [ ] Both suites pass. `npm run pack`, then the window tests with `ION_APP`. Look at the real window. Commit, merge.
+- [x] Move the code as it is, then remove what is no longer used.
+- [x] Both suites pass. `npm run pack`, then the window tests with `ION_APP`. Look at the real window. Commit, merge.
