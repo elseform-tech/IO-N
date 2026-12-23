@@ -28,7 +28,7 @@ things in Ion**. Where an agent cannot do something itself, Ion makes up the dif
 
 - **Never change the user's own configuration.** Everything is passed for one session, by flag or variable. An agent started outside Ion must behave as if Ion were not there.
 - **Never switch off an agent's safety checks.** For example, `--dangerously-bypass-hook-trust` would also trust the hooks of any project that is opened. Let the agent ask, and explain it in `note`.
-- **Approve only Ion's own tools.** They open sandboxed apps. The commands an app wants to run are approved in Ion, by the user.
+- **Approve only Ion's own tools.** They open sandboxed apps. The commands an app wants to run are approved in Ion, by the user, and again when an agent rather than the user reopens the app.
 - **Keep text the user is asked to trust the same every time.** Put what varies in variables such as `$ION_SOCKET`, or they are asked again at each start.
 - **Whatever comes from a tile is untrusted.** Any program in it can post to the socket. A session id becomes part of a command, so it goes through `opening` in `terminals.js`.
 - **The wrapper adds nothing to the output** and passes on the exit code. Subcommands such as `update` go straight to the agent.

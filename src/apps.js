@@ -76,7 +76,9 @@ class Apps {
 
   // Approval covers the exact commands, their timing and the folder. Any change asks again.
   hash(a) { return crypto.createHash('sha256').update(JSON.stringify([a.id, a.dir, a.feeds])).digest('hex'); }
-  approved(a) { return a.feeds.length === 0 || this.approvals.has(this.hash(a)); }
+  // An app an agent brought back is held: an approved command may run a script the agent can edit, so
+  // starting it again is for the user to do.
+  approved(a) { return a.feeds.length === 0 || (!a.held && this.approvals.has(this.hash(a))); }
 
   view(a) {
     return { id: a.id, title: a.title, glyph: a.glyph, feeds: a.feeds, dir: a.dir, version: a.version, open: a.open, approved: this.approved(a), hash: this.hash(a) };
@@ -116,11 +118,13 @@ class Apps {
     this.check({ glyph, feeds });
     Object.assign(a, { title: title ?? a.title, html: html ?? a.html, glyph: glyph ?? a.glyph, feeds: feeds ?? a.feeds, errors: [], version: a.version + 1 });
     this.save(a);
-    this.open(a, origin);
+    this.open(a, origin, true);
     return a;
   }
 
-  open(a, origin) {
+  open(a, origin, byAgent = false) {
+    if (!byAgent) a.held = false;
+    else if (!a.open) a.held = true;
     a.open = true;
     this.send('app:show', { app: this.view(a), origin });
     this.start(a);
@@ -142,6 +146,7 @@ class Apps {
 
   approve(a, hash) {
     if (hash !== this.hash(a)) return; // the commands changed after they were shown
+    a.held = false;
     this.approvals.add(hash);
     this.saveApprovals();
     this.send('app:show', { app: this.view(a) });
