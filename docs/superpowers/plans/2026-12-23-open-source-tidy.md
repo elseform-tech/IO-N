@@ -32,10 +32,10 @@
 **Files:** Create `CONTRIBUTING.md`, `docs/architecture.md`, `.github/workflows/test.yml`. Modify `README.md`,
 `docs/agents.md`, `AGENTS.md`. `LICENSE` and `license` in `package.json` wait for the owner's choice.
 
-- [ ] Write `docs/architecture.md` from "How it works" in the README; leave a short summary and a link there.
-- [ ] Write `CONTRIBUTING.md`; move the table of `ION_*` variables into it from `docs/agents.md`.
-- [ ] Workflow: on pull requests and pushes to `main`, `macos-latest`, Node 26, `npm ci`, `npm test`.
-- [ ] Every path named in the docs exists. Both test suites pass. Commit, merge.
+- [x] Write `docs/architecture.md` from "How it works" in the README; leave a short summary and a link there.
+- [x] Write `CONTRIBUTING.md`; move the table of `ION_*` variables into it from `docs/agents.md`.
+- [x] Workflow: on pull requests and pushes to `main`, `macos-latest`, Node 26, `npm ci`, `npm test`.
+- [x] Every path named in the docs exists. Both test suites pass. Commit, merge.
 
 ### Task 2: Move files (branch `move-files`)
 

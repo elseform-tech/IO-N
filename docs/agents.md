@@ -83,4 +83,4 @@ The buttons, setup, the status panel, the inbox, notifications and the menu need
 | Notifications on or off, the last agent used, projects, tiles, sessions | `state.json` in Ion's data folder |
 | Model, permissions, account | The agent's own settings. Ion does not copy them |
 
-For tests: `ION_DATA` (data folder), `ION_AGENTS` (a file of pretend agents), `ION_APP` (test a packaged build), `ION_BACKGROUND` (windows that never take the keyboard), `ION_DIR` and `ION_FIRST_TILE` (what opens first), `SHOTS` (where to save pictures).
+The variables used for development and tests are in [CONTRIBUTING.md](../CONTRIBUTING.md).
