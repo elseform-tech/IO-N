@@ -44,7 +44,7 @@ Apps run in a sandbox with no network or file access of their own. What they can
 - **Sites.** `ion.fetch` reaches only the sites an app lists, through Ion (`src/net.js`), once you have allowed them. Each says whether it only reads or also sends.
 - **API keys.** You type a key into Ion, not into the app or the chat. It is kept encrypted (`src/keys.js`) and added to requests for its site as they leave, so the app and the agent never have it.
 - **Commands.** Feeds run a command on a timer and hand its output to the app.
-- **Their own notes.** `ion.save` and `ion.load`, so an app can open with what it last knew when there is no connection.
+- **Their own notes.** `ion.save` and `ion.load`, so an app can open with what it last knew when there is no connection. An app that gives up all its sites and commands starts with empty notes; the old ones come back when you allow it again.
 
 Sites and commands wait until you press run, and any change to them asks again. So does any change to the code of an app that has a key, may send, or has both a command and a site.
 

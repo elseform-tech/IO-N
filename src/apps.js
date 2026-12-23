@@ -145,13 +145,25 @@ class Apps {
     const a = this.need(id);
     this.check({ glyph, feeds, access });
     const before = this.hash(a);
+    const [needed, online] = [this.needs(a), a.access.length > 0];
     if (feeds && JSON.stringify(feeds) !== JSON.stringify(a.feeds)) a.held = true; // even back to commands approved before
     Object.assign(a, { title: title ?? a.title, html: html ?? a.html, glyph: glyph ?? a.glyph, feeds: feeds ?? a.feeds, access: access ?? a.access, errors: [], net: {}, version: a.version + 1 });
-    if (a.access.length && this.hash(a) !== before) a.held = true;
+    if ((online || a.access.length) && this.hash(a) !== before) a.held = true; // giving up a site too: its notes may hold what the site said
+    if (needed !== this.needs(a)) this.shelve(a, needed);
     this.keys.drop(a.id, a.access.filter((s) => s.key).map((s) => s.host)); // keys for sites it no longer names
     this.save(a);
     this.open(a, origin, 'agent');
     return a;
+  }
+
+  /**
+   * An app with nothing left to allow runs any code at once, so what it kept while it had something is put out of
+   * reach, and comes back when it next needs the user's leave.
+   */
+  shelve(a, away) {
+    const [notes, shelf] = ['data.json', 'shelved.json'].map((f) => path.join(this.dir, a.id, f));
+    a.data = null;
+    try { fs.renameSync(...(away ? [notes, shelf] : [shelf, notes])); } catch (e) { if (e.code !== 'ENOENT') throw e; }
   }
 
   /** by: 'user' pressed it, which lifts a hold; 'agent' asked, which sets one; 'restore' brings back a project as it was. */
