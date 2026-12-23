@@ -37,6 +37,8 @@ A quiet tiling workspace for coding agents. Type `/ion` and what you want to see
 - `src/agent/` the MCP server, the plugin that holds the `/ion` command, and `design.md`, the design language apps follow
 - `src/ui/` the interface, with its own tiling in `layout.mjs`, projects in `switcher.mjs`, live previews in `mini.mjs` and the face in `brand.mjs`
 
+An app cannot fail in silence. Ion knows when a command fails, a site does not answer or a script breaks, and says why in plain words, whatever the app does. With nothing to show, the app's own icon cracks in two with the reason under it, and closes again once things work. When only a part is missing, one line under the app says so. An app can add what only it knows, with `ion.trouble`. The wording is in `src/trouble.js` and the drawing in `src/ui/notice.mjs`.
+
 To add another coding agent, see [docs/agents.md](docs/agents.md).
 
 Apps run in a sandbox with no network or file access of their own. What they can have:

@@ -1,4 +1,5 @@
 import { ICON, glyphOf, icon } from './look.mjs';
+import { Notice } from './notice.mjs';
 
 const { host } = window;
 const h = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -17,6 +18,7 @@ export class AppTile {
     this.frame = h('iframe', { title: app.title });
     this.frame.setAttribute('sandbox', 'allow-scripts');
     el.append(this.frame);
+    this.notice = new Notice(el, this.frame);
     this.show(app);
   }
 
@@ -29,6 +31,7 @@ export class AppTile {
       this.starts = (this.starts ?? 0) + 1;
       this.version = app.version;
       this.latest = {};
+      this.notice.reset(app);
       this.frame.title = app.title;
       this.frame.src = `ion-app://${app.id}/?v=${app.version}&h=${this.hue}&n=${this.starts}`;
     }
@@ -36,6 +39,7 @@ export class AppTile {
     this.gate = null;
     this.frame.style.visibility = app.approved ? '' : 'hidden';
     if (!app.approved) this.el.append(this.gate = this.ask(app));
+    this.notice.hold(!app.approved);
     if (app.refused) this.focus();
   }
 
@@ -73,21 +77,24 @@ export class AppTile {
       h('div', { className: 'acts' }, run, no));
   }
 
-  feed(msg) { this.latest[msg.feedId] = msg; this.post(msg); }
+  feed(msg) { this.latest[msg.feedId] = msg; this.post(msg); this.notice.feed(msg); }
   // A sandboxed frame has no origin to name, so '*' is needed. The page's CSP keeps the frame on ion-app:.
   post({ feedId, data, error }) { this.frame.contentWindow?.postMessage({ type: 'feed', feedId, data, error }, '*'); }
 
   message(m) {
     if (m.type === 'ready') Object.values(this.latest).forEach((x) => this.post(x));
+    if (m.type === 'blank') this.notice.blank();
+    if (m.type === 'trouble') this.notice.told(m.text);
+    if (m.type === 'error') this.notice.code(String(m.message));
     if (m.type === 'error') host.call('app:error', { id: this.id, project: this.project, message: m.message });
     if (m.type === 'ask' && !this.gate) { // before it is allowed its questions go unanswered; it starts again after
       const { starts } = this;
-      host.call('app:ask', { id: this.id, project: this.project, pass: m.pass, what: m.what, params: m.params }).then((said) => { if (starts === this.starts) this.frame.contentWindow?.postMessage({ type: 'answer', n: m.n, pass: m.pass, ...said }, '*'); });
+      host.call('app:ask', { id: this.id, project: this.project, pass: m.pass, what: m.what, params: m.params }).then((said) => { if (starts !== this.starts) return; if (m.what === 'fetch') this.notice.site(m.params?.url, said); this.frame.contentWindow?.postMessage({ type: 'answer', n: m.n, pass: m.pass, ...said }, '*'); });
     }
     if (m.type === 'link') host.call('app:link', { id: this.id, url: m.url });
   }
 
   tint() {}
   focus() { (this.gate?.querySelector('input:required') ?? this.gate?.querySelector('.run') ?? this.frame).focus(); }
-  dispose() { this.frame.remove(); }
+  dispose() { this.notice.dispose(); this.frame.remove(); }
 }
