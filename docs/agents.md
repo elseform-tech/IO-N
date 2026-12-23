@@ -10,8 +10,9 @@ things in Ion**. Where an agent cannot do something itself, Ion makes up the dif
 | What the user gets | How it works |
 |---|---|
 | A button, setup, install, sign-in, version, update | The catalog, `src/main/agents.js` |
-| Ion's six tools, with no permission question | The wrapper, `src/shell/agents.sh`, passes the MCP server (`src/agent/mcp.mjs`) and pre-approves those tools only |
+| Ion's seven tools, with no permission question | The wrapper, `src/shell/agents.sh`, passes the MCP server (`src/agent/mcp.mjs`) and pre-approves those tools only |
 | Apps that work in any project, a warning when one looks tied to where it was made, and its own version for a project that needs one | The tool descriptions and results, `src/agent/mcp.mjs` and `ties` in `src/main/apps.js`. A tool acts on the project its tile is in |
+| Undoing a change to an app, and knowing how it is doing | `revert_ion_app` and `get_ion_app`, under the same approval as an update. Results give the reason a command failed, whether the app is blank, and trouble it reports. It all stays on this computer |
 | `/ion a tide clock` | A command where the agent allows one; otherwise `slash` in the catalog |
 | Working, asking and finished: the face, the tile's edge, the inbox, notifications | Hooks, `src/main/bridge.js`, read in `src/main/terminals.js`. The inbox shows the agent's own screen and passes on what is typed (`src/ui/panels/peek.mjs`), so any kind of question can be answered there |
 | Room for an app from the moment it is asked for, which rests when the agent is stopped | The prompt and interrupt hooks |

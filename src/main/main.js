@@ -59,7 +59,8 @@ const bridge = openBridge({
         return told(a);
       }
       case 'close_ion_app': { const a = apps.need(params.id); send('app:hide', { id: a.id, project }); return told(a); }
-      case 'get_ion_app': { const a = apps.need(params.id); return { ...told(a), glyph: a.glyph, html: a.html }; }
+      case 'get_ion_app': { const a = apps.need(params.id); return params.version ? { id: a.id, ...apps.earlier(a, params.version) } : { ...told(a), glyph: a.glyph, html: a.html, earlierVersions: apps.versions(a).map(({ n, at, title }) => ({ version: n, title, at: new Date(at).toISOString() })) }; }
+      case 'revert_ion_app': { const a = apps.need(params.id); apps.revert(a, params.version); return told(a); }
       default: return [...apps.all.values()].map(told);
     }
   },

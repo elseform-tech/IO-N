@@ -78,3 +78,48 @@ test('a damaged app is left out and kept, and the others still open', () => {
   assert.equal(fs.readFileSync(path.join(dir, 'apps', bad.id, 'index.html'), 'utf8'), '<p>Bad');
   assert.ok(fs.existsSync(path.join(dir, 'apps', bad.id, 'manifest.json.damaged')));
 });
+
+test('going back is a change like any other: what an update would ask about, it asks about', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ionback-'));
+  const apps = new Apps({ dir, send() {}, env: () => new Promise(() => {}) });
+  const a = apps.create({ title: 'x', html: 'one', dir, feeds: [{ id: 'f', command: ['true'], every: 60 }] });
+  apps.approve(a, apps.hash(a));
+  apps.update({ id: a.id, html: 'two' });
+  apps.revert(a, 1);
+  assert.deepEqual([a.html, apps.approved(a)], ['one', true], 'the same commands');
+  apps.update({ id: a.id, feeds: [{ id: 'f', command: ['false'], every: 60 }] });
+  apps.approve(a, apps.hash(a));
+  apps.close(a);
+  apps.revert(a, apps.past(a)[0]);
+  assert.deepEqual([a.feeds[0].command, apps.approved(a), apps.place(a).open], [['true'], false, false], 'even to commands allowed before, and it is not opened');
+  assert.throws(() => apps.revert(a, 99), /gone/);
+  assert.throws(() => apps.revert(a, '../../x'), /gone/);
+  apps.stopAll();
+});
+
+test('a version keeps its number, and going back loses none', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ionback-'));
+  const apps = new Apps({ dir, send() {}, env: () => new Promise(() => {}) });
+  const a = apps.create({ title: 'x', html: '1', dir });
+  for (let i = 2; i <= 11; i += 1) apps.update({ id: a.id, html: String(i) });
+  assert.deepEqual([apps.number(a), apps.past(a)], [11, [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]]);
+  apps.revert(a, 10);
+  assert.deepEqual([a.html, apps.number(a), apps.past(a)], ['10', 12, [11, 9, 8, 7, 6, 5, 4, 3, 2, 1]]);
+  assert.equal(apps.earlier(a, 11).html, '11');
+  apps.revert(a, 11);
+  assert.deepEqual([a.html, apps.past(a)], ['11', [12, 9, 8, 7, 6, 5, 4, 3, 2, 1]]);
+});
+
+test('an app says how it is doing until it starts again', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ionback-'));
+  const apps = new Apps({ dir, send() {}, env: () => new Promise(() => {}) });
+  const a = apps.create({ title: 'x', html: '1', dir });
+  const how = () => { const { blank, trouble } = apps.describe(a, dir); return [!!blank, trouble]; };
+  apps.health(a, { blank: true }, dir);
+  apps.health(a, { trouble: 'n'.repeat(500) }, dir);
+  assert.deepEqual(how(), [true, 'n'.repeat(140)]);
+  apps.health(a, { trouble: { not: 'text' } }, dir);
+  assert.deepEqual(how(), [true, undefined]);
+  apps.update({ id: a.id, html: '2' });
+  assert.deepEqual(how(), [false, undefined]);
+});

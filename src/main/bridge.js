@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { AGENTS } = require('./agents.js');
 
-const TOOLS = ['create', 'update', 'open', 'close', 'get'].map((v) => `${v}_ion_app`).concat('list_ion_apps');
+const TOOLS = ['create', 'update', 'open', 'close', 'get', 'revert'].map((v) => `${v}_ion_app`).concat('list_ion_apps');
 // Codex remembers that these were allowed by their exact text, so anything that varies must stay in variables.
 const CODEX_EVENTS = ['SessionStart', 'UserPromptSubmit', 'PermissionRequest', 'PostToolUse', 'Interrupt', 'Stop', 'SessionEnd'];
 const EVENTS = ['SessionStart', 'UserPromptSubmit', 'PermissionRequest', 'PostToolUse', 'Notification', 'Stop', 'SessionEnd'];

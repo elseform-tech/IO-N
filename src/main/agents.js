@@ -26,7 +26,7 @@ const AGENTS = {
     resume: (session) => `codex resume ${session}`,
     ask: '@Ion', // how it is asked for an app, where that is not /ion
     // Its @ list shows only installed plugins, so Ion's is installed with Codex's own commands, when the user asks for it.
-    plugin: { id: 'ion@ion', version: '1.0.0', files: 'codex', list: ['plugin', 'list', '--json'], add: [['plugin', 'marketplace', 'add', '{files}'], ['plugin', 'add', 'ion@ion']] },
+    plugin: { id: 'ion@ion', version: '1.1.0', files: 'codex', list: ['plugin', 'list', '--json'], add: [['plugin', 'marketplace', 'add', '{files}'], ['plugin', 'add', 'ion@ion']] },
     slash: 'space', // it refuses commands it does not know, so Ion sends /ion with a space before it
     interrupts: true, // it reports being interrupted; for the others Ion has to work it out
     note: 'Codex asks once to trust Ion’s hooks. They tell Ion when it needs you.',

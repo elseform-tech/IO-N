@@ -56,6 +56,7 @@ function answerCalls({ win, send, store, agents, apps, terminals, background, re
   // Errors are passed back as they are: thrown here, they would gain a prefix that means nothing to the app.
   on('app:ask', async ({ id, project, pass, what, params }) => { try { return { value: await apps.ask(apps.need(id), pass, what, params, project) }; } catch (e) { return { error: e.message }; } });
   on('app:error', ({ id, project, message }) => apps.report(apps.need(id), message, project));
+  on('app:health', ({ id, project, blank, trouble }) => apps.health(apps.need(id), { blank, trouble }, project));
   on('app:delete', ({ id }) => apps.discard(apps.need(id)));
   let asking = false;
   const hushed = new Map();
