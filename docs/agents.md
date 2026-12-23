@@ -28,7 +28,7 @@ things in Ion**. Where an agent cannot do something itself, Ion makes up the dif
 
 ## Rules
 
-- **Never change the user's own configuration.** Everything is passed for one session, by flag or variable. An agent started outside Ion must behave as if Ion were not there. The one exception is a plugin, added when the user presses Install or Add @Ion, with its command shown.
+- **Never change the user's own configuration.** Everything is passed for one session, by flag or variable. An agent started outside Ion must behave as if Ion were not there. The one exception is a plugin, added when the user presses Install or Add @Ion.
 - **Look native.** Use the agent's own lists and commands. Draw nothing over its screen.
 - **Never switch off an agent's safety checks.** For example, `--dangerously-bypass-hook-trust` would also trust the hooks of any project that is opened. Let the agent ask, and explain it in `note`.
 - **Approve only Ion's own tools.** They open sandboxed apps. The commands an app wants to run and the sites it wants to reach are approved in Ion, by the user, and again when an agent rather than the user reopens the app. API keys are typed into Ion, never into the agent.
@@ -45,7 +45,7 @@ things in Ion**. Where an agent cannot do something itself, Ion makes up the dif
    |---|---|
    | `name`, `short` | Full name, and the one for buttons and notifications |
    | `account` | Whose account you sign in with, as in "your ChatGPT account" |
-   | `install`, `signin` | Official commands, shown to the user before they run |
+   | `install`, `signin` | Official commands. They run in a terminal the user can see |
    | `login` | Arguments that print whether it is signed in. `signedOut` in `check()` must recognise the answer |
    | `update` | Arguments that update it |
    | `feed`, `channel` | JSON with the newest version (`latest` or `version`), and which release channel this user follows. Optional: `channel` |

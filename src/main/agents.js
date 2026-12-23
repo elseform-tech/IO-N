@@ -82,7 +82,7 @@ class Agents {
   }
 
   async list() {
-    return Promise.all(Object.entries(AGENTS).map(async ([id, a]) => ({ id, name: a.name, install: a.install, signin: a.signin, adds: a.plugin && [id, ...a.plugin.add.at(-1)].join(' '), installed: !!(await this.find(id)) })));
+    return Promise.all(Object.entries(AGENTS).map(async ([id, a]) => ({ id, name: a.name, install: a.install, signin: a.signin, installed: !!(await this.find(id)) })));
   }
 
   async ask(file, args) {
@@ -111,11 +111,11 @@ class Agents {
     return plugin.add.map((args) => args.map((x) => (x === '{files}' ? files : x)));
   }
 
-  /** The same for a shell, to follow an install in the user's sight: each command is printed before it runs. */
+  /** The same for a shell, to follow an install, in the same terminal. */
   adding(id) {
     if (!Object.hasOwn(AGENTS, id) || !AGENTS[id].plugin) return '';
     const quote = (s) => (/^[\w@./:=-]+$/.test(s) ? s : `'${s.replaceAll("'", "'\\''")}'`);
-    return this.steps(id).map((args) => [id, ...args].map(quote).join(' ')).map((c) => `printf '\\n$ %s\\n' ${quote(c)}\n${c} || exit`).join('\n');
+    return this.steps(id).map((args) => [id, ...args].map(quote).join(' ')).map((c) => `${c} || exit`).join('\n');
   }
 
   /** Puts Ion in the agent's own list, for one that was here already. */

@@ -3,7 +3,7 @@ const { app, dialog, ipcMain, Notification, shell } = require('electron');
 const os = require('node:os');
 const path = require('node:path');
 const { AGENTS, face } = require('./agents.js');
-const { HOME, openNamed } = require('./projects.js');
+const { openNamed } = require('./projects.js');
 const { isDir } = require('./terminals.js');
 
 const mac = process.platform === 'darwin';
@@ -23,7 +23,7 @@ function answerCalls({ win, send, store, agents, apps, terminals, background, re
     const dir = process.env.ION_DIR;
     // A folder given from outside opens straight away; otherwise a first run begins at the welcome screen.
     const first = !state.projects.length && isDir(dir) ? { dir, agent: process.env.ION_FIRST_TILE === 'shell' ? null : state.agent ?? 'claude' } : null;
-    return { agents: Object.entries(AGENTS).map(face), home: os.homedir(), projectsIn: HOME, mac, quiet: state.quiet, first, agent: state.agent, projects: state.projects, now: state.now, asked: asked(), terms: state.terms, apps: [...apps.all.values()].map((a) => apps.face(a)) };
+    return { agents: Object.entries(AGENTS).map(face), home: os.homedir(), mac, quiet: state.quiet, first, agent: state.agent, projects: state.projects, now: state.now, asked: asked(), terms: state.terms, apps: [...apps.all.values()].map((a) => apps.face(a)) };
   });
   on('layout', ({ projects, now }) => {
     Object.assign(state, { projects, now });

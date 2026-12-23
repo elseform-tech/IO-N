@@ -34,4 +34,4 @@ async function openNamed(name, env, home = HOME) {
   return { dir: made, git: !failed };
 }
 
-module.exports = { HOME, openNamed, wrongName };
+module.exports = { openNamed, wrongName };

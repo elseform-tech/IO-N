@@ -19,7 +19,6 @@ const stage = $('stage');
 let agent = 'claude';
 let picked = false; // whether that was the user's choice
 let home = '';
-let projectsIn = '';
 let welcome = null;
 const AGENT = { shell: 'Terminal' }; // id -> short name; the agents are filled in at the start
 let known = [];
@@ -32,7 +31,7 @@ function begin(who = picked ? agent : null) {
   if (!B.now) { document.body.classList.add('empty'); map.update(null); B.shine(); $('where').textContent = ''; }
   const leave = () => { welcome.dispose(); welcome = null; document.body.classList.remove('welcoming'); if (B.now) B.setFocus(B.now.focus); };
   welcome = new Welcome({
-    agent: who, about: known, home, projectsIn, hue: B.now?.hue ?? 285,
+    agent: who, about: known, home, hue: B.now?.hue ?? 285,
     onDone(dir, who) { setAgent(who); leave(); openProject(dir); face.feel('glad'); },
     onLeave: B.now && leave,
   });
@@ -222,7 +221,7 @@ await Promise.all([400, 700].map((w) => document.fonts.load(`${w} 13px "Commit M
 const start = await host.call('init');
 known = start.agents;
 agentButtons();
-({ home, projectsIn } = start);
+({ home } = start);
 inbox.quiet = start.quiet;
 setAgent(start.agent);
 B.restore(start);

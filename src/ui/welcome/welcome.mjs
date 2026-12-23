@@ -1,6 +1,6 @@
 // Getting started, and every new project after: who builds, and what it is called. With no agent here yet, it only helps to
-// install one, with Ion's plugin if it takes one, in plain sight: the command, then what it says, which stays until the user
-// moves on. How Ion works comes after.
+// install one, with Ion's plugin if it takes one, in plain sight: what it says is shown, and stays until the user
+// moves on. Neither commands nor paths are. How Ion works comes after.
 import { Face } from '../brand.mjs';
 import { ICON, hueOf, icon } from '../look.mjs';
 import { TermTile } from '../tiles/terminal.mjs';
@@ -11,8 +11,8 @@ const h = (tag, props, ...kids) => { const e = Object.assign(document.createElem
 
 export class Welcome {
   /** onDone(dir, agent) opens a project. onLeave is given when there is a project to go back to. */
-  constructor({ agent, about, home, projectsIn, hue, onDone, onLeave }) {
-    Object.assign(this, { chosen: agent, about, home, projectsIn, hue, onDone, onLeave, agents: [], recent: [], name: onLeave ? '' : 'default' });
+  constructor({ agent, about, home, hue, onDone, onLeave }) {
+    Object.assign(this, { chosen: agent, about, home, hue, onDone, onLeave, agents: [], recent: [], name: onLeave ? '' : 'default' });
     this.face = new Face(150);
     this.who = h('div', { className: 'who' });
     this.gate = h('div', { className: 'need' });
@@ -59,12 +59,12 @@ export class Welcome {
 
   get agent() { return this.agents.find((a) => a.id === this.chosen); }
 
-  /** The one thing to do next about the chosen agent: { say, act, task, command }. Nothing is said that the screen already shows. */
+  /** The one thing to do next about the chosen agent: { say, act, task }. Nothing is said that the screen already shows. */
   next(a) {
-    if (!a.installed) return { act: `Install ${a.name}`, task: 'install', command: a.install, then: a.adds };
+    if (!a.installed) return { act: `Install ${a.name}`, task: 'install' };
     if (a.updating) return { say: `Updating ${a.name}` };
     if (!a.checked) return {};
-    if (a.signedOut) return { act: a.signin && 'Sign in', task: 'signin', command: a.signin };
+    if (a.signedOut) return { act: a.signin && 'Sign in', task: 'signin' };
     if (a.failed) return { say: `The update did not work: ${a.failed}`, act: 'Try again', task: 'update' };
     if (a.behind) return { act: `Update to ${a.latest}`, task: 'update' };
     if (a.adding) return { say: `Adding @Ion to ${a.name}` };
@@ -96,18 +96,17 @@ export class Welcome {
     if (held) [...this.el.querySelectorAll('button')].find((b) => b.ariaLabel === held)?.focus();
   }
 
-  /** The next thing to do about the agent, if there is one, with its command and its button. */
+  /** The next thing to do about the agent if there is one, and its button. */
   advise(installed, id) {
     this.el.classList.toggle('ready', installed);
     const alone = !this.agents.some((a) => a.installed);
     this.el.classList.toggle('alone', alone);
     this.tour.show(!alone);
-    const { say, act, task, command, then } = this.next(this.agent);
+    const { say, act, task } = this.next(this.agent);
     this.gate.className = `need${task === 'update' || !act ? '' : ' first'}`;
     this.gate.hidden = !say && !act;
     this.gate.replaceChildren();
     if (say) this.gate.append(h('p', { textContent: say }));
-    for (const c of [command, then]) if (c) this.gate.append(h('code', { textContent: c }));
     if (act) {
       const run = h('button', { className: 'run', textContent: act, ariaLabel: act.includes(this.agent.name) ? act : `${act}, ${this.agent.name}` });
       run.onclick = () => { if (task === 'update' || task === 'add') host.call(`agents:${task}`, { id }); else this.start(id, task); };
@@ -117,12 +116,11 @@ export class Welcome {
 
   /** What the project is called, which is all that Ion needs. A folder of one's own is there for who wants it. */
   places() {
-    const name = h('input', { value: this.name, placeholder: 'name', spellcheck: false, autocomplete: 'off', maxLength: 100, ariaLabel: 'Project name' });
+    const name = h('input', { value: this.name, placeholder: 'Project name', spellcheck: false, autocomplete: 'off', maxLength: 100, ariaLabel: 'Project name' });
     const said = h('p', { className: 'said' });
     said.setAttribute('role', 'status');
     const start = h('button', { className: 'run', textContent: 'Start' });
-    const short = (dir) => (dir.startsWith(`${this.home}/`) ? `~${dir.slice(this.home.length)}` : dir);
-    const form = h('form', {}, h('label', {}, h('span', { textContent: `${short(this.projectsIn)}/` }), name), start);
+    const form = h('form', {}, name, start);
     let warned = null; // the name for which it was said that git is missing
     name.oninput = () => { this.name = name.value; said.textContent = ''; };
     form.onsubmit = async (e) => {
@@ -146,7 +144,7 @@ export class Welcome {
     this.where.replaceChildren(form, said, h('div', { className: 'row' }, ...known, pick));
   }
 
-  /** Installing and signing in both run in plain sight: the command stays, with a terminal under it. */
+  /** Installing and signing in both run in plain sight, in a terminal. */
   start(id, task) {
     const screen = h('div', { className: 'term' });
     const stop = h('button', { className: 'stop', textContent: 'Cancel' });
@@ -155,7 +153,7 @@ export class Welcome {
     this.where.hidden = true;
     this.said = h('p', { textContent: task === 'signin' ? 'Your browser opens to sign in' : `Installing ${this.agent.name}` });
     this.said.setAttribute('role', 'status');
-    this.gate.replaceChildren(...[this.agent[task], task === 'install' && this.agent.adds].filter(Boolean).map((c) => h('code', { textContent: c })), screen, this.said, stop);
+    this.gate.replaceChildren(screen, this.said, stop);
     this.task = task;
     this.face.mood('working');
     this.term = new TermTile({ id: `i-${crypto.randomUUID().slice(0, 8)}`, el: screen, dir: this.home, install: id, task, hue: this.hue, onDir() {} });

@@ -65,13 +65,13 @@ test('Ion is added to an agent’s own list, or it says why not', async () => {
   assert.equal(said.length, count);
 });
 
-test('an install goes on to add Ion, with each command printed first, and only if it worked', async () => {
+test('an install goes on to add Ion, in order, whatever is in the path', async () => {
   const { agents } = make();
   const dir = agents.dataDir = path.join(agents.dataDir, "it's here");
   put('codex', `echo "ran $1 $2"; [ "$1" != stop ]`);
   const after = agents.adding('codex');
   const said = execFileSync('/bin/bash', ['-c', after], { encoding: 'utf8', env: { PATH: `${bin}:/bin:/usr/bin` } });
-  assert.match(said, /\n\$ codex add '.*here\/codex-plugin'\nran add .*it's here\/codex-plugin\n/);
+  assert.match(said, /^ran add .*it's here\/codex-plugin\n$/);
   assert.ok(fs.existsSync(path.join(dir, 'codex-plugin/plugins/ion')));
   assert.equal(agents.adding('claude'), '');
   assert.equal(agents.adding('constructor'), '');

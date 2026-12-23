@@ -325,8 +325,6 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 .need { width: 100%; max-width: 460px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
 .need p, .where > p { margin: 0; color: var(--dim); text-wrap: balance; }
 .need.first p { color: var(--ink); }
-.need code { max-width: 100%; padding: 8px 12px; border-radius: 8px; background: var(--surface); font: inherit; font-size: 12px; user-select: text; overflow-wrap: anywhere; }
-.need code::before { content: "$ "; color: var(--light); }
 .need .run, .need .stop { height: 34px; padding: 0 18px; border-radius: 8px; background: var(--raised); color: var(--ink); transition: transform .2s var(--settle); }
 .need.first .run { background: var(--light); color: var(--gutter); font-weight: 700; }
 .need .run:hover, .need .stop:hover { transform: scale(1.05); }
@@ -335,11 +333,9 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 .where { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .where, .where form { max-width: 100%; }
 .where form { display: flex; align-items: center; gap: 12px; }
-.where label { min-width: 0; display: flex; align-items: baseline; padding: 0 12px; height: 40px; line-height: 40px; border-radius: 9px; background: var(--surface); cursor: text; }
-.where label:focus-within { outline: 1.5px solid var(--light); }
-.where label span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); }
-.where input { flex: none; width: 130px; border: 0; padding: 0; background: none; color: var(--ink); font: inherit; outline: 0; }
-.where input::placeholder { color: var(--faint); }
+.where input { flex: 1; min-width: 0; width: 220px; height: 40px; padding: 0 14px; border: 0; border-radius: 9px; background: var(--surface); color: var(--ink); font: inherit; outline: 0; }
+.where input:focus { outline: 1.5px solid var(--light); }
+.where input::placeholder { color: var(--dim); }
 .where .run { flex: none; height: 40px; padding: 0 20px; border-radius: 9px; background: var(--light); color: var(--gutter); font-weight: 700; transition: transform .2s var(--settle); }
 .where .run:hover { transform: scale(1.05); }
 .where .said:empty { display: none; }

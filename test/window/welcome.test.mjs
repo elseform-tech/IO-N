@@ -25,13 +25,11 @@ case "$1" in --version) echo 2.1.9 ;; auth) [ -f ${bin}/signed ] && echo '{"logg
   assert.deepEqual(await w.locator('.one').allInnerTexts().then((all) => all.map((x) => x.replace(/\s*\n\s*/g, ', '))), ['Claude Code, Not installed', 'Codex, Not installed']);
   // With no agent there is one thing to do, and nothing else to read.
   assert.equal(await w.locator('.need .run').textContent(), 'Install Claude Code');
-  assert.match(await w.locator('.need code').textContent(), /^echo fetching/);
-  assert.equal(await w.locator('.need p').count(), 0);
+  assert.equal(await w.locator('.need').innerText(), 'Install Claude Code', 'no command, no explanation');
   for (const later of ['.tour', '.where']) assert.equal(await w.locator(later).isVisible(), false, later);
   await wait(600); await snap('welcome');
 
   await w.locator('.one').filter({ hasText: 'Codex' }).click();
-  assert.equal(await w.locator('.need code').textContent(), 'echo no network; exit 7');
   await w.click('.need .run');
   await until('failure is offered again', () => w.locator('.need .run').filter({ hasText: 'Try again' }).count());
   await snap('welcome-failed');
@@ -41,7 +39,7 @@ case "$1" in --version) echo 2.1.9 ;; auth) [ -f ${bin}/signed ] && echo '{"logg
   await wait(300); await snap('welcome-install');
   await w.click('.need .run');
   await wait(900); await snap('welcome-installing');
-  assert.match(await w.locator('.need code').textContent(), /^echo fetching/, 'the command stays in sight while it runs');
+  assert.equal(await w.locator('.need .term .xterm').isVisible(), true, 'what it says is in sight while it runs');
   await until('installed', async () => await w.locator('.need .run').textContent({ timeout: 15000 }) === 'Continue', 15000);
   assert.equal(await w.locator('.need .term').count(), 1, 'what it said stays until it has been read');
   await snap('welcome-installed');
@@ -85,8 +83,7 @@ case "$1" in --version) echo 2.1.9 ;; auth) [ -f ${bin}/signed ] && echo '{"logg
   // The first project needs no more than Enter. A name cannot lead anywhere else.
   const name = w.locator('.where input');
   assert.equal(await name.inputValue(), 'default');
-  const [edge, start] = [await w.evaluate(() => innerWidth), await w.locator('.where .run').boundingBox()];
-  assert.ok(start.x + start.width < edge, 'however long the path is');
+  assert.doesNotMatch(await w.locator('.setup').innerText(), /[/~$]/, 'no path and no command');
   await name.fill('../out');
   await name.press('Enter');
   await until('refused', async () => /cannot have/.test(await w.locator('.where .said').textContent()));
