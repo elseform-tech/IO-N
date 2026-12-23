@@ -82,7 +82,7 @@ class Agents {
   }
 
   async list() {
-    return Promise.all(Object.entries(AGENTS).map(async ([id, a]) => ({ id, name: a.name, install: a.install, signin: a.signin, installed: !!(await this.find(id)) })));
+    return Promise.all(Object.entries(AGENTS).map(async ([id, a]) => ({ id, name: a.name, install: a.install, signin: a.signin, adds: a.plugin && [id, ...a.plugin.add.at(-1)].join(' '), installed: !!(await this.find(id)) })));
   }
 
   async ask(file, args) {
@@ -96,13 +96,29 @@ class Agents {
   async listed(file, plugin) {
     if (!plugin) return null;
     try {
-      const said = await this.ask(file, plugin.list);
+      const said = await this.ask(file, plugin.list) || await this.ask(file, plugin.list); // Codex sometimes stalls, once
       const all = JSON.parse(said.slice(said.indexOf('{'), said.lastIndexOf('}') + 1)).installed;
       return all.some((p) => p.pluginId === plugin.id && p.enabled && p.version === plugin.version);
     } catch { return null; }
   }
 
-  /** Puts Ion in the agent's own list. It keeps its files in Ion's data folder, as the app itself may be moved. */
+  /** The commands that put Ion in the agent's own list. Its files are kept in Ion's data folder, as the app itself may be moved. */
+  steps(id) {
+    const { plugin } = AGENTS[id];
+    const files = path.join(this.dataDir, `${id}-plugin`);
+    fs.rmSync(files, { recursive: true, force: true });
+    fs.cpSync(path.join(__dirname, '../agent', plugin.files), files, { recursive: true });
+    return plugin.add.map((args) => args.map((x) => (x === '{files}' ? files : x)));
+  }
+
+  /** The same for a shell, to follow an install in the user's sight: each command is printed before it runs. */
+  adding(id) {
+    if (!Object.hasOwn(AGENTS, id) || !AGENTS[id].plugin) return '';
+    const quote = (s) => (/^[\w@./:=-]+$/.test(s) ? s : `'${s.replaceAll("'", "'\\''")}'`);
+    return this.steps(id).map((args) => [id, ...args].map(quote).join(' ')).map((c) => `printf '\\n$ %s\\n' ${quote(c)}\n${c} || exit`).join('\n');
+  }
+
+  /** Puts Ion in the agent's own list, for one that was here already. */
   async add(id) {
     const plugin = Object.hasOwn(AGENTS, id) && AGENTS[id].plugin;
     const it = this.about[id] ??= {};
@@ -111,11 +127,8 @@ class Agents {
     this.report();
     try {
       const file = await this.find(id);
-      const files = path.join(this.dataDir, `${id}-plugin`);
-      fs.rmSync(files, { recursive: true, force: true });
-      fs.cpSync(path.join(__dirname, '../agent', plugin.files), files, { recursive: true });
       let said = '';
-      for (const args of plugin.add) said = await this.ask(file, args.map((x) => (x === '{files}' ? files : x)));
+      for (const args of this.steps(id)) said = await this.ask(file, args);
       it.listed = await this.listed(file, plugin);
       if (!it.listed) note('warn', `Adding Ion to ${id} failed`);
       if (!it.listed) it.notAdded = (said.trim().split('\n').at(-1) || 'It gave no reason').slice(0, 200);

@@ -69,6 +69,7 @@ For development and tests. Nobody needs them to use Ion.
 |---|---|
 | `ION_DATA` | The data folder |
 | `ION_DIR` | The folder to open when there is no project yet |
+| `ION_PROJECTS` | Where projects made by name go, instead of `~/ion/projects` |
 | `ION_FIRST_TILE` | `shell` opens that folder with a plain terminal instead of an agent |
 | `ION_AGENTS` | A file of pretend agents, so nothing real is installed or updated |
 | `ION_BACKGROUND` | Windows never take the keyboard |

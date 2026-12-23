@@ -28,7 +28,7 @@ things in Ion**. Where an agent cannot do something itself, Ion makes up the dif
 
 ## Rules
 
-- **Never change the user's own configuration.** Everything is passed for one session, by flag or variable. An agent started outside Ion must behave as if Ion were not there. The one exception is a plugin the user adds by pressing a button.
+- **Never change the user's own configuration.** Everything is passed for one session, by flag or variable. An agent started outside Ion must behave as if Ion were not there. The one exception is a plugin, added when the user presses Install or Add @Ion, with its command shown.
 - **Look native.** Use the agent's own lists and commands. Draw nothing over its screen.
 - **Never switch off an agent's safety checks.** For example, `--dangerously-bypass-hook-trust` would also trust the hooks of any project that is opened. Let the agent ask, and explain it in `note`.
 - **Approve only Ion's own tools.** They open sandboxed apps. The commands an app wants to run and the sites it wants to reach are approved in Ion, by the user, and again when an agent rather than the user reopens the app. API keys are typed into Ion, never into the agent.
@@ -51,7 +51,7 @@ things in Ion**. Where an agent cannot do something itself, Ion makes up the dif
    | `feed`, `channel` | JSON with the newest version (`latest` or `version`), and which release channel this user follows. Optional: `channel` |
    | `resume` | The command that goes back to a session |
    | `ask` | How it is asked for an app in Getting Started, if not `/ion` |
-   | `plugin` | How to put Ion in the agent's own list, if that needs an install: `id`, `version`, `files` (a folder in `src/agent`), `list` and `add`. Raise `version` here and in the plugin when it changes, and users are offered it again |
+   | `plugin` | How to put Ion in the agent's own list, if that needs an install. Installing the agent through Ion does this too, in the same terminal: `id`, `version`, `files` (a folder in `src/agent`), `list` and `add`. Raise `version` here and in the plugin when it changes, and users are offered it again |
    | `slash` | `'space'` if it refuses unknown commands but accepts them after a space. |
    | `interrupts` | `true` if a hook reports being stopped |
    | `note` | One line for setup, if its first start asks the user something |

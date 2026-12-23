@@ -332,9 +332,19 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 .need .run:hover, .need .stop:hover { transform: scale(1.05); }
 .need .term { width: 100%; height: 200px; text-align: left; border-radius: 9px; overflow: hidden; background: var(--surface); }
 .need .term .xterm { height: 100%; padding: 12px 8px 8px 14px; }
-.where > p { margin-top: 12px; text-align: center; }
-.where .pick { width: 76px; height: 76px; display: grid; place-items: center; border-radius: 50%; color: var(--gutter); background: var(--light); margin: 0 10px; transition: transform .25s var(--settle), background .2s; }
-.where .pick:hover, .where.over .pick { transform: scale(1.09); }
+.where { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.where, .where form { max-width: 100%; }
+.where form { display: flex; align-items: center; gap: 12px; }
+.where label { min-width: 0; display: flex; align-items: baseline; padding: 0 12px; height: 40px; line-height: 40px; border-radius: 9px; background: var(--surface); cursor: text; }
+.where label:focus-within { outline: 1.5px solid var(--light); }
+.where label span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); }
+.where input { flex: none; width: 130px; border: 0; padding: 0; background: none; color: var(--ink); font: inherit; outline: 0; }
+.where input::placeholder { color: var(--faint); }
+.where .run { flex: none; height: 40px; padding: 0 20px; border-radius: 9px; background: var(--light); color: var(--gutter); font-weight: 700; transition: transform .2s var(--settle); }
+.where .run:hover { transform: scale(1.05); }
+.where .said:empty { display: none; }
+.where .pick { display: flex; align-items: center; gap: 7px; padding: 9px 12px; border-radius: 8px; color: var(--dim); }
+.where .pick:hover, .where.over .pick { color: var(--light); background: var(--surface); }
 .where .known { padding: 9px 13px; border-radius: 8px; background: var(--surface); color: var(--ink); max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .where .known:hover { background: var(--raised); color: var(--light); }
 #welcome .leave { position: absolute; right: 14px; top: 4px; width: 32px; height: 32px; display: grid; place-items: center; color: var(--dim); }

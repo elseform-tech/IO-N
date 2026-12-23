@@ -3,6 +3,7 @@ const { app, dialog, ipcMain, Notification, shell } = require('electron');
 const os = require('node:os');
 const path = require('node:path');
 const { AGENTS, face } = require('./agents.js');
+const { HOME, openNamed } = require('./projects.js');
 const { isDir } = require('./terminals.js');
 
 const mac = process.platform === 'darwin';
@@ -22,7 +23,7 @@ function answerCalls({ win, send, store, agents, apps, terminals, background, re
     const dir = process.env.ION_DIR;
     // A folder given from outside opens straight away; otherwise a first run begins at the welcome screen.
     const first = !state.projects.length && isDir(dir) ? { dir, agent: process.env.ION_FIRST_TILE === 'shell' ? null : state.agent ?? 'claude' } : null;
-    return { agents: Object.entries(AGENTS).map(face), home: os.homedir(), mac, quiet: state.quiet, first, agent: state.agent, projects: state.projects, now: state.now, asked: asked(), terms: state.terms, apps: [...apps.all.values()].map((a) => apps.face(a)) };
+    return { agents: Object.entries(AGENTS).map(face), home: os.homedir(), projectsIn: HOME, mac, quiet: state.quiet, first, agent: state.agent, projects: state.projects, now: state.now, asked: asked(), terms: state.terms, apps: [...apps.all.values()].map((a) => apps.face(a)) };
   });
   on('layout', ({ projects, now }) => {
     Object.assign(state, { projects, now });
@@ -35,11 +36,12 @@ function answerCalls({ win, send, store, agents, apps, terminals, background, re
   on('agents:update', ({ id }) => agents.update(id));
   on('agent', ({ id }) => { state.agent = id === 'shell' || Object.hasOwn(AGENTS, id) ? id : state.agent; save(); });
   on('folder', pickFolder);
+  on('named', async ({ name }) => { try { return await openNamed(name, await agents.env); } catch (e) { return { error: e.message }; } });
   on('recent', () => state.folders.filter(isDir));
   on('isdir', ({ dir }) => isDir(dir));
   on('term:start', async (t) => {
     const PATH = t.install && [...await agents.dirs(), process.env.PATH].join(path.delimiter);
-    terminals.start({ ...t, PATH });
+    terminals.start({ ...t, PATH, then: t.install && t.task === 'install' ? agents.adding(t.install) : '' });
     if (!t.install) store.remember(terminals.all.get(t.id).dir);
   });
   on('term:write', ({ id, data }) => terminals.write(id, data));

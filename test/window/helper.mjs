@@ -30,7 +30,7 @@ fs.writeFileSync(nobody, JSON.stringify({ claude: { name: 'Claude Code', install
 export async function launch({ data = fs.mkdtempSync(path.join(os.tmpdir(), 'iontest-')), env = {}, args = [], expect = '.tile' } = {}) {
   // Projects opened by a test get a plain terminal, not a real agent.
   if (expect === '.tile' && !fs.existsSync(path.join(data, 'state.json'))) fs.writeFileSync(path.join(data, 'state.json'), '{"agent":"shell"}');
-  const app = await _electron.launch({ executablePath: electronPath, args: [...(packaged ? [] : [root]), ...args], env: { ...process.env, ION_DATA: data, ION_FIRST_TILE: 'shell', ION_BACKGROUND: '1', ION_AGENTS: nobody, ...env } });
+  const app = await _electron.launch({ executablePath: electronPath, args: [...(packaged ? [] : [root]), ...args], env: { ...process.env, ION_DATA: data, ION_FIRST_TILE: 'shell', ION_BACKGROUND: '1', ION_AGENTS: nobody, ION_PROJECTS: path.join(data, 'projects'), ...env } });
   const w = await app.firstWindow();
   w.setDefaultTimeout(5000);
   const errors = [];

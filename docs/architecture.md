@@ -37,6 +37,7 @@ Ion has no AI of its own.
 - `src/main/keys.js` the user's API keys, encrypted
 - `src/main/trouble.js` why a command failed, in plain words
 - `src/main/bridge.js` the private socket, and the per-session MCP and hook settings
+- `src/main/projects.js` projects by name, in `~/ion/projects`, each with git
 - `src/main/preload.js` the only calls the window can make to the main process
 - `src/shell/` runs the user's own zsh or bash files, then attaches Ion to `claude` and `codex`; global config is never changed. `ion` there opens a folder from any terminal
 - `src/agent/` the MCP server, the plugins that hold the `/ion` command, and `design.md`, the design language apps follow

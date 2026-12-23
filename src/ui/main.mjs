@@ -19,6 +19,7 @@ const stage = $('stage');
 let agent = 'claude';
 let picked = false; // whether that was the user's choice
 let home = '';
+let projectsIn = '';
 let welcome = null;
 const AGENT = { shell: 'Terminal' }; // id -> short name; the agents are filled in at the start
 let known = [];
@@ -31,7 +32,7 @@ function begin(who = picked ? agent : null) {
   if (!B.now) { document.body.classList.add('empty'); map.update(null); B.shine(); $('where').textContent = ''; }
   const leave = () => { welcome.dispose(); welcome = null; document.body.classList.remove('welcoming'); if (B.now) B.setFocus(B.now.focus); };
   welcome = new Welcome({
-    agent: who, about: known, home, hue: B.now?.hue ?? 285,
+    agent: who, about: known, home, projectsIn, hue: B.now?.hue ?? 285,
     onDone(dir, who) { setAgent(who); leave(); openProject(dir); face.feel('glad'); },
     onLeave: B.now && leave,
   });
@@ -120,7 +121,7 @@ const switcher = createSwitcher({
   keyOf: B.keyOf,
   now: () => B.now,
   dye: (b) => B.dye(b.hue),
-  async add() { const dir = await host.call('folder'); if (dir) openProject(dir); return !!dir; },
+  async add() { setTimeout(begin); return true; }, // once the row has gone
   remove: B.closeBoard,
   onArm: (armed) => { if (armed) face.feel('worried', 4000); else face.feel(null, 0); },
 });
@@ -221,7 +222,7 @@ await Promise.all([400, 700].map((w) => document.fonts.load(`${w} 13px "Commit M
 const start = await host.call('init');
 known = start.agents;
 agentButtons();
-home = start.home;
+({ home, projectsIn } = start);
 inbox.quiet = start.quiet;
 setAgent(start.agent);
 B.restore(start);

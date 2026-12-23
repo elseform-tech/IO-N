@@ -1,5 +1,6 @@
 // Looking after agents: finding them, what they say of themselves, updating, and adding Ion. All of them pretend.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -62,4 +63,19 @@ test('Ion is added to an agent’s own list, or it says why not', async () => {
   const count = said.length;
   await agents.add('claude'); // has no list of its own to be added to
   assert.equal(said.length, count);
+});
+
+test('an install goes on to add Ion, with each command printed first, and only if it worked', async () => {
+  const { agents } = make();
+  const dir = agents.dataDir = path.join(agents.dataDir, "it's here");
+  put('codex', `echo "ran $1 $2"; [ "$1" != stop ]`);
+  const after = agents.adding('codex');
+  const said = execFileSync('/bin/bash', ['-c', after], { encoding: 'utf8', env: { PATH: `${bin}:/bin:/usr/bin` } });
+  assert.match(said, /\n\$ codex add '.*here\/codex-plugin'\nran add .*it's here\/codex-plugin\n/);
+  assert.ok(fs.existsSync(path.join(dir, 'codex-plugin/plugins/ion')));
+  assert.equal(agents.adding('claude'), '');
+  assert.equal(agents.adding('constructor'), '');
+  // Codex sometimes gives no answer at all when asked for its list; it is asked once more.
+  put('codex', `[ -f ${bin}/asked ] || { touch ${bin}/asked; exit 0; }; echo '{"installed":[]}'`);
+  assert.equal(await agents.listed(path.join(bin, 'codex'), AGENTS.codex.plugin), false);
 });

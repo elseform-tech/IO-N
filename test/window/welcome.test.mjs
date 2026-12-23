@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { folder, launch, until, wait } from './helper.mjs';
+import { launch, until, wait } from './helper.mjs';
 
-test('getting started: install an agent, choose a folder, begin', async (t) => {
+test('getting started: install an agent, name a project, begin', async (t) => {
   // Pretend agents and installers: one installs, one fails to at first.
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ionbin-'));
   const list = path.join(bin, 'agents.json');
@@ -18,11 +19,10 @@ case "$1" in --version) echo 2.1.9 ;; auth) [ -f ${bin}/signed ] && echo '{"logg
     claude: { name: 'Claude Code', install: `echo fetching; sleep 1; ${put}; echo done`, login: ['auth', 'status'], signin: `echo opening browser; sleep 1; touch ${bin}/signed` },
     codex: { name: 'Codex', install: 'echo no network; exit 7' },
   }));
-  const dir = folder('greenhouse');
-  const { app, w, errors, snap } = await launch({ env: { ION_AGENTS: list, ION_DIR: '' }, expect: '#welcome .one' });
+  const { app, w, errors, snap, data } = await launch({ env: { ION_AGENTS: list, ION_DIR: '' }, expect: '#welcome .one' });
   t.after(() => app.close());
   assert.equal(await w.locator('.tile').count(), 0, 'there is no default project');
-  assert.deepEqual(await w.locator('.one').allInnerTexts().then((all) => all.map((x) => x.replace(/\s*\n\s*/g, ', '))), ['Claude Code, Not installed', 'Codex, Not installed', 'Terminal']);
+  assert.deepEqual(await w.locator('.one').allInnerTexts().then((all) => all.map((x) => x.replace(/\s*\n\s*/g, ', '))), ['Claude Code, Not installed', 'Codex, Not installed']);
   // With no agent there is one thing to do, and nothing else to read.
   assert.equal(await w.locator('.need .run').textContent(), 'Install Claude Code');
   assert.match(await w.locator('.need code').textContent(), /^echo fetching/);
@@ -47,7 +47,7 @@ case "$1" in --version) echo 2.1.9 ;; auth) [ -f ${bin}/signed ] && echo '{"logg
   await snap('welcome-installed');
   await w.click('.need .run');
   assert.equal(await w.locator('.need .term').count(), 0);
-  assert.equal(await w.locator('.pick').isVisible(), true);
+  assert.equal(await w.locator('.where').isVisible(), true);
 
   // The small Ion plays by itself, says what this agent needs to hear, and moves on when a part is pressed.
   const typed = () => w.locator('.l-said span').first().textContent({ timeout: 6000 });
@@ -78,16 +78,34 @@ case "$1" in --version) echo 2.1.9 ;; auth) [ -f ${bin}/signed ] && echo '{"logg
   await until('put off', () => w.locator('.need .run').filter({ hasText: 'Sign in' }).count());
   assert.equal(fs.existsSync(path.join(bin, 'signed')), false);
   await w.click('.need .run');
-  await until('ready', async () => await w.locator('.need').isHidden() && await w.locator('.pick').isVisible(), 12000);
+  await until('ready', async () => await w.locator('.need').isHidden() && await w.locator('.where').isVisible(), 12000);
   await snap('welcome-ready');
   assert.match(await w.locator('.one.on').innerText(), /2\.1\.9/);
 
-  await w.locator('.one').filter({ hasText: 'Terminal' }).click();
-  await app.evaluate(({ dialog }, d) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [d] }); }, dir);
-  await w.click('.pick');
-  await until('begun', async () => await w.locator('#where').textContent() === 'greenhouse');
+  // The first project needs no more than Enter. A name cannot lead anywhere else.
+  const name = w.locator('.where input');
+  assert.equal(await name.inputValue(), 'default');
+  const [edge, start] = [await w.evaluate(() => innerWidth), await w.locator('.where .run').boundingBox()];
+  assert.ok(start.x + start.width < edge, 'however long the path is');
+  await name.fill('../out');
+  await name.press('Enter');
+  await until('refused', async () => /cannot have/.test(await w.locator('.where .said').textContent()));
+  await name.fill('default');
+  await name.press('Enter');
+  await until('begun', async () => await w.locator('#where').textContent() === 'default');
   assert.equal(await w.locator('#welcome').count(), 0);
   assert.equal(await w.locator('.tile').count(), 1);
+  const made = path.join(data, 'projects/default');
+  assert.equal(execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: made, encoding: 'utf8' }).trim(), fs.realpathSync(made), 'a git repository of its own');
+
+  // Another one, from the row of projects: a name, or any folder.
+  await w.click('#here');
+  await w.locator('.card.plus').click();
+  await until('asked for a name', async () => await w.locator('.where input').isVisible() && await w.locator('.where input').inputValue() === '');
+  await wait(500); await snap('welcome-another');
+  await w.locator('.where input').fill('green house');
+  await w.locator('.where .run').click();
+  await until('the second', async () => await w.locator('#where').textContent() === 'green house');
   await wait(700); await snap('begun');
   assert.deepEqual(errors, []);
 });
