@@ -22,7 +22,7 @@ things in Ion**. Where an agent cannot do something itself, Ion makes up the dif
 | Agent | `/ion` | Being stopped | Hooks | Tools approved by |
 |---|---|---|---|---|
 | Claude Code | A plugin for the session (`src/agent/plugin`) | Worked out from its transcript and a still screen (`doubt` in `terminals.js`) | A settings file for the session | `--allowedTools` |
-| Codex | It refuses unknown commands, so Ion puts a space before `/ion` as it is sent (`asksIon` in `terminal.mjs`). It is not in Codex's own `/` menu | Reported by its `Interrupt` hook | `-c hooks=…`; Codex asks the user once to trust them | `default_tools_approval_mode` |
+| Codex | It refuses unknown commands, so Ion puts a space before `/ion` as it is sent (`asksIon` in `terminal.mjs`). Codex cannot list it in its own `/` menu, so Ion shows it under the message box as it is typed (`hint` in `terminal.mjs`) | Reported by its `Interrupt` hook | `-c hooks=…`; Codex asks the user once to trust them | `default_tools_approval_mode` |
 
 ## Rules
 
@@ -47,7 +47,7 @@ things in Ion**. Where an agent cannot do something itself, Ion makes up the dif
    | `update` | Arguments that update it |
    | `feed`, `channel` | JSON with the newest version (`latest` or `version`), and which release channel this user follows. Optional: `channel` |
    | `resume` | The command that goes back to a session |
-   | `slash` | `'space'` if it refuses unknown commands but accepts them after a space |
+   | `slash` | `'space'` if it refuses unknown commands but accepts them after a space. Ion then also shows the `/ion` hint |
    | `interrupts` | `true` if a hook reports being stopped |
    | `note` | One line for setup, if its first start asks the user something |
 

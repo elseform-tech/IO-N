@@ -69,6 +69,7 @@ export async function tileSocket(w, dir) {
   });
   return {
     hook: (hook_event_name, more = {}, agent = 'claude') => post(`/hook?tile=${tile}&agent=${agent}`, { hook_event_name, session_id: 's1', ...more }),
+    anonymous: (method, params = {}) => post('/call', { method, params }),
     async call(method, params = {}) { const r = await post('/call', { method, tile, params: { dir, ...params } }); if (r.error) throw new Error(r.error); return r.result; },
   };
 }
