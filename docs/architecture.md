@@ -22,7 +22,11 @@ Ion has no AI of its own.
 
 ## The parts
 
-- `src/main/main.js` window, menu, wiring
+- `src/main/main.js` starts everything and connects it
+- `src/main/window.js` the window and its limits
+- `src/main/menu.js` the menu, and with it every shortcut
+- `src/main/calls.js` everything the window may ask for
+- `src/main/state.js` projects, tiles and preferences, kept between runs
 - `src/main/terminals.js` shells, and what the agents report through their hooks
 - `src/main/ui-files.js` the only files the window can load
 - `src/main/agents.js` the agents Ion knows, their versions, and how to install or update them

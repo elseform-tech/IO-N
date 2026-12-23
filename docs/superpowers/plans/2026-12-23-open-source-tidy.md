@@ -55,7 +55,7 @@ UI or vendor file, or null. It does not need Electron, so it can be tested on it
 
 **Interfaces:** Produces, in `src/main/`:
 
-- `state.js`: `openState({ dir, snapshot }) -> { state, save(), write(), stop(), remember(dir), projectOf(tile), numbered() }`.
+- `state.js`: `openState({ dir, snapshot }) -> { state, save(), stop(), remember(dir), projectOf(tile), numbered(), seatApps(isApp) }`.
   `stop()` writes a last time, after which `save()` does nothing.
 - `window.js`: `openWindow({ bounds, background, send }) -> BrowserWindow`, and `serveUI(req) -> Response`.
 - `menu.js`: `buildMenu({ names, send, openFolder }) -> Menu`.
