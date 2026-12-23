@@ -57,7 +57,7 @@ class Apps {
       try {
         const m = JSON.parse(fs.readFileSync(path.join(this.dir, id, 'manifest.json'), 'utf8'));
         const html = fs.readFileSync(path.join(this.dir, id, 'index.html'), 'utf8');
-        this.add({ id, title: m.title, glyph: m.glyph, feeds: m.feeds, dir: m.dir, html });
+        this.add({ id, title: m.title, glyph: m.glyph, feeds: m.feeds, dir: m.dir, held: m.held !== undefined && m.held !== false, html });
       } catch (e) { console.error(`Skipped saved app ${id}: ${e.message}`); }
     }
   }
@@ -95,7 +95,7 @@ class Apps {
   save(a) {
     const dir = path.join(this.dir, a.id);
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ title: a.title, glyph: a.glyph, dir: a.dir, feeds: a.feeds }, null, 2));
+    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ title: a.title, glyph: a.glyph, dir: a.dir, feeds: a.feeds, held: !!a.held }, null, 2));
     fs.writeFileSync(path.join(dir, 'index.html'), a.html);
   }
 
@@ -109,22 +109,24 @@ class Apps {
     const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'app';
     const a = this.add({ id: `${slug}-${crypto.randomBytes(3).toString('hex')}`, title, html, glyph, feeds, dir });
     this.save(a);
-    this.open(a, origin);
+    this.open(a, origin, 'agent');
     return a;
   }
 
   update({ id, title, html, glyph, feeds, origin }) {
     const a = this.need(id);
     this.check({ glyph, feeds });
+    if (feeds && JSON.stringify(feeds) !== JSON.stringify(a.feeds)) a.held = true; // even back to commands approved before
     Object.assign(a, { title: title ?? a.title, html: html ?? a.html, glyph: glyph ?? a.glyph, feeds: feeds ?? a.feeds, errors: [], version: a.version + 1 });
     this.save(a);
-    this.open(a, origin, true);
+    this.open(a, origin, 'agent');
     return a;
   }
 
-  open(a, origin, byAgent = false) {
-    if (!byAgent) a.held = false;
-    else if (!a.open) a.held = true;
+  /** by: 'user' pressed it, which lifts a hold; 'agent' asked, which sets one; 'restore' brings back a project as it was. */
+  open(a, origin, by = 'restore') {
+    const held = by === 'user' ? false : by === 'agent' && !a.open ? true : !!a.held;
+    if (held !== !!a.held) { a.held = held; this.save(a); }
     a.open = true;
     this.send('app:show', { app: this.view(a), origin });
     this.start(a);
@@ -147,6 +149,7 @@ class Apps {
   approve(a, hash) {
     if (hash !== this.hash(a)) return; // the commands changed after they were shown
     a.held = false;
+    this.save(a);
     this.approvals.add(hash);
     this.saveApprovals();
     this.send('app:show', { app: this.view(a) });
