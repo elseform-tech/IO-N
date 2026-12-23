@@ -209,7 +209,7 @@ function menu() {
       act('New Agent', key('N'), 'agent'), act('New Terminal', key('T'), 'shell'),
       { label: 'Open Folder…', accelerator: key('O'), click: openFolder },
       act('Apps', key('E'), 'apps'), act('Agents', key('I'), 'agents'),
-      { type: 'separator' }, act('Set Up Agents…', undefined, 'welcome'),
+      { type: 'separator' }, act('Getting Started…', undefined, 'welcome'),
       { type: 'separator' }, act('Close Tile', key('W'), 'close'),
       ...(mac ? [] : [{ role: 'quit', accelerator: 'Ctrl+Shift+Q' }]),
     ] },

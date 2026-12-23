@@ -21,6 +21,18 @@ test('getting started: install an agent, choose a folder, begin', async (t) => {
   assert.deepEqual(await w.locator('.one').allTextContents(), ['Claude Code', 'Codex', 'Terminal']);
   await wait(600); await snap('welcome');
 
+  // The small Ion plays by itself, says what this agent needs to hear, and moves on when a part is pressed.
+  const typed = () => w.locator('.t-text .said').first().textContent();
+  await until('claude is asked with /ion', async () => await typed() === '/ion a tide clock');
+  await until('a place is kept', () => w.locator('.t-screen .waiting').count());
+  await until('the app lands', () => w.locator('.t-screen .tide').count(), 9000);
+  await w.locator('.one').filter({ hasText: 'Codex' }).click();
+  await until('codex is asked in words', async () => await typed() === 'make an Ion app: a tide clock');
+  assert.match(await w.locator('.t-parts .on').textContent(), /make an Ion app/);
+  await w.locator('.t-parts button').filter({ hasText: 'Answer' }).click();
+  await until('the small face asks', () => w.locator('.t-top .face.asking').count());
+  assert.equal(await w.locator('.t-parts .on').count(), 1);
+
   await w.locator('.one').filter({ hasText: 'Codex' }).click();
   assert.equal(await w.locator('.need code').textContent(), 'echo no network; exit 7');
   assert.equal(await w.locator('.pick').isDisabled(), true);
@@ -42,5 +54,18 @@ test('getting started: install an agent, choose a folder, begin', async (t) => {
   assert.equal(await w.locator('#welcome').count(), 0);
   assert.equal(await w.locator('.tile').count(), 1);
   await wait(700); await snap('begun');
+  assert.deepEqual(errors, []);
+});
+
+test('getting started holds still for those who ask for less motion', async (t) => {
+  const { app, w, errors } = await launch({ env: { ION_DIR: '' }, expect: '#welcome .one' });
+  t.after(() => app.close());
+  await w.emulateMedia({ reducedMotion: 'reduce' });
+  await w.reload();
+  await w.locator('.t-screen .tide').waitFor();
+  await wait(1500);
+  assert.match(await w.locator('.t-parts .on').textContent(), /Ask for an app/);
+  for (const part of ['Arrange', 'Switch', 'Answer', 'Ask']) await w.locator('.t-parts button').filter({ hasText: part }).click();
+  await w.locator('.t-screen .tide').waitFor();
   assert.deepEqual(errors, []);
 });
