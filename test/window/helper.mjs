@@ -63,8 +63,9 @@ export async function tileSocket(w, dir) {
   const out = path.join(dir, 'env.txt');
   let asked = 0;
   await until('shell ran', async () => {
-    // The user's own shell files can take a while, and may throw away what was typed meanwhile.
-    if (Date.now() - asked > 3500) { asked = Date.now(); await w.keyboard.press('Control+u'); await w.keyboard.type('echo "$ION_SOCKET $ION_TILE $(type claude | head -1)" > env.txt\n'); }
+    // The user's own shell files can take a while, and may throw away some of what was typed meanwhile. What is left can
+    // be half a command with an open quote, so another try first gets out of that.
+    if (Date.now() - asked > 3500) { await w.keyboard.press(asked ? 'Control+c' : 'Control+u'); asked = Date.now(); await w.keyboard.type('echo "$ION_SOCKET $ION_TILE $(type claude | head -1)" > env.txt\n'); }
     return fs.existsSync(out) && fs.readFileSync(out, 'utf8').includes('function');
   }, 20000);
   const [socketPath, tile] = fs.readFileSync(out, 'utf8').split(' ');
