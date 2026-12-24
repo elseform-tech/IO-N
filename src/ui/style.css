@@ -271,6 +271,7 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 
 /* ---------- how Ion and the agents are ---------- */
 .agent.ion > .face { margin-right: 4px; }
+.agent.ion .version { white-space: nowrap; }
 #status { width: min(400px, calc(100vw - 16px)); padding: 6px 18px; transform-origin: calc(100% - 45px - 30px * var(--tools, 4)) -16px; }
 #tools .news { position: relative; color: var(--light); }
 #tools .news::after { content: ""; position: absolute; right: 4px; top: 4px; width: 5px; height: 5px; border-radius: 50%; background: var(--light); box-shadow: 0 0 8px 1px var(--light); }
