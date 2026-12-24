@@ -238,6 +238,7 @@ update.heard(await host.call('ion'));
 known = start.agents;
 agentButtons();
 ({ home } = start);
+document.documentElement.classList.toggle('linux', !start.mac);
 inbox.quiet = start.quiet;
 setAgent(start.agent);
 B.restore(start);
