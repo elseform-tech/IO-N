@@ -46,10 +46,16 @@ export function createStatus(el, button, { check, update, add, setup, tiles, onC
     return line;
   }
 
+  /** Whether to point out that Ion's plugin can be added: only to who uses the agent here, and once for each version of it. */
+  const isNew = (a) => tiles().some((t) => t.agent === a.id) && localStorage.getItem(`offered:${a.id}`) !== a.plugin;
+
   function draw() {
-    const news = all.some((a) => a.behind);
-    button.classList.toggle('news', news);
-    button.title = button.ariaLabel = news ? 'Agents, an update is out' : 'Agents';
+    const offers = all.filter((a) => a.canAdd && !a.adding);
+    if (el.open) for (const a of offers) localStorage.setItem(`offered:${a.id}`, a.plugin);
+    const offer = offers.find(isNew);
+    const news = all.some((a) => a.behind) ? 'an update is out' : offer && `@Ion can be added to ${offer.name}`;
+    button.classList.toggle('news', !!news);
+    button.title = button.ariaLabel = news ? `Agents, ${news}` : 'Agents';
     if (!el.open) return;
     const at = document.activeElement?.ariaLabel;
     el.replaceChildren(...all.map(row));
@@ -71,6 +77,6 @@ export function createStatus(el, button, { check, update, add, setup, tiles, onC
     open() { if (el.open) { el.close(); return; } el.showModal(); look(); },
     close() { if (el.open) el.close(); },
     heard(found) { all = found; draw(); },
-    redraw: () => { if (el.open) draw(); },
+    redraw: draw,
   };
 }
