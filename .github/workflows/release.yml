@@ -49,7 +49,8 @@ jobs:
     strategy:
       matrix:
         include:
-          - { on: macos-latest, name: mac }
+          # Either kind of Mac builds for both, and GitHub is often short of those with an Apple chip.
+          - { on: macos-15-intel, name: mac }
           # The oldest Ubuntu there is, so that what is compiled here also runs on older systems.
           - { on: ubuntu-22.04, name: linux-x64 }
           - { on: ubuntu-22.04-arm, name: linux-arm64 }
