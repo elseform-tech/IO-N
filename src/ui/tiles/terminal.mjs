@@ -14,10 +14,11 @@ export function scaleText(step) {
   for (const t of open) { t.term.options.fontSize = fontSize; t.fitSoon(); }
 }
 
-/** A shell in a tile. onDir runs when the shell changes folder. */
+/** A shell in a tile. onDir runs when the shell changes folder. running: the agent in it now, if any, as the catalog has it. */
 export class TermTile {
-  constructor({ id, el, dir, agent, session, install, task, hue, onDir, onAgent, slash }) {
+  constructor({ id, el, dir, agent, session, install, task, hue, onDir, onAgent, running }) {
     this.id = id;
+    this.running = running;
     this.el = el;
     const openLink = (_e, url) => host.call('link', { url });
     this.term = new Terminal({
@@ -38,7 +39,7 @@ export class TermTile {
     let held = null; // what is typed while /ion is on its way, which must come after it
     const typed = (data) => {
       if (held) { held.push(data); return; }
-      const lines = data === '\r' && slash?.() === 'space' ? this.asksIon() : 0;
+      const lines = data === '\r' && running?.()?.slash === 'space' ? this.asksIon() : 0;
       if (!lines) { send(data); return; }
       // Up to the start of the message, a space, then Enter by itself: arriving together they would pass for a paste.
       held = [];
@@ -47,6 +48,12 @@ export class TermTile {
       setTimeout(() => { send(data); const after = held; held = null; after.forEach(typed); }, 200);
     };
     this.term.onData(typed);
+    this.term.attachCustomKeyEventHandler((e) => {
+      const data = e.key === 'Enter' && !e.isComposing ? this.enter(e) : '\r';
+      if (data === '\r') return true;
+      if (e.type === 'keydown') { e.preventDefault(); this.term.input(data, true); }
+      return false;
+    });
     this.start = { id, dir, agent, session, install, task, key };
     this.observer = new ResizeObserver(() => this.fitSoon());
     this.observer.observe(el);
@@ -83,6 +90,14 @@ export class TermTile {
         this.start = null;
       } else host.call('term:resize', { id: this.id, ...size });
     }, 90);
+  }
+
+  /** What Enter sends. xterm.js leaves out Shift and Ctrl, which agents tell apart: a new line, or send now. A shell does not know these. */
+  enter({ shiftKey, ctrlKey, altKey, metaKey }) {
+    const agent = this.running?.();
+    if (!agent || altKey || metaKey) return '\r';
+    if (ctrlKey) return agent.ctrlEnter ? '\x1b[13;5u' : '\r';
+    return shiftKey ? '\x1b[13;2u' : '\r';
   }
 
   /** Whether the message being written starts with /ion: 0 if not, else how many lines it has so far. */

@@ -3,7 +3,7 @@
 import { hex, palette } from '../mini.mjs';
 
 const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const KEYS = { Enter: '\r', Backspace: '\x7f', Tab: '\t', ArrowUp: 'A', ArrowDown: 'B', ArrowRight: 'C', ArrowLeft: 'D' };
+const KEYS = { Backspace: '\x7f', Tab: '\t', ArrowUp: 'A', ArrowDown: 'B', ArrowRight: 'C', ArrowLeft: 'D' };
 const SETTLE = 350; // nothing is passed on until the keys have been still this long, so typing meant for another never answers this one
 // Characters that reorder or hide text are shown, not obeyed: what is approved here must read as it is.
 const HIDDEN = /[\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
@@ -43,6 +43,15 @@ function line(term, y, theme) {
   return el;
 }
 
+/** What a key sends to a terminal, or null if nothing. */
+function sentBy(e, body) {
+  if (e.key === 'Enter') return body.enter(e);
+  if (e.ctrlKey) return /^[a-z]$/i.test(e.key) ? String.fromCharCode(e.key.toUpperCase().charCodeAt(0) - 64) : null;
+  if (e.key.startsWith('Arrow')) return `\x1b${body.term.modes.applicationCursorKeysMode ? 'O' : '['}${KEYS[e.key]}`;
+  if (e.key === 'Tab' && e.shiftKey) return '\x1b[Z';
+  return KEYS[e.key] ?? ([...e.key].length === 1 ? e.key : null);
+}
+
 /** body: the terminal's tile. onBack: Escape was pressed, which leaves the question as it is. */
 export function createPeek(body, { onBack, label }) {
   const { term } = body;
@@ -76,13 +85,8 @@ export function createPeek(body, { onBack, label }) {
 
   el.addEventListener('keydown', (e) => {
     if (e.metaKey || e.isComposing) return;
-    let data = null;
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onBack(); return; }
-    if (e.ctrlKey) { if (/^[a-z]$/i.test(e.key)) data = String.fromCharCode(e.key.toUpperCase().charCodeAt(0) - 64); }
-    else if (e.key.startsWith('Arrow')) data = `\x1b${term.modes.applicationCursorKeysMode ? 'O' : '['}${KEYS[e.key]}`;
-    else if (e.key === 'Tab' && e.shiftKey) data = '\x1b[Z';
-    else if (KEYS[e.key]) data = KEYS[e.key];
-    else if ([...e.key].length === 1) data = e.key;
+    const data = sentBy(e, body);
     if (data === null) return;
     e.preventDefault();
     e.stopPropagation();

@@ -18,6 +18,7 @@ const AGENTS = {
     install: 'curl -fsSL https://claude.ai/install.sh | bash', signin: 'claude auth login', login: ['auth', 'status'], update: ['update'],
     feed: 'https://registry.npmjs.org/-/package/@anthropic-ai/claude-code/dist-tags', channel: claudeChannel,
     resume: (session) => `claude --resume ${session}`,
+    ctrlEnter: true, // sends what is queued at once; in Codex, Enter does
   },
   codex: {
     name: 'Codex', short: 'Codex', account: 'ChatGPT',
@@ -33,12 +34,12 @@ const AGENTS = {
   },
 };
 /** The part the window needs. */
-const face = ([id, a]) => ({ id, name: a.name, short: a.short ?? a.name, account: a.account ?? a.name, slash: a.slash, note: a.note, ask: a.ask ?? '/ion' });
+const face = ([id, a]) => ({ id, name: a.name, short: a.short ?? a.name, account: a.account ?? a.name, slash: a.slash, ctrlEnter: a.ctrlEnter, note: a.note, ask: a.ask ?? '/ion' });
 // Tests point this at pretend agents, so nothing real is ever installed or updated by them.
 if (process.env.ION_AGENTS) {
   for (const [id, a] of Object.entries(JSON.parse(fs.readFileSync(process.env.ION_AGENTS, 'utf8')))) {
-    const { short, account, resume, slash, interrupts, note, ask } = AGENTS[id] ?? {}; // what an agent is stays; what would run is replaced
-    AGENTS[id] = { short, account, resume, slash, interrupts, note, ask, ...a };
+    const { short, account, resume, slash, ctrlEnter, interrupts, note, ask } = AGENTS[id] ?? {}; // what an agent is stays; what would run is replaced
+    AGENTS[id] = { short, account, resume, slash, ctrlEnter, interrupts, note, ask, ...a };
   }
 }
 

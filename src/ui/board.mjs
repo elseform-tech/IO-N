@@ -25,7 +25,7 @@ let home = '';
 let mac = false;
 const tilde = (d) => (d === home || d.startsWith(`${home}/`) ? `~${d.slice(home.length)}` : d);
 
-/** What has to follow when a board changes: { map, drawer, status, face, photograph, tally, begin, slash, nameOf }. */
+/** What has to follow when a board changes: { map, drawer, status, face, photograph, tally, begin, agentOf, nameOf }. */
 let ui;
 export function connect(parts) { ui = parts; }
 
@@ -164,7 +164,7 @@ function fillTerm(t, { agent: who, session }) {
   t.agent = who;
   t.body = new TermTile({
     id: t.id, el: t.fill, dir: t.dir, agent: who, session, hue: t.hue,
-    slash: () => ui.slash(t.agent),
+    running: () => ui.agentOf(t.agent),
     onAgent(name) { t.agent = name; ui.map.redraw(); ui.status.redraw(); host.call('term:agent', { id: t.id, agent: name }); },
     onDir(dir) { // cd changes the colour of the room
       if (dir === t.dir) return;
