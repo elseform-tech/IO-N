@@ -7,7 +7,8 @@
   "description": "A quiet tiling workspace for Claude Code and the small apps it makes",
   "main": "src/main/main.js",
   "scripts": {
-    "prestart": "node -e \"require('fs').globSync('node_modules/node-pty/prebuilds/darwin-*/spawn-helper').forEach(f=>require('fs').chmodSync(f,0o755))\" && install-electron",
+    "postinstall": "node -e \"require('fs').globSync('node_modules/node-pty/prebuilds/darwin-*/spawn-helper').forEach(f=>require('fs').chmodSync(f,0o755))\"",
+    "prestart": "install-electron",
     "start": "electron .",
     "test": "node --test test/*.test.mjs",
     "lint": "eslint .",
