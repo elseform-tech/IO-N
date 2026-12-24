@@ -48,3 +48,14 @@ for (const [id, a] of Object.entries(agents.AGENTS)) {
     assert.match(fs.readFileSync(path.join(src, '../docs/agents.md'), 'utf8'), new RegExp(`\\| ${a.name} \\|`), 'docs/agents.md: a row in the table');
   });
 }
+
+test('no installer waits for an answer that nobody sees is wanted, or fails in silence without curl', async () => {
+  assert.match(AGENTS.codex.install, /CODEX_NON_INTERACTIVE=1/);
+  const { withCurl } = createRequire(import.meta.url)('../src/main/terminals.js');
+  const { spawnSync } = await import('node:child_process');
+  for (const { install } of Object.values(AGENTS)) {
+    const { status, stdout } = spawnSync('/bin/bash', ['-c', withCurl(install)], { env: { PATH: '/nowhere' }, encoding: 'utf8' });
+    assert.deepEqual([status, /needs curl/.test(stdout)], [1, true]);
+  }
+  assert.equal(withCurl('true'), 'true');
+});

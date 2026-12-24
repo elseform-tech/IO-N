@@ -21,8 +21,9 @@ const AGENTS = {
     ctrlEnter: true, // sends what is queued at once; in Codex, Enter does
   },
   codex: {
+    // Its installer ends by asking whether to start Codex, which nobody would see: they would wait for ever.
     name: 'Codex', short: 'Codex', account: 'ChatGPT',
-    install: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh', signin: 'codex login', login: ['login', 'status'], update: ['update'],
+    install: 'curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh', signin: 'codex login', login: ['login', 'status'], update: ['update'],
     feed: 'https://registry.npmjs.org/@openai/codex/latest',
     resume: (session) => `codex resume ${session}`,
     ask: '@Ion', // how it is asked for an app, where that is not /ion
