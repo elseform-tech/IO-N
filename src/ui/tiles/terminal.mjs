@@ -36,6 +36,8 @@ export class TermTile {
     this.term.parser.registerOscHandler(7, (said) => { const path = trusted(said); if (path?.startsWith('/')) onDir(path); return true; });
     this.term.parser.registerOscHandler(7777, (said) => { const name = trusted(said); if (name !== null) onAgent?.(name || null); return true; });
     const send = (data) => host.call('term:write', { id, data });
+    // Agents ask whether the terminal tells more keys apart. Without an answer Claude's hints name other keys than Ctrl+Enter.
+    this.term.parser.registerCsiHandler({ prefix: '?', final: 'u' }, () => { if (running?.()) send('\x1b[?0u'); return true; });
     let held = null; // what is typed while /ion is on its way, which must come after it
     const typed = (data) => {
       if (held) { held.push(data); return; }
