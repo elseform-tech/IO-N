@@ -157,7 +157,7 @@ function agentButtons() {
   }
 }
 
-B.connect({ map, drawer, status, face, photograph, tally, begin, slash: (id) => known.find((a) => a.id === id)?.slash, nameOf: (id) => AGENT[id] });
+B.connect({ map, drawer, status, face, photograph, tally, begin, agentOf: (id) => known.find((a) => a.id === id), nameOf: (id) => AGENT[id] });
 
 // ---------- events ----------
 host.on('do', (what) => {

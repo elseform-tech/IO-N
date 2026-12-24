@@ -168,9 +168,11 @@ test('agents are answered from the inbox, one after another, without leaving the
   assert.match(await w.locator('.peek').innerText(), /rm a\ufffd/, 'a character that would reorder the line is shown');
   await w.keyboard.type('yes', { delay: 20 });
   await until('shown as it is typed', async () => /yes/.test(await w.locator('.peek').innerText()));
+  await w.keyboard.press('Shift+Enter');
+  await w.keyboard.type('sir', { delay: 20 });
   await w.keyboard.press('Enter');
   await until('answered', () => sent(dirs[0]).length === 1);
-  assert.deepEqual(sent(dirs[0]), ['sent yes']);
+  assert.deepEqual(sent(dirs[0]), ['sent yes\x1b[13;2usir'], 'Enter with Shift is told apart, as in the tile');
   await hooks[0]('PostToolUse');
   await until('back at the list', async () => !(await w.locator('.peek').count()) && await w.locator('.letter').count() === 1);
   // Typing on, Enter included, neither opens nor answers the next one.
@@ -195,6 +197,6 @@ test('agents are answered from the inbox, one after another, without leaving the
   await hooks[1]('PostToolUse');
   await until('empty', async () => /Nothing is waiting/.test(await w.locator('#inbox').innerText()));
   assert.equal(await w.locator('#where').textContent(), 'orchard');
-  assert.deepEqual(sent(dirs[0]), ['sent yes']);
+  assert.deepEqual(sent(dirs[0]), ['sent yes\x1b[13;2usir']);
   assert.deepEqual(errors, []);
 });
