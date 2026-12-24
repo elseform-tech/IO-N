@@ -81,12 +81,10 @@ const terminals = new Terminals({ send, env: bridge.env, changed: store.save });
 // Tests must not fetch a real update; those about updates bring a place of their own to get one from.
 const from = process.env.ION_UPDATES;
 const updates = new Updates({
-  updater: autoUpdater, placed: mac ? squirrel : autoUpdater, version: app.getVersion(), log, onChange: (it) => send('ion', it),
+  updater: autoUpdater, system: mac ? squirrel : null, version: app.getVersion(), log, onChange: (it) => send('ion', it),
   why: background && !from ? 'source' : stuck({ packaged: app.isPackaged, platform: process.platform, exec: process.execPath, env: process.env, kind: fs.existsSync(path.join(process.resourcesPath, 'package-type')) }),
 });
 if (from && !updates.state.why) autoUpdater.setFeedURL({ provider: 'generic', url: from });
-// A package needs the user's password, which nobody expects to be asked for on closing a window.
-if (!mac && !process.env.APPIMAGE) autoUpdater.autoInstallOnAppQuit = false;
 
 store.seatApps((id) => apps.all.has(id));
 

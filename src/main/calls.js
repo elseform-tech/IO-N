@@ -35,7 +35,7 @@ function answerCalls({ win, send, store, agents, apps, terminals, updates, backg
   on('agents:add', ({ id }) => agents.add(id));
   on('agents:update', ({ id }) => agents.update(id));
   on('ion', ({ check } = {}) => (check ? updates.check() : updates.state));
-  on('ion:relaunch', () => { if (updates.state.phase === 'ready') { updates.wanted = true; app.quit(); } });
+  on('ion:relaunch', () => updates.relaunch(() => app.quit()));
   on('ion:move', () => app.moveToApplicationsFolder());
   on('agent', ({ id }) => { state.agent = id === 'shell' || Object.hasOwn(AGENTS, id) ? id : state.agent; save(); });
   on('folder', pickFolder);

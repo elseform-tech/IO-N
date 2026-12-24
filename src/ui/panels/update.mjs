@@ -9,6 +9,7 @@ function standing({ why, phase, next, percent, failed }) {
   if (why === 'source') return { say: 'Updates come with the released app' };
   if (why === 'place') return { say: PLACE, act: 'Move', call: 'ion:move' };
   if (phase === 'downloading') return { say: `Downloading ${next}, ${percent}%` };
+  if (phase === 'placing') return { say: `Installing ${next}` };
   if (phase === 'ready') return { say: next ? `${next} is ready` : 'An update is ready', act: 'Relaunch', call: 'ion:relaunch' };
   if (phase === 'failed') return { say: failed, bad: true };
   return { say: phase === 'current' ? 'Up to date' : 'Looking for updates' };
@@ -31,12 +32,13 @@ export function createUpdate(chip, { call, busy, onChange }) {
   function draw() {
     const now = standing(it);
     const loading = it.phase === 'downloading';
-    chip.hidden = !loading && !now.act;
+    const placing = it.phase === 'placing';
+    chip.hidden = !loading && !placing && !now.act;
     chip.className = loading ? 'loading' : armed ? 'armed' : '';
-    chip.textContent = loading ? `${it.percent}%` : armed ? warning() : now.act === 'Move' ? 'Move to Applications' : 'Relaunch to update';
+    chip.textContent = loading ? `${it.percent}%` : placing ? 'Relaunching' : armed ? warning() : now.act === 'Move' ? 'Move to Applications' : 'Relaunch to update';
     chip.title = chip.ariaLabel = armed ? `${warning()} Press again to relaunch` : `Ion: ${now.say}`;
     chip.style.setProperty('--done', (it.percent ?? 0) / 100);
-    chip.disabled = loading;
+    chip.disabled = loading || placing;
     chip.onclick = () => press(now);
     onChange();
   }

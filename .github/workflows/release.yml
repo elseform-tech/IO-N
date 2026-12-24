@@ -169,6 +169,7 @@ jobs:
         run: |
           # There is nobody here to type a password into the window that asks for it.
           if [ -d /etc/polkit-1/rules.d ] || [ -d /usr/share/polkit-1 ]; then sudo mkdir -p /etc/polkit-1/rules.d /etc/polkit-1/localauthority/50-local.d; echo 'polkit.addRule(function () { return polkit.Result.YES; });' | sudo tee /etc/polkit-1/rules.d/00-try.rules >/dev/null; printf '[try]\nIdentity=unix-user:*\nAction=*\nResultAny=yes\n' | sudo tee /etc/polkit-1/localauthority/50-local.d/try.pkla >/dev/null; sudo systemctl restart polkit; fi
+          QUIT=1 ${{ runner.os == 'Linux' && 'xvfb-run -a -s "-screen 0 1440x900x24"' || '' }} node test/release/update.mjs
           ${{ runner.os == 'Linux' && 'xvfb-run -a -s "-screen 0 1440x900x24"' || '' }} node test/release/update.mjs
       - uses: actions/upload-artifact@v4
         if: always()

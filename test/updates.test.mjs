@@ -7,21 +7,19 @@ import updates from '../src/main/updates.js';
 const { Updates, plainly, stuck, withoutAppImage } = updates;
 function make({ found, ...more } = {}) {
   const updater = Object.assign(new EventEmitter(), { looked: 0, installs: 0, async checkForUpdates() { this.looked += 1; await found?.(this); }, quitAndInstall() { this.installs += 1; } });
-  const placed = new EventEmitter();
   const seen = [];
   const logged = [];
-  const it = new Updates({ updater, placed, version: '1.0.0', onChange: (s) => seen.push({ ...s }), log: (...l) => logged.push(l), ...more });
-  return { it, updater, placed, seen, logged };
+  const it = new Updates({ updater, version: '1.0.0', onChange: (s) => seen.push({ ...s }), log: (...l) => logged.push(l), ...more });
+  return { it, updater, seen, logged };
 }
 
-test('a newer version is fetched by itself, says how far it is, and is ready only once it has been checked', async () => {
-  const { it, updater, placed, seen } = make({ found: (u) => u.emit('update-available', { version: '1.1.0' }) });
+test('a newer version is fetched by itself, says how far it is, and then waits', async () => {
+  const { it, updater, seen } = make({ found: (u) => u.emit('update-available', { version: '1.1.0' }) });
   await it.check();
   for (const percent of [0.4, 41.2, 41.9, 100]) updater.emit('download-progress', { percent });
   assert.deepEqual(seen.map((s) => [s.phase, s.percent]), [['checking', 0], ['downloading', 0], ['downloading', 41], ['downloading', 99]]);
   updater.emit('update-downloaded', {});
-  assert.equal(it.state.phase, 'downloading', 'the system has not looked at it yet');
-  placed.emit('update-downloaded', {});
+  assert.equal(updater.autoInstallOnAppQuit, false, 'closing Ion installs nothing');
   assert.deepEqual([it.state.phase, it.state.next, it.state.percent], ['ready', '1.1.0', 100]);
   await it.check(true);
   assert.equal(updater.looked, 1, 'what is ready is not looked for again');
@@ -57,6 +55,33 @@ test('a failure is said in plain words, and the next look can still work', async
   assert.match(plainly(new Error('No published versions on GitHub')), /no release yet/);
   assert.match(plainly(new Error('EACCES: permission denied')), /may not change/);
   assert.match(plainly(new Error('?')), /Show Log/);
+});
+
+test('only a press puts it in place, on a Mac after the system has looked at it', () => {
+  let quits = 0;
+  const quit = () => { quits += 1; };
+  const linux = make();
+  linux.it.relaunch(quit);
+  assert.deepEqual([quits, linux.it.wanted], [0, false], 'there is nothing to relaunch into');
+  linux.updater.emit('update-downloaded', {});
+  assert.equal(linux.it.wanted, false);
+  linux.it.relaunch(quit);
+  assert.deepEqual([quits, linux.it.wanted], [1, true]);
+
+  const system = Object.assign(new EventEmitter(), { looked: 0, checkForUpdates() { this.looked += 1; } });
+  const mac = make({ system });
+  mac.updater.emit('update-downloaded', {});
+  assert.equal(system.looked, 0, 'the system would install it on closing');
+  mac.it.relaunch(quit);
+  mac.it.relaunch(quit);
+  assert.deepEqual([mac.it.state.phase, system.looked, quits], ['placing', 1, 1]);
+  mac.updater.emit('error', new Error('Code signature did not pass validation'));
+  system.emit('update-downloaded');
+  assert.deepEqual([mac.it.state.phase, quits, mac.it.wanted], ['failed', 1, false], 'Ion stays open');
+  mac.updater.emit('update-downloaded', {});
+  mac.it.relaunch(quit);
+  system.emit('update-downloaded');
+  assert.deepEqual([quits, mac.it.wanted], [2, true]);
 });
 
 test('putting it in place says whether that worked', () => {

@@ -1,5 +1,5 @@
-// Keeping Ion itself up to date: looks for a newer version, fetches it in the background, and puts it in place when the user
-// says so, or when Ion is next closed. Stable versions follow stable ones and nightly ones nightly.
+// Keeping Ion itself up to date: looks for a newer version, fetches it in the background, and puts it in place only when
+// the user presses Relaunch, never by itself. Stable versions follow stable ones and nightly ones nightly.
 const EVERY = 6 * 3600_000;
 const FRESH = 10 * 60_000;
 
@@ -24,11 +24,11 @@ function plainly(e) {
 
 class Updates {
   /**
-   * updater: electron-updater's. placed: what says that an update is ready to be put in place; on a Mac that is
-   * the system's own updater, which first checks who signed it. why: from stuck().
+   * updater: electron-updater's. system: on a Mac, the updater of the system, which checks who signed an update and then
+   * puts it in place as Ion ends. Once it has one it cannot be stopped, so it is told only after the press. why: from stuck().
    */
-  constructor({ updater, placed = updater, version, why = null, onChange = () => {}, log = () => {} }) {
-    Object.assign(this, { updater, log, onChange, asked: 0, wanted: false });
+  constructor({ updater, system = null, version, why = null, onChange = () => {}, log = () => {} }) {
+    Object.assign(this, { updater, system, log, onChange, asked: 0, wanted: false });
     this.state = { version, why, phase: 'idle', next: null, percent: 0, failed: null };
     if (why) return;
     const first = (m) => `update: ${String(m).split('\n')[0].slice(0, 300)}`; // what follows is its own stack
@@ -39,7 +39,8 @@ class Updates {
       const now = Math.min(99, Math.floor(percent)); // all of it is only there once it has been checked
       if (this.state.phase === 'downloading' && now !== this.state.percent) this.set({ percent: now });
     });
-    placed.on('update-downloaded', () => this.set({ phase: 'ready', percent: 100, failed: null }));
+    updater.autoInstallOnAppQuit = false;
+    updater.on('update-downloaded', () => this.set({ phase: 'ready', percent: 100, failed: null }));
     updater.on('error', (e) => {
       this.broken = true;
       if (this.state.phase !== 'ready') this.set({ phase: 'failed', failed: plainly(e) });
@@ -51,7 +52,7 @@ class Updates {
   /** Looks now, unless it has only just looked. What is found is fetched at once. */
   async check(again = false) {
     const { why, phase } = this.state;
-    if (why || phase === 'checking' || phase === 'downloading' || phase === 'ready') return this.state;
+    if (why || phase === 'checking' || phase === 'downloading' || phase === 'ready' || phase === 'placing') return this.state;
     if (!again && Date.now() - this.asked < FRESH) return this.state;
     this.asked = Date.now();
     this.set({ phase: 'checking', failed: null });
@@ -66,6 +67,16 @@ class Updates {
     this.check();
     this.timer = setInterval(() => this.check(true), EVERY);
     this.timer.unref?.();
+  }
+
+  /** The user pressed Relaunch. quit: ends Ion, which then calls install(). An update the system refuses leaves Ion open. */
+  relaunch(quit) {
+    if (this.state.phase !== 'ready') return;
+    const go = () => { if (this.state.phase === 'placing') { this.wanted = true; quit(); } };
+    this.set({ phase: 'placing' });
+    if (!this.system) { go(); return; }
+    this.system.once('update-downloaded', go);
+    this.system.checkForUpdates();
   }
 
   /** The last thing Ion does before it ends. False if the update could not be put in place. */

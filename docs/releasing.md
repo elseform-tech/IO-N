@@ -23,7 +23,8 @@ chips) and Ubuntu (deb and AppImage):
 - `test/release/move.mjs`: opened from the dmg, Ion moves itself to Applications.
 - `test/release/first-run.mjs`: both agents are installed with their real installers, up to signing in, then a project
   is made and Claude Code runs in it.
-- `test/release/update.mjs`: Ion fetches a newer build, shows how far it is, and relaunches as that one.
+- `test/release/update.mjs`: Ion fetches a newer build, shows how far it is, installs
+  nothing when closed, and relaunches as the new one when that is pressed.
 
 Signing in to an agent needs an account, so that is tried by hand. The pictures taken are kept with each run.
 

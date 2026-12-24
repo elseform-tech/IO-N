@@ -1,6 +1,6 @@
 // A packaged Ion finds a newer one, fetches it while it is used, and becomes it.
 //   ION_APP=<its program> NEXT=<folder with the newer build and its latest*.yml> node test/release/update.mjs
-// QUIT=1 closes Ion instead of pressing Relaunch, which must put the update in place too.
+// QUIT=1 closes Ion instead of pressing Relaunch, which must leave it as it was.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -27,7 +27,8 @@ const old = await app.evaluate(({ app: a }) => a.getVersion());
 const failed = async () => { const it = await w.evaluate(() => window.host.call('ion')); if (it.phase === 'failed') { console.log(log().split('\n').slice(-12).join('\n')); process.exit(1); } return it; };
 const chip = w.locator('#update');
 const seen = new Set();
-await until('the download says how far it is', async () => { await failed(); const t = await chip.textContent(); if (/^\d+%$/.test(t)) seen.add(t); return seen.size >= 3; }, 60_000);
+// What was fetched before Ion was closed is still there, and need not come again.
+await until('the download says how far it is, or is here already', async () => { await failed(); const t = await chip.textContent(); if (/^\d+%$/.test(t)) seen.add(t); return seen.size >= 3 || (!QUIT && t.startsWith('Relaunch')); }, 60_000);
 await snap('update');
 await until('ready', async () => { await failed(); return await chip.textContent() === 'Relaunch to update'; }, 120_000);
 await snap('update');
@@ -40,9 +41,16 @@ else await chip.click();
 await until('the old one has gone', gone, 90_000);
 if (process.platform === 'darwin') {
   const plist = path.join(ION_APP, '../../Info.plist');
-  await until('the app on disk is the new one', () => execFileSync('plutil', ['-extract', 'CFBundleShortVersionString', 'raw', plist], { encoding: 'utf8' }).trim() === newer, 60_000);
+  const onDisk = () => execFileSync('plutil', ['-extract', 'CFBundleShortVersionString', 'raw', plist], { encoding: 'utf8' }).trim();
+  if (!QUIT) await until('the app on disk is the new one', () => onDisk() === newer, 60_000);
+  else { await wait(8000); assert.equal(onDisk(), old, 'closing Ion installs nothing'); }
 }
-if (!QUIT) {
+if (QUIT) {
+  const again = await open(ION_APP, env);
+  assert.equal(await again.app.evaluate(({ app: a }) => a.getVersion()), old, 'closing Ion installs nothing');
+  console.log('ok   closing it installed nothing');
+  await again.app.close();
+} else {
   await until('the new one started by itself', () => log().includes(`Ion ${newer} started`), 60_000);
   await wait(4000);
   assert.doesNotMatch(log().split(`Ion ${newer} started`).at(-1), / error /, log());
