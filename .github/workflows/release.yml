@@ -1,0 +1,222 @@
+name: release
+# A tag such as v0.2.0 publishes that version. Every night, if main has changed, a nightly one is published.
+# docs/releasing.md explains it. Each build is first tried on new computers, and nothing is published if that fails.
+on:
+  push:
+    tags: ['v[0-9]*']
+  schedule:
+    - cron: '41 4 * * *'
+  workflow_dispatch: # a nightly build now
+  pull_request: # builds and tries, publishes nothing
+    paths: [.github/workflows/release.yml, package.json, package-lock.json, scripts/sign.mjs, src/main/updates.js, src/main/main.js, src/shell/**, test/release/**]
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      publish: ${{ steps.plan.outputs.publish }}
+      go: ${{ steps.plan.outputs.go }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: plan
+        run: |
+          now=$(node -p 'require("./package.json").version')
+          publish=true go=true
+          case "$GITHUB_EVENT_NAME" in
+            push)
+              version=${GITHUB_REF_NAME#v}
+              [ "$version" = "$now" ] || { echo "::error::The tag says $version and package.json $now"; exit 1; }
+              git merge-base --is-ancestor HEAD origin/main || { echo '::error::Only what is on main is released'; exit 1; } ;;
+            *)
+              # Newer than the last version, and older than the next.
+              version=$(node -p 'const [a,b,c]="'"$now"'".split(".");`${a}.${b}.${+c+1}`')-nightly.$(date -u +%Y%m%d%H%M)
+              if [ "$GITHUB_EVENT_NAME" = pull_request ]; then publish=false
+              elif [ "$GITHUB_REF" != refs/heads/main ]; then echo '::error::Nightly builds are made from main'; exit 1
+              elif [ "$GITHUB_EVENT_NAME" = schedule ] && git tag --points-at HEAD | grep -q -- -nightly; then go=false; fi ;;
+          esac
+          printf 'version=%s\npublish=%s\ngo=%s\n' "$version" "$publish" "$go" | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.go == 'true'
+    strategy:
+      matrix:
+        include:
+          # Either kind of Mac builds for both, and GitHub is often short of those with an Apple chip.
+          - { on: macos-15-intel, name: mac }
+          # The oldest Ubuntu there is, so that what is compiled here also runs on older systems.
+          - { on: ubuntu-22.04, name: linux-x64 }
+          - { on: ubuntu-22.04-arm, name: linux-arm64 }
+    runs-on: ${{ matrix.on }}
+    # Holds the certificate, for main and version tags only. A pull request runs code nobody has read yet, so it never gets it.
+    environment: ${{ github.event_name != 'pull_request' && 'release' || '' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run prestart
+      - name: A certificate for this pull request only
+        if: github.event_name == 'pull_request' && matrix.name == 'mac'
+        run: |
+          printf '[req]\ndistinguished_name=dn\nx509_extensions=ext\nprompt=no\n[dn]\nCN=Ion Pull Request\n[ext]\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=critical,codeSigning\n' > "$RUNNER_TEMP/c.conf"
+          cd "$RUNNER_TEMP"
+          /usr/bin/openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 2 -config c.conf -keyout k.pem -out c.pem
+          /usr/bin/openssl pkcs12 -export -inkey k.pem -in c.pem -out c.p12 -passout pass:once
+          echo "PR_CERT=$(base64 < c.p12 | tr -d '\n')" >> "$GITHUB_ENV"
+      - name: Build
+        env:
+          ION_CERT: ${{ matrix.name == 'mac' && (env.PR_CERT || secrets.ION_CERT) || '' }}
+          ION_CERT_PASSWORD: ${{ matrix.name == 'mac' && (env.PR_CERT && 'once' || secrets.ION_CERT_PASSWORD) || '' }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          CSC_FOR_PULL_REQUEST: true # or it leaves out signing there, and the trial would be of something else
+        run: |
+          npx electron-builder --publish never -c.extraMetadata.version="$VERSION" -c.directories.output=out
+          # Only to try an update with. It is never published.
+          npx electron-builder ${{ matrix.name == 'mac' && '--mac zip --arm64 --x64' || '--linux' }} --publish never -c.extraMetadata.version=99.0.0 -c.directories.output=next
+          for app in out/mac*/Ion.app next/mac*/Ion.app; do
+            [ -d "$app" ] || continue
+            codesign --verify --deep --strict "$app"
+            codesign -d -r- "$app" 2>&1 | grep 'certificate leaf' # an update is taken only from the same signer
+          done
+          rm -f out/builder-*.yml next/builder-*.yml
+          ls -l out next
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ion-${{ matrix.name }}
+          path: |
+            out/*.dmg
+            out/*.zip
+            out/*.AppImage
+            out/*.deb
+            out/*.blockmap
+            out/*.yml
+          retention-days: 5
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: next-${{ matrix.name }}
+          path: |
+            next/*.zip
+            next/*.AppImage
+            next/*.deb
+            next/*.yml
+          retention-days: 1
+          compression-level: 0
+
+  # As a new user: a computer without Claude Code or Codex, the package installed as people do, then an update.
+  try:
+    needs: [plan, build]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: macos-latest, build: mac, kind: dmg, arch: arm64 }
+          - { on: macos-15-intel, build: mac, kind: dmg, arch: x64 }
+          - { on: ubuntu-24.04, build: linux-x64, kind: deb }
+          - { on: ubuntu-24.04, build: linux-x64, kind: AppImage }
+          - { on: ubuntu-22.04, build: linux-x64, kind: deb }
+          - { on: ubuntu-24.04-arm, build: linux-arm64, kind: deb }
+    name: try (${{ matrix.on }}, ${{ matrix.kind }})
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 25
+    env:
+      SHOTS: ${{ github.workspace }}/shots
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: npm ci --ignore-scripts && mkdir -p shots
+      - uses: actions/download-artifact@v4
+        with:
+          name: ion-${{ matrix.build }}
+          path: out
+      - uses: actions/download-artifact@v4
+        with:
+          name: next-${{ matrix.build }}
+          path: next
+      - name: Install Ion
+        run: |
+          if which claude codex; then echo '::error::This computer has an agent already'; exit 1; fi
+          case ${{ matrix.kind }} in
+            dmg)
+              hdiutil attach -nobrowse -mountpoint /Volumes/Ion out/*-${{ matrix.arch }}.dmg
+              # Opened where it is, it offers to move itself to Applications.
+              ION_APP=/Volumes/Ion/Ion.app/Contents/MacOS/Ion node test/release/move.mjs
+              pkill -f '^/Applications/Ion.app/Contents/MacOS/Ion' || true
+              sleep 3; rm -rf ~/Library/"Application Support"/ion-workspace
+              hdiutil detach /Volumes/Ion || true
+              codesign --verify --deep --strict /Applications/Ion.app
+              echo "ION_APP=/Applications/Ion.app/Contents/MacOS/Ion" >> "$GITHUB_ENV" ;;
+            deb)
+              sudo apt-get update -q
+              sudo apt-get install -yq xvfb ./out/*.deb
+              echo "ION_APP=/opt/Ion/ion-workspace" >> "$GITHUB_ENV" ;;
+            AppImage)
+              sudo apt-get update -q && sudo apt-get install -yq xvfb
+              mkdir -p ~/.local/bin && cp out/*.AppImage ~/.local/bin/Ion.AppImage && chmod +x ~/.local/bin/Ion.AppImage
+              echo "ION_APP=$HOME/.local/bin/Ion.AppImage" >> "$GITHUB_ENV" ;;
+          esac
+      - name: The first run
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a -s "-screen 0 1440x900x24"' || '' }} node test/release/first-run.mjs
+      - name: An update
+        env:
+          NEXT: ${{ github.workspace }}/next
+        run: |
+          # There is nobody here to type a password into the window that asks for it.
+          if [ -d /etc/polkit-1/rules.d ] || [ -d /usr/share/polkit-1 ]; then sudo mkdir -p /etc/polkit-1/rules.d /etc/polkit-1/localauthority/50-local.d; echo 'polkit.addRule(function () { return polkit.Result.YES; });' | sudo tee /etc/polkit-1/rules.d/00-try.rules >/dev/null; printf '[try]\nIdentity=unix-user:*\nAction=*\nResultAny=yes\n' | sudo tee /etc/polkit-1/localauthority/50-local.d/try.pkla >/dev/null; sudo systemctl restart polkit; fi
+          QUIT=1 ${{ runner.os == 'Linux' && 'xvfb-run -a -s "-screen 0 1440x900x24"' || '' }} node test/release/update.mjs
+          ${{ runner.os == 'Linux' && 'xvfb-run -a -s "-screen 0 1440x900x24"' || '' }} node test/release/update.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-${{ matrix.on }}-${{ matrix.kind }}
+          path: shots
+          retention-days: 5
+
+  publish:
+    needs: [plan, try]
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ion-*
+          path: out
+          merge-multiple: true
+      - name: Publish
+        run: |
+          (cd out && sha256sum -- * > /tmp/SHA256SUMS && mv /tmp/SHA256SUMS .)
+          case $VERSION in
+            *-nightly.*) kind=--prerelease; from=$(git tag --list 'v*' --sort=-creatordate | head -1); first='The newest of `main`, built by itself and tried on macOS and Linux. It updates to later nightly builds.' ;;
+            *) kind=--latest; from=$(git tag --list 'v*' --sort=-creatordate | grep -v -e -nightly -e "^v$VERSION$" | head -1 || true); first='' ;;
+          esac
+          printf '%s\n\n' "$first" > notes.md
+          sed "s/VERSION/$VERSION/g" .github/release-notes.md >> notes.md
+          case $VERSION in *-nightly.*) sed -i 's/| sh$/| sh -s nightly/' notes.md ;; esac
+          # Everything is there before anybody can see it, as Ion looks for its update in the newest release.
+          gh release create "v$VERSION" --draft $kind --target "$GITHUB_SHA" --title "Ion $VERSION" --notes-file notes.md --generate-notes ${from:+--notes-start-tag "$from"} out/*
+          gh release edit "v$VERSION" --draft=false
+      - name: Keep the last seven nightly builds
+        if: contains(needs.plan.outputs.version, '-nightly.')
+        run: gh release list --limit 100 --json tagName --jq '[.[].tagName | select(contains("-nightly."))] | sort | reverse | .[7:][]' | while read -r tag; do gh release delete "$tag" --yes --cleanup-tag; done

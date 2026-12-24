@@ -2,16 +2,36 @@
 
 A quiet tiling workspace for coding agents. Type `/ion` and what you want to see; the agent builds it as a small live app beside the terminal.
 
+## Install
+
+On macOS or Linux, in a terminal:
+
+    curl -fsSL https://raw.githubusercontent.com/elseform-tech/IO-N/main/scripts/install.sh | sh
+
+Or take it from [the latest release](https://github.com/elseform-tech/IO-N/releases/latest): a `.dmg` for macOS, a `.deb` for Ubuntu and Debian, an `.AppImage` for other Linux systems. On Ubuntu prefer the `.deb`: there an AppImage has to run without Chromium's own sandbox, and the package brings `git` and `curl` along.
+
+Ion is not yet known to Apple. After opening the `.dmg`, macOS says it could not check the app: open **System Settings > Privacy & Security** and press **Open Anyway**, once. Installing from the terminal avoids this.
+
+You need neither Claude Code nor Codex beforehand; Ion helps to install one.
+
+**Updates** come by themselves. Ion fetches a new version while you work and shows how much of it is here, then an icon glows at the top right: press it to relaunch into the new version. Your projects and conversations return. Nothing is installed until you press it. The `.deb` then asks for your password. The pulse icon shows Ion's version.
+
+**Nightly** builds are the newest of `main`, tried on both systems but on nobody's real work. They update to later nightly ones. Put `-s nightly` after `sh` above, or pick one from [all releases](https://github.com/elseform-tech/IO-N/releases). To go back, install the latest release again.
+
+## From source
+
     npm install
     npm start        # run from source
     npm run pack     # Ion.app (or an unpacked Linux build) in release/
-    npm run dist     # dmg or AppImage
+    npm run dist     # dmg, or AppImage and deb
     npm test         # tiling, and when to make room for an app
     npm run test:app # drives real windows, side by side
 
 To open a folder from any terminal, as in `ion .`, link the command that comes with Ion:
 
     mkdir -p ~/.local/bin && ln -s /Applications/Ion.app/Contents/Resources/app/src/shell/ion ~/.local/bin/ion
+
+With the `.deb` it is in `/opt/Ion/resources/app/src/shell/ion`; an AppImage has no lasting place to link to.
 
 `~/.local/bin` has to be on your `PATH`. From source, link `src/shell/ion` instead.
 
@@ -23,7 +43,7 @@ To open a folder from any terminal, as in `ion .`, link the command that comes w
 - The picture at the top centre is the board. Hover to enlarge it, click a piece to focus it, drag a piece to rearrange, drag it out or press its cross to close it.
 - Every app is under the apps icon (`Cmd+E`), with its name. Type to narrow the list. Pressing one opens it in the project you are in, and it works on that project's folder; it can be open in several. An app that is about one project has that project's name under it, and pressing it goes there. The clock shows an app's earlier versions, up to ten; press one to go back, which can itself be undone. The bin deletes an app permanently, everywhere, after a second press.
 - Claude, Codex and a plain terminal each have an icon at the top right. `Cmd+N` starts the agent you used last.
-- The pulse icon (`Cmd+I`) shows each agent's version and what it is doing. It lights up when a newer version is out, or when the Ion plugin can be installed in an agent you use here (once for each version of it); Ion only looks, and the update runs when you press Update.
+- The pulse icon (`Cmd+I`) shows Ion's own version and each agent's version and what it is doing. It lights up when a newer version is out, or when the Ion plugin can be installed in an agent you use here (once for each version of it); Ion only looks, and the update runs when you press Update.
 - To get an app, type `/ion` and what you want, as in `/ion a tide clock`, in Claude Code, or `@Ion a tide clock` in Codex. Installing Codex through Ion installs its plugin, which `@Ion` needs; if you had Codex already, press **Install Ion plugin** once in Getting Started or the Agents panel. Asking for an Ion app in plain words works too.
 - Asking for an app makes room for it at once, with what you asked for and a running clock, until the app lands there. Stopping the agent pauses it, and your next message wakes it.
 - Codex asks once whether to trust Ion's hooks, which it passes for the session only. Without them Codex and its Ion tools still work, but Ion cannot tell when it is working or asking.

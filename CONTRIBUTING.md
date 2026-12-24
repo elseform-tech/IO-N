@@ -22,6 +22,7 @@ To leave your own projects and apps alone, give Ion another data folder:
 | How something looks or behaves on screen | `src/ui/` |
 | Shells, files, the network, approvals | `src/main/main.js` and the files beside it |
 | What an agent is told, and its tools | `src/agent/` |
+| How it is packaged, signed and released | [docs/releasing.md](docs/releasing.md) |
 | Which agents Ion knows, or adding one | [docs/agents.md](docs/agents.md) |
 
 ## Before you send a change
@@ -72,7 +73,8 @@ For development and tests. Nobody needs them to use Ion.
 | `ION_PROJECTS` | Where projects made by name go, instead of `~/ion/projects` |
 | `ION_FIRST_TILE` | `shell` opens that folder with a plain terminal instead of an agent |
 | `ION_AGENTS` | A file of pretend agents, so nothing real is installed or updated |
-| `ION_BACKGROUND` | Windows never take the keyboard |
+| `ION_BACKGROUND` | Windows never take the keyboard, and Ion looks for no update of its own |
+| `ION_UPDATES` | An address to get Ion's own updates from instead of GitHub |
 | `ION_APP` | Run the window tests on a packaged build: the path of its program |
 | `FUZZ_RUNS` | How many cases each invariant is tried on; 100 if not set |
 | `SHOTS` | A folder where the window tests save pictures |

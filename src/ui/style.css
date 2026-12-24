@@ -26,6 +26,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 :focus-visible { outline: 1.5px solid var(--light); outline-offset: 2px; }
 svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
+/* A Mac draws its own thin scrollbars, which only need Ion's colours. Elsewhere they would be wide and grey, with arrows. */
+html:not(.linux) { scrollbar-color: var(--faint) transparent; }
+.linux ::-webkit-scrollbar { width: 9px; height: 9px; }
+.linux ::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 5px; background: var(--faint) content-box; }
+.linux ::-webkit-scrollbar-thumb:hover { background-color: var(--dim); }
+.linux ::-webkit-scrollbar-corner { background: none; }
+
 /* ---------- top edge ---------- */
 header { position: fixed; inset: 0 0 auto; height: 38px; z-index: 5; -webkit-app-region: drag; }
 header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; }
@@ -34,8 +41,18 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 #tools button { width: 30px; height: 28px; display: grid; place-items: center; color: var(--dim); border-radius: 6px; transition: color .15s, transform .15s var(--settle); }
 #tools button:hover { color: var(--light); }
 #tools button:active { transform: scale(.86); }
+.empty #tools > :not(#update), .welcoming #tools > :not(#update) { display: none; }
+/* Ion's own update: how much of it is here, then an icon that glows until it is pressed. */
+#tools #update[hidden] { display: none; }
+#tools #update.loading, #tools #update.armed { position: relative; width: auto; padding: 0 8px; white-space: nowrap; font-size: 12px; font-variant-numeric: tabular-nums; }
+#tools #update.ready { color: var(--light); animation: glow 2.4s ease-in-out infinite; }
+#tools #update.armed { color: var(--ember); }
+#tools #update.busy svg { animation: turn .9s linear infinite; }
+@keyframes glow { 0%, 100% { filter: drop-shadow(0 0 1px var(--light)); } 50% { filter: drop-shadow(0 0 7px var(--light)); } }
+#update.loading::before, #update.loading::after { content: ""; position: absolute; left: 8px; bottom: 3px; height: 2px; border-radius: 1px; width: calc(100% - 16px); background: var(--faint); }
+#update.loading::after { transform: scaleX(var(--done)); transform-origin: 0 50%; background: var(--light); }
 #centre, #tools { transition: opacity .2s; }
-.switching #centre, .switching #tools, .empty #centre, .empty #tools, .welcoming #centre, .welcoming #tools { opacity: 0; pointer-events: none; visibility: hidden; }
+.switching #centre, .switching #tools, .empty #centre, .welcoming #centre { opacity: 0; pointer-events: none; visibility: hidden; }
 
 /* ---------- Ion's face: the n is the body, the I and the O are its eyes ---------- */
 #corner { position: absolute; left: calc(env(titlebar-area-x, 0px) + 12px); top: 1px; height: 31px; display: flex; align-items: center; gap: 6px; max-width: calc(50vw - 110px - env(titlebar-area-x, 0px)); }
@@ -254,7 +271,9 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 #inbox .bell:hover { color: var(--ink); }
 #inbox .bell.off svg { opacity: .4; }
 
-/* ---------- how the agents are ---------- */
+/* ---------- how Ion and the agents are ---------- */
+.agent.ion > .face { margin-right: 4px; }
+.agent.ion .version { white-space: nowrap; }
 #status { width: min(400px, calc(100vw - 16px)); padding: 6px 18px; transform-origin: calc(100% - 45px - 30px * var(--tools, 4)) -16px; }
 #tools .news { position: relative; color: var(--light); }
 #tools .news::after { content: ""; position: absolute; right: 4px; top: 4px; width: 5px; height: 5px; border-radius: 50%; background: var(--light); box-shadow: 0 0 8px 1px var(--light); }
@@ -311,6 +330,7 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 #welcome.alone { grid-template-columns: minmax(0, 1fr); }
 #welcome.alone .need { max-width: 560px; }
 #welcome [hidden] { display: none; }
+#welcome .build { position: fixed; right: 16px; bottom: 10px; color: var(--dim); font-size: 11px; }
 #welcome:not(.ready) .setup { gap: 22px; }
 #welcome:not(.ready) .setup > .face { width: 96px; height: 96px; }
 .setup > .face { stroke-width: 2.4; }
@@ -435,6 +455,7 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 @keyframes breathe { 50% { opacity: .45; } }
 @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(360%); } }
 @media (prefers-reduced-motion: reduce) {
+  #tools #update.ready, #tools #update.busy svg { animation: none; }
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
   .t-parts .on i { transform: none; }
   .edge.working::after { width: 100%; background: var(--dim); animation: none; }

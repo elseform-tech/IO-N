@@ -7,6 +7,7 @@ import { createDrawer } from './panels/drawer.mjs';
 import { createInbox } from './panels/inbox.mjs';
 import { createMap } from './panels/map.mjs';
 import { createStatus } from './panels/status.mjs';
+import { createUpdate } from './panels/update.mjs';
 import { createSwitcher } from './panels/switcher.mjs';
 import { createPreviews } from './previews.mjs';
 import { scaleText } from './tiles/terminal.mjs';
@@ -31,7 +32,7 @@ function begin(who = picked ? agent : null) {
   if (!B.now) { document.body.classList.add('empty'); map.update(null); B.shine(); $('where').textContent = ''; }
   const leave = () => { welcome.dispose(); welcome = null; document.body.classList.remove('welcoming'); if (B.now) B.setFocus(B.now.focus); };
   welcome = new Welcome({
-    agent: who, about: known, home, hue: B.now?.hue ?? 285,
+    agent: who, about: known, version: update.version, home, hue: B.now?.hue ?? 285,
     onDone(dir, who) { setAgent(who); leave(); openProject(dir); face.feel('glad'); },
     onLeave: B.now && leave,
   });
@@ -86,11 +87,17 @@ const drawer = createDrawer($('drawer'), {
   onClose() { if (B.now) B.setFocus(B.now.focus); },
 });
 
+const update = createUpdate($('update'), {
+  call: (what) => host.call(what),
+  busy: () => [...B.tiles.values()].filter((t) => t.kind === 'term' && (t.state === 'working' || t.state === 'asking')).length,
+  onChange: () => status.redraw(),
+});
 const status = createStatus($('status'), $('agents'), {
   check: () => host.call('agents:check'),
   update: (id) => host.call('agents:update', { id }),
   add: (id) => host.call('agents:add', { id }),
   setup: (id) => begin(id),
+  ion: { row: update.row, check: () => host.call('ion', { check: true }).then(update.heard) },
   tiles: () => [...B.tiles.values()].filter((t) => t.kind === 'term'),
   onClose() { if (B.now && !welcome) B.setFocus(B.now.focus); },
 });
@@ -191,6 +198,7 @@ host.on('goto', (i) => {
   putDown();
   switcher.go(b);
 });
+host.on('ion', update.heard);
 host.on('agents', (all) => { status.heard(all); welcome?.heard(all); });
 host.on('switch', (what) => {
   if (welcome || !B.now) return;
@@ -226,9 +234,11 @@ addEventListener('drop', (e) => e.preventDefault());
 // ---------- start ----------
 await Promise.all([400, 700].map((w) => document.fonts.load(`${w} 13px "Commit Mono"`)));
 const start = await host.call('init');
+update.heard(await host.call('ion'));
 known = start.agents;
 agentButtons();
 ({ home } = start);
+document.documentElement.classList.toggle('linux', !start.mac);
 inbox.quiet = start.quiet;
 setAgent(start.agent);
 B.restore(start);

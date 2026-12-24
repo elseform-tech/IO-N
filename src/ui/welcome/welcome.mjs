@@ -17,7 +17,7 @@ function working(text) {
 
 export class Welcome {
   /** onDone(dir, agent) opens a project. onLeave is given when there is a project to go back to. */
-  constructor({ agent, about, home, hue, onDone, onLeave }) {
+  constructor({ agent, about, version, home, hue, onDone, onLeave }) {
     Object.assign(this, { chosen: agent, about, home, hue, onDone, onLeave, agents: [], recent: [], name: onLeave ? '' : 'default' });
     this.face = new Face(150);
     this.who = h('div', { className: 'who' });
@@ -26,6 +26,7 @@ export class Welcome {
     this.el = h('section', { id: 'welcome', ariaLabel: 'Get started' }, h('div', { className: 'setup' }, this.face.el, this.who, this.gate, this.where));
     this.tour = new Tour(about.some((a) => a.id === agent) ? agent : about[0].id, Object.fromEntries(about.map((a) => [a.id, a.ask])));
     this.el.prepend(this.tour.el);
+    this.el.append(h('small', { className: 'build', textContent: `Ion ${version}` }));
     if (onLeave) {
       const x = h('button', { className: 'leave', ariaLabel: 'Back' }, icon(ICON.close, 16));
       x.onclick = onLeave;

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import agents from '../src/main/agents.js';
 import bridge from '../src/main/bridge.js';
+import terminals from '../src/main/terminals.js';
 
 test('versions compare by number, and an unknown one is never newer', () => {
   assert.equal(agents.newer('0.180.0', '0.179.0'), true);
@@ -48,3 +49,14 @@ for (const [id, a] of Object.entries(agents.AGENTS)) {
     assert.match(fs.readFileSync(path.join(src, '../docs/agents.md'), 'utf8'), new RegExp(`\\| ${a.name} \\|`), 'docs/agents.md: a row in the table');
   });
 }
+
+test('no installer waits for an answer that nobody sees is wanted, or fails in silence without curl', () => {
+  const { AGENTS } = agents;
+  const { withCurl } = terminals;
+  assert.match(AGENTS.codex.install, /CODEX_NON_INTERACTIVE=1/);
+  for (const { install } of Object.values(AGENTS)) {
+    const { status, stdout } = spawnSync('/bin/bash', ['-c', withCurl(install)], { env: { PATH: '/nowhere' }, encoding: 'utf8' });
+    assert.deepEqual([status, /needs curl/.test(stdout)], [1, true]);
+  }
+  assert.equal(withCurl('true'), 'true');
+});

@@ -50,6 +50,9 @@ function noteOf(e) {
   return line.length > 160 ? `${line.slice(0, 159)}\u2026` : line;
 }
 
+/** Installers are fetched with curl, which a new Linux may not have. In a pipe nobody would hear that it is missing. */
+const withCurl = (command) => (command.startsWith('curl ') ? `command -v curl >/dev/null || { echo "This needs curl. Install it first, for example with: sudo apt install curl"; exit 1; }; ${command}` : command);
+
 function pickShell() {
   const known = (s) => ['zsh', 'bash'].includes(path.basename(s || ''));
   if (known(process.env.SHELL)) return process.env.SHELL;
@@ -77,7 +80,7 @@ class Terminals {
     let args;
     if (install) {
       if (!Object.hasOwn(AGENTS, install)) throw new Error('unknown agent');
-      args = ['-lc', AGENTS[install][task === 'signin' ? 'signin' : 'install']]; // only ever a command from our own list
+      args = ['-lc', withCurl(AGENTS[install][task === 'signin' ? 'signin' : 'install'])]; // only ever a command from our own list
       env.PATH = PATH;
     } else if (path.basename(this.shell) === 'zsh') {
       Object.assign(env, { ZDOTDIR: shellDir, ION_SHELL_DIR: shellDir, ION_USER_ZDOTDIR: process.env.ZDOTDIR || os.homedir() });
@@ -228,4 +231,4 @@ function folderIn(argv) {
   return path.isAbsolute(dir ?? '') && isDir(dir) ? dir : null;
 }
 
-module.exports = { folderIn, Terminals, wantsApp, noteOf, opening, isDir, pickShell };
+module.exports = { folderIn, Terminals, withCurl, wantsApp, noteOf, opening, isDir, pickShell };

@@ -1,5 +1,7 @@
 // Ion's main process: starts everything and connects it. Each part is in a file beside this one.
-const { app, dialog, Menu, protocol, safeStorage, shell, systemPreferences } = require('electron');
+const { app, autoUpdater: squirrel, dialog, Menu, protocol, safeStorage, shell, systemPreferences } = require('electron');
+const { autoUpdater } = require('electron-updater');
+const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { Agents } = require('./agents.js');
@@ -11,9 +13,11 @@ const { about, log, logFile, openLog } = require('./log.js');
 const { buildMenu } = require('./menu.js');
 const { openState } = require('./state.js');
 const { folderIn, Terminals, isDir, pickShell } = require('./terminals.js');
+const { stuck, Updates, withoutAppImage } = require('./updates.js');
 const { openWindow, serveUI } = require('./window.js');
 
 const mac = process.platform === 'darwin';
+withoutAppImage(process.env); // before anything is started from here
 app.setPath('userData', process.env.ION_DATA || path.join(app.getPath('appData'), 'ion-workspace'));
 // Ion brings its own layout back. After a crash or force quit, macOS would otherwise hold the app at a
 // "reopen windows?" question before anything is on screen.
@@ -74,6 +78,13 @@ const bridge = openBridge({
   },
 });
 const terminals = new Terminals({ send, env: bridge.env, changed: store.save });
+// Tests must not fetch a real update; those about updates bring a place of their own to get one from.
+const from = process.env.ION_UPDATES;
+const updates = new Updates({
+  updater: autoUpdater, system: mac ? squirrel : null, version: app.getVersion(), log, onChange: (it) => send('ion', it),
+  why: background && !from ? 'source' : stuck({ packaged: app.isPackaged, platform: process.platform, exec: process.execPath, env: process.env, kind: fs.existsSync(path.join(process.resourcesPath, 'package-type')) }),
+});
+if (from && !updates.state.why) autoUpdater.setFeedURL({ provider: 'generic', url: from });
 
 store.seatApps((id) => apps.all.has(id));
 
@@ -94,7 +105,7 @@ function refreshMenu() {
   Menu.setApplicationMenu(buildMenu({ names, send, openFolder, showLog: () => shell.showItemInFolder(logFile()) }));
 }
 
-answerCalls({ win: () => win, send, store, agents, apps, terminals, background, refreshMenu, pickFolder, asked: () => { listening = true; return wanted; } });
+answerCalls({ win: () => win, send, store, agents, apps, terminals, updates, background, refreshMenu, pickFolder, asked: () => { listening = true; return wanted; } });
 
 // ---------- start and end ----------
 app.whenReady().then(() => {
@@ -102,6 +113,7 @@ app.whenReady().then(() => {
   protocol.handle('ion-app', (req) => { const u = new URL(req.url); return apps.document(u.hostname, u.searchParams.get('h')); });
   refreshMenu();
   win = openWindow({ bounds: store.state.bounds, background, send });
+  setTimeout(() => updates.start(), 3000);
   let closing = false;
   win.on('close', () => {
     if (closing) return;
@@ -118,8 +130,15 @@ app.on('will-quit', async (event) => {
   log('info', 'Ion stopped');
   apps.stopAll();
   bridge.close();
-  if (!terminals.running.size) return;
+  if (!terminals.running.size && !updates.wanted) return;
   event.preventDefault();
   await terminals.closeAll().catch(() => {});
-  setImmediate(() => app.quit()); // asked again within this event, it would not be heard
+  setImmediate(() => { if (updates.wanted) renew(); else app.quit(); }); // asked again within this event, it would not be heard
 });
+/** Puts the update in place and starts it. By now everything is saved and closed, so the new Ion finds all of it. */
+function renew() {
+  app.releaseSingleInstanceLock(); // the new one may be there before this one has gone
+  if (updates.install()) return;
+  app.relaunch(process.env.APPIMAGE ? { execPath: process.env.APPIMAGE } : {});
+  app.quit();
+}
