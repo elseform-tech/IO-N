@@ -3,6 +3,14 @@ import { ICON, icon } from '../look.mjs';
 
 const h = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
+/** What there is to know about its version or Ion's plugin: only the one thing that matters most. */
+function standing(a, checking) {
+  if (a.behind) return `${a.latest} is out`;
+  if (a.canAdd) return 'Type @Ion to ask for an app';
+  if (a.latest) return 'Up to date';
+  return checking ? '' : 'Could not check for updates';
+}
+
 export function createStatus(el, button, { check, update, add, setup, tiles, onClose }) {
   let all = [];
   let checking = false;
@@ -18,9 +26,7 @@ export function createStatus(el, button, { check, update, add, setup, tiles, onC
     const mine = tiles().filter((t) => t.agent === a.id);
     const asking = mine.filter((t) => t.state === 'asking').length;
     return [
-      a.behind && `${a.latest} is out`,
-      !a.behind && !a.latest && !checking && 'Could not check for updates',
-      !a.behind && a.latest && 'Up to date',
+      standing(a, checking),
       a.signedOut && 'Not signed in',
       mine.length && `${mine.length} running${asking ? `, ${asking} asking` : ''}`,
       wasRunning.has(a.id) && mine.length && 'Restart running tiles to use it',

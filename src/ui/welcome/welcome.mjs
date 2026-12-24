@@ -67,14 +67,15 @@ export class Welcome {
 
   /** The one thing to do next about the chosen agent: { say, act, task }, or { busy } while it is being done. Nothing is said that the screen already shows. */
   next(a) {
-    if (!a.installed) return { act: `Install ${a.name}`, task: 'install' };
+    const gives = 'Comes with the Ion plugin, so you can ask it for apps'; // said before the press that installs it
+    if (!a.installed) return { say: gives, act: `Install ${a.name}`, task: 'install' };
     if (a.updating) return { busy: `Updating ${a.name}` };
     if (!a.checked) return {};
-    if (a.signedOut) return { act: a.signin && 'Sign in', task: 'signin' };
+    if (a.signedOut) return { say: a.signin && gives, act: a.signin && 'Sign in', task: 'signin' };
     if (a.failed) return { say: `The update did not work: ${a.failed}`, act: 'Try again', task: 'update' };
     if (a.behind) return { act: `Update to ${a.latest}`, task: 'update' };
     if (a.adding) return { busy: `Installing Ion plugin in ${a.name}` };
-    if (a.canAdd) return { say: a.notAdded ? `Installing the Ion plugin did not work: ${a.notAdded}` : `Ask for apps with @Ion in ${a.name}`, act: a.notAdded ? 'Try again' : 'Install Ion plugin', task: 'add' };
+    if (a.canAdd) return { say: a.notAdded ? `Installing the Ion plugin did not work: ${a.notAdded}` : `Type @Ion to ask ${a.name} for an app`, act: a.notAdded ? 'Try again' : 'Install Ion plugin', task: 'add' };
     return { say: this.about.find((x) => x.id === a.id).note };
   }
 

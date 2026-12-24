@@ -28,7 +28,7 @@ case "$1" in --version) echo 0.9.1 ;; add) sleep 2; touch ${bin}/added ;; list) 
   assert.deepEqual(await w.locator('.one').allInnerTexts().then((all) => all.map((x) => x.replace(/\s*\n\s*/g, ', '))), ['Claude Code, Not installed', 'Codex, Not installed']);
   // With no agent there is one thing to do, and nothing else to read.
   assert.equal(await w.locator('.need .run').textContent(), 'Install Claude Code');
-  assert.equal(await w.locator('.need').innerText(), 'Install Claude Code', 'no command, no explanation');
+  assert.deepEqual((await w.locator('.need').innerText()).split(/\n+/), ['Comes with the Ion plugin, so you can ask it for apps', 'Install Claude Code'], 'what it gives, and no command');
   for (const later of ['.tour', '.where']) assert.equal(await w.locator(later).isVisible(), false, later);
   await wait(600); await snap('welcome');
 
