@@ -48,12 +48,13 @@ test('a failure is said in plain words, and the next look can still work', async
   assert.equal(it.state.failed, null);
   updater.emit('error', new Error('Code signature at URL did not pass validation'));
   assert.match(it.state.failed, /not what it should be/);
-  updater.logger.error('x');
+  updater.logger.error('x\n    at y');
   updater.logger.warn('y');
   updater.logger.info('z');
   updater.logger.debug('z');
-  assert.deepEqual(logged, [['error', 'update: x'], ['warn', 'update: y']]);
+  assert.deepEqual(logged, [['warn', 'update: x'], ['warn', 'update: y']]);
   assert.match(plainly('ENOSPC'), /space/);
+  assert.match(plainly(new Error('No published versions on GitHub')), /no release yet/);
   assert.match(plainly(new Error('EACCES: permission denied')), /may not change/);
   assert.match(plainly(new Error('?')), /Show Log/);
 });

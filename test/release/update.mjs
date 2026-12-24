@@ -14,8 +14,9 @@ const newer = '99.0.0';
 const server = http.createServer(async (req, res) => {
   const file = path.join(NEXT, path.basename(new URL(req.url, 'http://x').pathname));
   if (!fs.existsSync(file)) { res.writeHead(404).end(); return; }
+  res.setMaxListeners(0);
   res.writeHead(200, { 'content-length': fs.statSync(file).size });
-  for await (const part of fs.createReadStream(file, { highWaterMark: 1 << 20 })) { if (!res.write(part)) await new Promise((r) => { res.once('drain', r); res.once('close', r); }); await wait(15); }
+  for await (const part of fs.createReadStream(file, { highWaterMark: 1 << 20 })) { if (!res.write(part)) await new Promise((r) => { res.once('drain', r); res.once('close', r); }); await wait(45); }
   res.end();
 }).listen(0, '127.0.0.1');
 await new Promise((r) => { server.once('listening', r); });

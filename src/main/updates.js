@@ -14,6 +14,7 @@ function stuck({ packaged, platform, exec, env, kind }) {
 /** An error from the network or the updater, in a few plain words. */
 function plainly(e) {
   const said = String(e?.message ?? e);
+  if (/No published versions/.test(said)) return 'There is no release yet';
   if (/ERR_INTERNET|ERR_NAME_NOT|ERR_NETWORK|ERR_CONNECTION|ERR_TIMED_OUT|ENOTFOUND|ECONN|ETIMEDOUT/.test(said)) return 'Could not reach GitHub';
   if (/ENOSPC/.test(said)) return 'There is no space left for the update';
   if (/EACCES|EPERM|EROFS|read-only/i.test(said)) return 'Ion may not change its own files where it is now';
@@ -30,7 +31,8 @@ class Updates {
     Object.assign(this, { updater, log, onChange, asked: 0, wanted: false });
     this.state = { version, why, phase: 'idle', next: null, percent: 0, failed: null };
     if (why) return;
-    updater.logger = { info() {}, debug() {}, warn: (m) => log('warn', `update: ${m}`), error: (m) => log('error', `update: ${m}`) };
+    const first = (m) => `update: ${String(m).split('\n')[0].slice(0, 300)}`; // what follows is its own stack
+    updater.logger = { info() {}, debug() {}, warn: (m) => log('warn', first(m)), error: (m) => log('warn', first(m)) };
     updater.on('update-available', ({ version: next }) => this.set({ phase: 'downloading', next, percent: 0, failed: null }));
     updater.on('update-not-available', () => this.set({ phase: 'current', next: null, failed: null }));
     updater.on('download-progress', ({ percent }) => {
