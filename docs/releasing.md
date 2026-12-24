@@ -33,7 +33,8 @@ Mac builds are signed with a certificate of our own, *Ion Private Signing*. Appl
 downloaded dmg has to be allowed by hand. What it does give: macOS accepts an update only if the same certificate signed
 it, and what the user allowed Ion, such as its key in the keychain, outlasts updates.
 
-It is in the secrets `ION_CERT` (the `.p12`, in base64) and `ION_CERT_PASSWORD`. GitHub never shows a secret again, so
+It is in the secrets `ION_CERT` (the `.p12`, in base64) and `ION_CERT_PASSWORD` of the environment `release`, which only `main`
+and version tags can use; a pull request is signed with a certificate made for that run. GitHub never shows a secret again, so
 **keep a copy elsewhere**: without it, installed Macs can take no further update and Ion has to be installed anew.
 
 **Moving to a certificate from Apple** needs a version in between, as installed copies accept only what the present one signed:

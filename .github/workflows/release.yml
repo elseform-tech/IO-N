@@ -54,6 +54,8 @@ jobs:
           - { on: ubuntu-22.04, name: linux-x64 }
           - { on: ubuntu-22.04-arm, name: linux-arm64 }
     runs-on: ${{ matrix.on }}
+    # Holds the certificate, for main and version tags only. A pull request runs code nobody has read yet, so it never gets it.
+    environment: ${{ github.event_name != 'pull_request' && 'release' || '' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -63,10 +65,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run prestart
+      - name: A certificate for this pull request only
+        if: github.event_name == 'pull_request' && matrix.name == 'mac'
+        run: |
+          printf '[req]\ndistinguished_name=dn\nx509_extensions=ext\nprompt=no\n[dn]\nCN=Ion Pull Request\n[ext]\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=critical,codeSigning\n' > "$RUNNER_TEMP/c.conf"
+          cd "$RUNNER_TEMP"
+          /usr/bin/openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 2 -config c.conf -keyout k.pem -out c.pem
+          /usr/bin/openssl pkcs12 -export -inkey k.pem -in c.pem -out c.p12 -passout pass:once
+          echo "PR_CERT=$(base64 < c.p12 | tr -d '\n')" >> "$GITHUB_ENV"
       - name: Build
         env:
-          ION_CERT: ${{ matrix.name == 'mac' && secrets.ION_CERT || '' }}
-          ION_CERT_PASSWORD: ${{ matrix.name == 'mac' && secrets.ION_CERT_PASSWORD || '' }}
+          ION_CERT: ${{ matrix.name == 'mac' && (env.PR_CERT || secrets.ION_CERT) || '' }}
+          ION_CERT_PASSWORD: ${{ matrix.name == 'mac' && (env.PR_CERT && 'once' || secrets.ION_CERT_PASSWORD) || '' }}
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
           npx electron-builder --publish never -c.extraMetadata.version="$VERSION" -c.directories.output=out
