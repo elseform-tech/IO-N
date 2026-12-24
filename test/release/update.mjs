@@ -26,11 +26,12 @@ const { app, w, snap } = await open(ION_APP, env);
 const old = await app.evaluate(({ app: a }) => a.getVersion());
 const failed = async () => { const it = await w.evaluate(() => window.host.call('ion')); if (it.phase === 'failed') { console.log(log().split('\n').slice(-12).join('\n')); process.exit(1); } return it; };
 const chip = w.locator('#update');
+const ready = async () => await chip.isVisible() && /^Relaunch to update/.test(await chip.getAttribute('aria-label'));
 const seen = new Set();
 // What was fetched before Ion was closed is still there, and need not come again.
-await until('the download says how far it is, or is here already', async () => { await failed(); if (!await chip.isVisible()) return false; const t = await chip.textContent(); if (/^\d+%$/.test(t)) seen.add(t); return seen.size >= 3 || (!QUIT && t.startsWith('Relaunch')); }, 60_000);
+await until('the download says how far it is, or is here already', async () => { await failed(); if (!await chip.isVisible()) return false; const t = await chip.textContent(); if (/^\d+%$/.test(t)) seen.add(t); return seen.size >= 3 || (!QUIT && await ready()); }, 60_000);
 await snap(QUIT ? 'update-closed' : 'update-pressed');
-await until('ready', async () => { await failed(); return await chip.isVisible() && await chip.textContent() === 'Relaunch to update'; }, 120_000);
+await until('ready', async () => { await failed(); return ready(); }, 120_000);
 await wait(500);
 await snap(QUIT ? 'update-closed' : 'update-pressed');
 console.log(`     ${old}, having shown ${[...seen].join(' ')}`);

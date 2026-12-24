@@ -42,13 +42,14 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 #tools button:hover { color: var(--light); }
 #tools button:active { transform: scale(.86); }
 .empty #tools > :not(#update), .welcoming #tools > :not(#update) { display: none; }
-/* Ion's own update: how much of it is here, then the one press it takes. */
-#tools #update { position: relative; width: auto; padding: 0 11px; margin-right: 4px; white-space: nowrap; font-size: 12px; font-variant-numeric: tabular-nums; }
+/* Ion's own update: how much of it is here, then an icon that glows until it is pressed. */
 #tools #update[hidden] { display: none; }
-#tools #update:not(.loading) { background: var(--light); color: var(--gutter); font-weight: 700; }
-#tools #update.armed { background: var(--ember); }
-#tools #update:not(.loading):active { transform: scale(.96); }
-#update.loading::before, #update.loading::after { content: ""; position: absolute; left: 11px; bottom: 3px; height: 2px; border-radius: 1px; width: calc(100% - 22px); background: var(--faint); }
+#tools #update.loading, #tools #update.armed { position: relative; width: auto; padding: 0 8px; white-space: nowrap; font-size: 12px; font-variant-numeric: tabular-nums; }
+#tools #update.ready { color: var(--light); animation: glow 2.4s ease-in-out infinite; }
+#tools #update.armed { color: var(--ember); }
+#tools #update.busy svg { animation: turn .9s linear infinite; }
+@keyframes glow { 0%, 100% { filter: drop-shadow(0 0 1px var(--light)); } 50% { filter: drop-shadow(0 0 7px var(--light)); } }
+#update.loading::before, #update.loading::after { content: ""; position: absolute; left: 8px; bottom: 3px; height: 2px; border-radius: 1px; width: calc(100% - 16px); background: var(--faint); }
 #update.loading::after { transform: scaleX(var(--done)); transform-origin: 0 50%; background: var(--light); }
 #centre, #tools { transition: opacity .2s; }
 .switching #centre, .switching #tools, .empty #centre, .welcoming #centre { opacity: 0; pointer-events: none; visibility: hidden; }
@@ -454,6 +455,7 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 @keyframes breathe { 50% { opacity: .45; } }
 @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(360%); } }
 @media (prefers-reduced-motion: reduce) {
+  #tools #update.ready, #tools #update.busy svg { animation: none; }
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
   .t-parts .on i { transform: none; }
   .edge.working::after { width: 100%; background: var(--dim); animation: none; }

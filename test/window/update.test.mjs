@@ -31,7 +31,10 @@ test('ion: its version, a download that says how far it is, and relaunching', as
   await w.keyboard.press('Escape');
 
   await now({ phase: 'ready', next: '9.9.9', percent: 100 });
-  await until('ready', async () => await chip.textContent() === 'Relaunch to update');
+  await until('ready', async () => /^Relaunch to update/.test(await chip.getAttribute('aria-label')));
+  const size = await chip.boundingBox();
+  const other = await w.locator('#agents').boundingBox();
+  assert.deepEqual([size.width, size.height], [other.width, other.height], 'as small as the icons beside it');
   await wait(200); await snap('update-ready');
   // With an agent at work it is asked twice; otherwise one press is enough.
   const { hook } = await tileSocket(w, dir);
@@ -50,11 +53,11 @@ test('ion: its version, a download that says how far it is, and relaunching', as
   await until('one press', async () => await relaunched() === 2);
 
   await now({ why: 'place', phase: 'idle' });
-  await until('where it cannot update', async () => await chip.textContent() === 'Move to Applications');
+  await until('where it cannot update', async () => /Move Ion to Applications/.test(await chip.getAttribute('aria-label')));
   await app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('ion:move'); ipcMain.handle('ion:move', () => new Promise((done) => { setTimeout(done, 700, false); })); });
   await chip.click();
-  await until('it says so while moving', async () => await chip.textContent() === 'Moving');
-  await until('and offers it again if it was not moved', async () => await chip.textContent() === 'Move to Applications');
+  await until('it says so while moving', async () => await chip.getAttribute('aria-label') === 'Moving Ion');
+  await until('and offers it again if it was not moved', async () => /Move Ion to Applications/.test(await chip.getAttribute('aria-label')));
 
   // Getting Started shows the version too, and an update is not hidden there.
   await now({ phase: 'ready', next: '9.9.9', percent: 100 });

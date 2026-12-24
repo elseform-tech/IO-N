@@ -33,6 +33,7 @@ export function terminalTheme(h) {
 }
 
 export const ICON = {
+  relaunch: 'M19.5 12a7.5 7.5 0 1 1-2.2-5.3L20 9.4M20 4.6v4.8h-4.8',
   claude: 'M12 3v6M12 15v6M3 12h6M15 12h6M5.6 5.6l4.3 4.3M14.1 14.1l4.3 4.3M18.4 5.6l-4.3 4.3M9.9 14.1l-4.3 4.3',
   shell: 'M5 6l6 6-6 6M13 18h6',
   folder: 'M3 18.5v-12a1 1 0 0 1 1-1h5l2.5 3H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z',

@@ -1,5 +1,6 @@
-// Ion's own version: beside the agents' in their panel, and as a word at the top edge while there is something to know.
+// Ion's own version: beside the agents' in their panel, and as an icon at the top edge while there is something to do.
 import { Face } from '../brand.mjs';
+import { ICON, icon } from '../look.mjs';
 
 const h = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const PLACE = 'Move Ion to Applications to get updates';
@@ -23,7 +24,7 @@ export function createUpdate(chip, { call, busy, onChange }) {
   const calm = () => { clearTimeout(armed); armed = null; draw(); };
   /** Copying Ion takes seconds in which its window cannot change, so what is going on has to be there first. */
   function move(does) {
-    Object.assign(chip, { textContent: 'Moving', disabled: true });
+    Object.assign(chip, { className: 'busy', title: 'Moving Ion', ariaLabel: 'Moving Ion', disabled: true });
     setTimeout(async () => { try { await call(does); } finally { draw(); } }, 60);
   }
   function press({ call: does }) {
@@ -35,16 +36,21 @@ export function createUpdate(chip, { call, busy, onChange }) {
   }
   const warning = () => `Interrupt ${busy() === 1 ? 'an agent' : `${busy()} agents`}?`;
 
+  /** What stands at the top edge: how much is here, an icon like the others, or a question. Null for nothing. */
+  function shows(now) {
+    if (it.phase === 'downloading') return 'loading';
+    if (it.phase === 'placing') return 'busy';
+    return armed ? 'armed' : now.act ? 'ready' : null;
+  }
   function draw() {
     const now = standing(it);
-    const loading = it.phase === 'downloading';
-    const placing = it.phase === 'placing';
-    chip.hidden = !loading && !placing && !now.act;
-    chip.className = loading ? 'loading' : armed ? 'armed' : '';
-    chip.textContent = loading ? `${it.percent}%` : placing ? 'Relaunching' : armed ? warning() : now.act === 'Move' ? 'Move to Applications' : 'Relaunch to update';
-    chip.title = chip.ariaLabel = armed ? `${warning()} Press again to relaunch` : `Ion: ${now.say}`;
+    const as = shows(now);
+    chip.hidden = !as;
+    chip.className = as ?? '';
+    chip.replaceChildren(as === 'loading' ? `${it.percent}%` : as === 'armed' ? warning() : icon(ICON.relaunch));
+    chip.title = chip.ariaLabel = as === 'armed' ? `${warning()} Press again to relaunch` : now.act === 'Relaunch' ? `Relaunch to update, Ion ${now.say}` : `Ion: ${now.say}`;
     chip.style.setProperty('--done', (it.percent ?? 0) / 100);
-    chip.disabled = loading || placing;
+    chip.disabled = as === 'loading' || as === 'busy';
     chip.onclick = () => press(now);
     onChange();
   }

@@ -14,7 +14,7 @@ Ion is not yet known to Apple. After opening the `.dmg`, macOS says it could not
 
 You need neither Claude Code nor Codex beforehand; Ion helps to install one.
 
-**Updates** come by themselves. Ion fetches a new version while you work and shows how much of it is here, then **Relaunch to update** appears at the top. Your projects and conversations return. Nothing is installed until you press it. The `.deb` then asks for your password. The pulse icon shows Ion's version.
+**Updates** come by themselves. Ion fetches a new version while you work and shows how much of it is here, then an icon glows at the top right: press it to relaunch into the new version. Your projects and conversations return. Nothing is installed until you press it. The `.deb` then asks for your password. The pulse icon shows Ion's version.
 
 **Nightly** builds are the newest of `main`, tried on both systems but on nobody's real work. They update to later nightly ones. Put `-s nightly` after `sh` above, or pick one from [all releases](https://github.com/elseform-tech/IO-N/releases). To go back, install the latest release again.
 

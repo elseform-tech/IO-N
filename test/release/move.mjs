@@ -6,7 +6,7 @@ import { log, open, until, wait } from './helper.mjs';
 
 const { app, w, snap } = await open(process.env.ION_APP);
 const chip = w.locator('#update');
-await until('it asks to be moved', async () => await chip.textContent() === 'Move to Applications' && await chip.isVisible());
+await until('it asks to be moved', async () => await chip.isVisible() && /Move Ion to Applications/.test(await chip.getAttribute('aria-label')));
 await wait(500); await snap('move');
 await chip.click({ timeout: 90_000 }).catch(() => {}); // Ion cannot answer while it copies itself, and then it ends
 await until('it is in Applications', () => fs.existsSync('/Applications/Ion.app/Contents/MacOS/Ion'), 120_000);
