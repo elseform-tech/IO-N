@@ -51,6 +51,10 @@ test('ion: its version, a download that says how far it is, and relaunching', as
 
   await now({ why: 'place', phase: 'idle' });
   await until('where it cannot update', async () => await chip.textContent() === 'Move to Applications');
+  await app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('ion:move'); ipcMain.handle('ion:move', () => new Promise((done) => { setTimeout(done, 700, false); })); });
+  await chip.click();
+  await until('it says so while moving', async () => await chip.textContent() === 'Moving');
+  await until('and offers it again if it was not moved', async () => await chip.textContent() === 'Move to Applications');
 
   // Getting Started shows the version too, and an update is not hidden there.
   await now({ phase: 'ready', next: '9.9.9', percent: 100 });

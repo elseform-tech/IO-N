@@ -21,9 +21,15 @@ export function createUpdate(chip, { call, busy, onChange }) {
   let armed;
   const face = new Face(26).el;
   const calm = () => { clearTimeout(armed); armed = null; draw(); };
+  /** Copying Ion takes seconds in which its window cannot change, so what is going on has to be there first. */
+  function move(does) {
+    Object.assign(chip, { textContent: 'Moving', disabled: true });
+    setTimeout(async () => { try { await call(does); } finally { draw(); } }, 60);
+  }
   function press({ call: does }) {
+    if (does === 'ion:move') { move(does); return; }
     const n = busy();
-    if (does !== 'ion:relaunch' || armed || !n) { calm(); call(does); return; }
+    if (armed || !n) { calm(); call(does); return; }
     armed = setTimeout(calm, 5000);
     draw();
   }

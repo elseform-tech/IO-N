@@ -26,7 +26,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 :focus-visible { outline: 1.5px solid var(--light); outline-offset: 2px; }
 svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
-/* A Mac draws its own thin scrollbars over things. Elsewhere they would be wide and grey, with arrows. */
+/* A Mac draws its own thin scrollbars, which only need Ion's colours. Elsewhere they would be wide and grey, with arrows. */
+html:not(.linux) { scrollbar-color: var(--faint) transparent; }
 .linux ::-webkit-scrollbar { width: 9px; height: 9px; }
 .linux ::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 5px; background: var(--faint) content-box; }
 .linux ::-webkit-scrollbar-thumb:hover { background-color: var(--dim); }

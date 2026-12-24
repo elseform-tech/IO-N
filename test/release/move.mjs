@@ -8,8 +8,8 @@ const { app, w, snap } = await open(process.env.ION_APP);
 const chip = w.locator('#update');
 await until('it asks to be moved', async () => await chip.textContent() === 'Move to Applications' && await chip.isVisible());
 await wait(500); await snap('move');
-await chip.click();
-await until('it is in Applications', () => fs.existsSync('/Applications/Ion.app/Contents/MacOS/Ion'), 60_000);
-await until('and opened from there', () => execFileSync('ps', ['-axo', 'args'], { encoding: 'utf8' }).split('\n').some((l) => l.startsWith('/Applications/Ion.app/Contents/MacOS/Ion')) && log().split(' started:').length > 2, 60_000);
+await chip.click({ timeout: 90_000 }).catch(() => {}); // Ion cannot answer while it copies itself, and then it ends
+await until('it is in Applications', () => fs.existsSync('/Applications/Ion.app/Contents/MacOS/Ion'), 120_000);
+await until('and opened from there', () => execFileSync('ps', ['-axo', 'args'], { encoding: 'utf8' }).split('\n').some((l) => l.startsWith('/Applications/Ion.app/Contents/MacOS/Ion')) && log().split(' started:').length > 2, 120_000);
 void app;
 process.exit(0);

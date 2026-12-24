@@ -38,7 +38,7 @@ console.log(`     ${old}, having shown ${[...seen].join(' ')}`);
 const { pid } = app.process();
 const gone = () => { try { process.kill(pid, 0); return false; } catch { return true; } };
 if (QUIT) await w.evaluate(() => { window.host.call('quit'); }).catch(() => {});
-else await chip.click();
+else await chip.click({ timeout: 60_000 }).catch(() => {}); // it may end before it answers
 await until('the old one has gone', gone, 90_000);
 if (process.platform === 'darwin') {
   const plist = path.join(ION_APP, '../../Info.plist');
