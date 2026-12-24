@@ -66,10 +66,10 @@ esac
   await w.click('#agents');
   await until('codex noticed', () => w.locator('.agent').filter({ hasText: '0.1.0' }).count());
   // Codex lists only installed plugins under @, so Ion offers to add itself. It never does so unasked.
-  await w.click('[aria-label="Add @Ion to Codex"]');
+  await w.click('[aria-label="Install Ion plugin in Codex"]');
   await until('says why it was not added', () => w.locator('.agent.failed').filter({ hasText: 'disk full' }).count());
-  await w.click('[aria-label="Add @Ion to Codex"]');
-  await until('added', async () => !(await w.locator('[aria-label="Add @Ion to Codex"]').count()) && !(await w.locator('.agent.busy').count()));
+  await w.click('[aria-label="Install Ion plugin in Codex"]');
+  await until('added', async () => !(await w.locator('[aria-label="Install Ion plugin in Codex"]').count()) && !(await w.locator('.agent.busy').count()));
   const files = fs.readFileSync(path.join(bin, 'put'), 'utf8').trim().split('\n').at(-1);
   assert.ok(files.startsWith(data), 'its files are kept with Ion\'s data');
   assert.equal(JSON.parse(fs.readFileSync(path.join(files, 'plugins/ion/.codex-plugin/plugin.json'), 'utf8')).name, 'ion');
@@ -86,7 +86,7 @@ esac
   assert.deepEqual(errors, []);
 });
 
-test('the icon points out once that @Ion can be added, to who uses that agent', async (t) => {
+test('the icon points out once that the Ion plugin can be installed, to who uses that agent', async (t) => {
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ionbin-'));
   const list = path.join(bin, 'agents.json');
   const offer = (version) => fs.writeFileSync(list, JSON.stringify({
@@ -113,10 +113,11 @@ case "$1" in --version) echo 0.1.0 ;; list) echo '{"installed":[{"pluginId":"ion
   await one.w.click('#new-codex');
   await until('lights up', () => lit(one.w));
   await until('both are pretend', () => ['claude', 'codex'].every((x) => fs.existsSync(path.join(bin, `${x}-ran`))));
-  assert.equal(await one.w.locator('#agents').getAttribute('title'), 'Agents, @Ion can be added to Codex');
+  assert.equal(await one.w.locator('#agents').getAttribute('title'), 'Agents, the Ion plugin can be installed in Codex');
   await one.snap('agents-light');
   await one.w.click('#agents');
-  await one.w.locator('[aria-label="Add @Ion to Codex"]').waitFor();
+  await one.w.locator('[aria-label="Install Ion plugin in Codex"]').waitFor();
+  await wait(400); await one.snap('agents-plugin');
   await one.w.keyboard.press('Escape');
   await checked(one.w);
   assert.equal(await lit(one.w), 0, 'seen, so quiet');

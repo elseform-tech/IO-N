@@ -13,7 +13,7 @@ export function createStatus(el, button, { check, update, add, setup, tiles, onC
     if (!a.installed) return 'Not installed';
     if (a.updating) return 'Updating';
     if (a.failed) return a.failed;
-    if (a.adding) return 'Adding @Ion';
+    if (a.adding) return 'Installing Ion plugin';
     if (a.notAdded) return a.notAdded;
     const mine = tiles().filter((t) => t.agent === a.id);
     const asking = mine.filter((t) => t.state === 'asking').length;
@@ -34,8 +34,8 @@ export function createStatus(el, button, { check, update, add, setup, tiles, onC
       h('span', { className: 'version', textContent: a.version ?? '' }),
       h('p', { textContent: words(a) }));
     if (a.installed === false || a.behind || a.canAdd) {
-      const does = !a.installed ? 'Install' : a.behind ? 'Update' : 'Add @Ion';
-      const act = h('button', { className: 'act', textContent: does, ariaLabel: does === 'Add @Ion' ? `Add @Ion to ${a.name}` : `${does} ${a.name}`, disabled: !!(a.updating || a.adding) });
+      const does = !a.installed ? 'Install' : a.behind ? 'Update' : 'Install Ion plugin';
+      const act = h('button', { className: 'act', textContent: does, ariaLabel: does === 'Install Ion plugin' ? `Install Ion plugin in ${a.name}` : `${does} ${a.name}`, disabled: !!(a.updating || a.adding) });
       act.onclick = () => {
         if (!a.installed) { el.close(); setup(a.id); return; }
         if (tiles().some((t) => t.agent === a.id)) wasRunning.add(a.id);
@@ -46,14 +46,14 @@ export function createStatus(el, button, { check, update, add, setup, tiles, onC
     return line;
   }
 
-  /** Whether to point out that Ion's plugin can be added: only to who uses the agent here, and once for each version of it. */
+  /** Whether to point out that Ion's plugin can be installed: only to who uses the agent here, and once for each version of it. */
   const isNew = (a) => tiles().some((t) => t.agent === a.id) && localStorage.getItem(`offered:${a.id}`) !== a.plugin;
 
   function draw() {
     const offers = all.filter((a) => a.canAdd && !a.adding);
     if (el.open) for (const a of offers) localStorage.setItem(`offered:${a.id}`, a.plugin);
     const offer = offers.find(isNew);
-    const news = all.some((a) => a.behind) ? 'an update is out' : offer && `@Ion can be added to ${offer.name}`;
+    const news = all.some((a) => a.behind) ? 'an update is out' : offer && `the Ion plugin can be installed in ${offer.name}`;
     button.classList.toggle('news', !!news);
     button.title = button.ariaLabel = news ? `Agents, ${news}` : 'Agents';
     if (!el.open) return;
