@@ -111,14 +111,7 @@ class Agents {
     return plugin.add.map((args) => args.map((x) => (x === '{files}' ? files : x)));
   }
 
-  /** The same for a shell, to follow an install, in the same terminal. */
-  adding(id) {
-    if (!Object.hasOwn(AGENTS, id) || !AGENTS[id].plugin) return '';
-    const quote = (s) => (/^[\w@./:=-]+$/.test(s) ? s : `'${s.replaceAll("'", "'\\''")}'`);
-    return this.steps(id).map((args) => [id, ...args].map(quote).join(' ')).map((c) => `${c} || exit`).join('\n');
-  }
-
-  /** Puts Ion in the agent's own list, for one that was here already. */
+  /** Puts Ion in the agent's own list, when the user installs the agent through Ion or asks for it. */
   async add(id) {
     const plugin = Object.hasOwn(AGENTS, id) && AGENTS[id].plugin;
     const it = this.about[id] ??= {};

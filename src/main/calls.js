@@ -41,7 +41,7 @@ function answerCalls({ win, send, store, agents, apps, terminals, background, re
   on('isdir', ({ dir }) => isDir(dir));
   on('term:start', async (t) => {
     const PATH = t.install && [...await agents.dirs(), process.env.PATH].join(path.delimiter);
-    terminals.start({ ...t, PATH, then: t.install && t.task === 'install' ? agents.adding(t.install) : '' });
+    terminals.start({ ...t, PATH });
     if (!t.install) store.remember(terminals.all.get(t.id).dir);
   });
   on('term:write', ({ id, data }) => terminals.write(id, data));

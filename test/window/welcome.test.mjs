@@ -15,9 +15,12 @@ test('getting started: install an agent, name a project, begin', async (t) => {
 case "$1" in --version) echo 2.1.9 ;; auth) [ -f ${bin}/signed ] && echo '{"loggedIn": true}' || echo '{"loggedIn": false}' ;; esac
 `, { mode: 0o755 });
   const put = `cp ${bin}/fresh ${bin}/claude`;
+  fs.writeFileSync(path.join(bin, 'other'), `#!/bin/sh
+case "$1" in --version) echo 0.9.1 ;; add) sleep 2; touch ${bin}/added ;; list) [ -f ${bin}/added ] && echo '{"installed":[{"pluginId":"ion@ion","enabled":true,"version":"1"}]}' || echo '{"installed":[]}' ;; esac
+`, { mode: 0o755 });
   fs.writeFileSync(list, JSON.stringify({
     claude: { name: 'Claude Code', install: `echo fetching; sleep 1; ${put}; echo done`, login: ['auth', 'status'], signin: `echo opening browser; sleep 1; touch ${bin}/signed` },
-    codex: { name: 'Codex', install: 'echo no network; exit 7' },
+    codex: { name: 'Codex', install: `[ -f ${bin}/online ] || { echo no network; exit 7; }; cp ${bin}/other ${bin}/codex`, plugin: { id: 'ion@ion', version: '1', files: 'codex', list: ['list'], add: [['add', '{files}']] } },
   }));
   const { app, w, errors, snap, data } = await launch({ env: { ION_AGENTS: list, ION_DIR: '' }, expect: '#welcome .one' });
   t.after(() => app.close());
@@ -32,6 +35,7 @@ case "$1" in --version) echo 2.1.9 ;; auth) [ -f ${bin}/signed ] && echo '{"logg
   await w.locator('.one').filter({ hasText: 'Codex' }).click();
   await w.click('.need .run');
   await until('failure is offered again', () => w.locator('.need .run').filter({ hasText: 'Try again' }).count());
+  assert.equal(await w.locator('.need .term').isVisible(), true, 'and what it said is shown');
   await snap('welcome-failed');
   await w.click('.need .run');
 
@@ -39,12 +43,16 @@ case "$1" in --version) echo 2.1.9 ;; auth) [ -f ${bin}/signed ] && echo '{"logg
   await wait(300); await snap('welcome-install');
   await w.click('.need .run');
   await wait(900); await snap('welcome-installing');
-  assert.equal(await w.locator('.need .term .xterm').isVisible(), true, 'what it says is in sight while it runs');
-  await until('installed', async () => await w.locator('.need .run').textContent({ timeout: 15000 }) === 'Continue', 15000);
-  assert.equal(await w.locator('.need .term').count(), 1, 'what it said stays until it has been read');
-  await snap('welcome-installed');
-  await w.click('.need .run');
-  assert.equal(await w.locator('.need .term').count(), 0);
+  assert.equal(await w.locator('.need .working').innerText(), 'Installing Claude Code');
+  assert.equal(await w.locator('.need .term').isVisible(), false, 'only a spinner');
+  await w.click('.need .details');
+  assert.equal(await w.locator('.need .term').isVisible(), true, 'unless it is asked for');
+  await w.click('.need .details');
+  // Signing in follows by itself, and can be put off.
+  await until('signing in', async () => await w.locator('.need .working').innerText({ timeout: 15000 }) === 'Sign in in your browser', 15000);
+  await snap('welcome-signing-in');
+  await w.click('.need .stop');
+  await until('put off', () => w.locator('.need .run').filter({ hasText: 'Sign in' }).count());
   assert.equal(await w.locator('.where').isVisible(), true);
 
   // The small Ion plays by itself, says what this agent needs to hear, and moves on when a part is pressed.
@@ -67,18 +75,24 @@ case "$1" in --version) echo 2.1.9 ;; auth) [ -f ${bin}/signed ] && echo '{"logg
   assert.equal(await w.locator('.t-parts .on').count(), 1);
   await w.locator('.one').filter({ hasText: 'Claude Code' }).click();
 
-  // Installed is not yet usable: signing in is the next step, and can be put off.
   await until('asked to sign in', async () => await w.locator('.need .run').textContent() === 'Sign in');
   assert.match(await w.locator('.one.on').innerText(), /Not signed in/);
   await snap('welcome-signin');
-  await w.click('.need .run');
-  await w.click('.need .stop');
-  await until('put off', () => w.locator('.need .run').filter({ hasText: 'Sign in' }).count());
   assert.equal(fs.existsSync(path.join(bin, 'signed')), false);
   await w.click('.need .run');
   await until('ready', async () => await w.locator('.need').isHidden() && await w.locator('.where').isVisible(), 12000);
   await snap('welcome-ready');
   assert.match(await w.locator('.one.on').innerText(), /2\.1\.9/);
+
+  // An agent that takes a plugin gets Ion's with it. The project need not wait for that.
+  fs.writeFileSync(path.join(bin, 'online'), '');
+  await w.locator('.one').filter({ hasText: 'Codex' }).click();
+  await w.click('.need .run');
+  await until('adding @Ion', async () => await w.locator('.need .working').innerText({ timeout: 15000 }) === 'Adding @Ion to Codex', 15000);
+  assert.equal(await w.locator('.where').isVisible(), true);
+  await snap('welcome-adding');
+  await until('added', async () => await w.locator('.need .working').count() === 0 && fs.existsSync(path.join(bin, 'added')));
+  await w.locator('.one').filter({ hasText: 'Claude Code' }).click();
 
   // The first project needs no more than Enter. A name cannot lead anywhere else.
   const name = w.locator('.where input');
