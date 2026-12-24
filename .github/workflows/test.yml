@@ -5,12 +5,13 @@ on:
     branches: [main]
 permissions:
   contents: read
-concurrency:
-  group: test-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # Must pass before a change is merged. On Linux, as GitHub is often short of Macs; what needs one is in windows.
   check:
+    # Each job has a queue of its own, so that check never waits for a Mac that windows is waiting for.
+    concurrency:
+      group: check-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -28,6 +29,9 @@ jobs:
   # Drives real windows. It may fail without stopping a merge until it has passed 20 times in a row here;
   # then take out continue-on-error.
   windows:
+    concurrency:
+      group: windows-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: macos-latest
     timeout-minutes: 15
     continue-on-error: true
