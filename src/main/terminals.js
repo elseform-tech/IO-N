@@ -18,6 +18,15 @@ function readFrom(file, start) {
 }
 const shellDir = path.join(__dirname, '../shell');
 
+// Ion may be opened from inside an agent, which marks everything it starts as part of its own session. With those marks
+// Claude in a tile would, for one, keep no history of prompts. What people set themselves, such as CLAUDE_CONFIG_DIR, stays.
+const OUTER = [
+  'CLAUDECODE', 'CLAUDE_PID', 'CLAUDE_EFFORT', 'AI_AGENT',
+  ...['ENTRYPOINT', 'EXECPATH', 'SESSION_ID', 'SESSION_ATTENDED', 'CHILD_SESSION', 'CHILD_NOTES_DIR', 'SSE_PORT', 'MESSAGING_SOCKET', 'MESSAGING_TOKEN', 'STARTER_READS_FOLDER_SETTINGS'].map((k) => `CLAUDE_CODE_${k}`),
+  ...['THREAD_ID', 'SESSION_ID', 'CI', 'SANDBOX', 'SANDBOX_NETWORK_DISABLED'].map((k) => `CODEX_${k}`),
+  'ELECTRON_RUN_AS_NODE', 'INIT_CWD',
+];
+
 /** Whether a prompt asks for an Ion app: /ion, @ion, "ion a clock", or Ion by name together with a request to make something. */
 const wantsApp = (prompt) => /^[/@]ion(:ion)?(\s|$)/i.test(prompt) || /^ion(\s*:|,?\s+(an?|the|my|some)\s)/i.test(prompt)
   || (/\bion\b/i.test(prompt) && /\b(make|build|create|show|give|draw|design|generate|want|need|add|open)\b/i.test(prompt));
@@ -61,7 +70,7 @@ class Terminals {
   start({ id, dir, agent, session, install, task, PATH, key, cols, rows }) {
     const cwd = isDir(dir) ? dir : os.homedir();
     const env = { ...process.env, ...this.env, ION_TILE: id, ION_KEY: key, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'ion' };
-    for (const k of ['CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_SSE_PORT', 'ELECTRON_RUN_AS_NODE', 'INIT_CWD']) delete env[k];
+    for (const k of OUTER) delete env[k];
     // The agent runs first when asked for, then the same tile carries on as a normal shell.
     const known = Object.hasOwn(AGENTS, agent ?? '') ? agent : null;
     const first = opening(known, session);
