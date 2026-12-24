@@ -79,10 +79,16 @@ jobs:
           ION_CERT: ${{ matrix.name == 'mac' && (env.PR_CERT || secrets.ION_CERT) || '' }}
           ION_CERT_PASSWORD: ${{ matrix.name == 'mac' && (env.PR_CERT && 'once' || secrets.ION_CERT_PASSWORD) || '' }}
           VERSION: ${{ needs.plan.outputs.version }}
+          CSC_FOR_PULL_REQUEST: true # or it leaves out signing there, and the trial would be of something else
         run: |
           npx electron-builder --publish never -c.extraMetadata.version="$VERSION" -c.directories.output=out
           # Only to try an update with. It is never published.
           npx electron-builder ${{ matrix.name == 'mac' && '--mac zip --arm64 --x64' || '--linux' }} --publish never -c.extraMetadata.version=99.0.0 -c.directories.output=next
+          for app in out/mac*/Ion.app next/mac*/Ion.app; do
+            [ -d "$app" ] || continue
+            codesign --verify --deep --strict "$app"
+            codesign -d -r- "$app" 2>&1 | grep 'certificate leaf' # an update is taken only from the same signer
+          done
           rm -f out/builder-*.yml next/builder-*.yml
           ls -l out next
       - uses: actions/upload-artifact@v4
