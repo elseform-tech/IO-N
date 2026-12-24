@@ -196,7 +196,7 @@ class Agents {
   report() {
     const all = Object.entries(AGENTS).map(([id, a]) => {
       const { installed, version, latest, updating, failed, signedOut, passed, listed, adding, notAdded } = this.about[id] ?? {};
-      return { id, name: a.name, installed, version, latest, updating, failed, signedOut, adding, notAdded, canAdd: !!installed && listed === false, behind: !!version && !!a.update && newer(latest, version) && passed !== latest };
+      return { id, name: a.name, installed, version, latest, updating, failed, signedOut, adding, notAdded, canAdd: !!installed && listed === false, plugin: a.plugin?.version, behind: !!version && !!a.update && newer(latest, version) && passed !== latest };
     });
     this.onChange(all);
     return all;

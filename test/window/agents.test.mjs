@@ -85,3 +85,54 @@ esac
   await w.locator('#welcome [aria-pressed="true"]').filter({ hasText: 'Codex' }).waitFor();
   assert.deepEqual(errors, []);
 });
+
+test('the icon points out once that @Ion can be added, to who uses that agent', async (t) => {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ionbin-'));
+  const list = path.join(bin, 'agents.json');
+  const offer = (version) => fs.writeFileSync(list, JSON.stringify({
+    claude: { name: 'Claude Code', install: 'true' },
+    codex: { name: 'Codex', install: 'true', plugin: { id: 'ion@ion', version, files: 'codex', list: ['list'], add: [['add']] } },
+  }));
+  for (const name of ['claude', 'codex']) {
+    fs.writeFileSync(path.join(bin, name), `#!/bin/sh
+case "$1" in --version) echo 0.1.0 ;; list) echo '{"installed":[{"pluginId":"ion@ion","version":"1.0.0","enabled":true}]}' ;; *) touch ${bin}/${name}-ran; sleep 30 ;; esac
+`, { mode: 0o755 });
+  }
+  // The tiles' shells must find these pretend agents too, before any real ones.
+  fs.writeFileSync(path.join(bin, '.zshrc'), `PATH="${bin}:$PATH"\n`);
+  const env = { ION_AGENTS: list, ION_DIR: folder('light'), ZDOTDIR: bin, PATH: `${bin}:${process.env.PATH}` };
+  const lit = (w) => w.locator('#agents.news').count();
+  const checked = async (w) => { await w.evaluate(() => window.host.call('agents:check')); await wait(300); };
+  offer('1.1.0');
+  const one = await launch({ env });
+  t.after(() => one.app.close().catch(() => {}));
+  await checked(one.w);
+  await one.w.click('#new-claude');
+  await wait(300);
+  assert.equal(await lit(one.w), 0, 'who only uses Claude is not told about Codex');
+  await one.w.click('#new-codex');
+  await until('lights up', () => lit(one.w));
+  await until('both are pretend', () => ['claude', 'codex'].every((x) => fs.existsSync(path.join(bin, `${x}-ran`))));
+  assert.equal(await one.w.locator('#agents').getAttribute('title'), 'Agents, @Ion can be added to Codex');
+  await one.snap('agents-light');
+  await one.w.click('#agents');
+  await one.w.locator('[aria-label="Add @Ion to Codex"]').waitFor();
+  await one.w.keyboard.press('Escape');
+  await checked(one.w);
+  assert.equal(await lit(one.w), 0, 'seen, so quiet');
+  await wait(1000);
+  await one.app.close();
+
+  // Still quiet the next time, until there is a newer one.
+  for (const [version, expected] of [['1.1.0', 0], ['1.2.0', 1]]) {
+    offer(version);
+    const { app, w, errors } = await launch({ data: one.data, env });
+    t.after(() => app.close().catch(() => {}));
+    await until('codex is back', () => w.evaluate(() => window.host.call('init').then((s) => Object.values(s.terms).some((x) => x.agent === 'codex'))));
+    await checked(w);
+    assert.equal(await lit(w), expected, version);
+    assert.deepEqual(errors, []);
+    await app.close();
+  }
+  assert.deepEqual(one.errors, []);
+});
