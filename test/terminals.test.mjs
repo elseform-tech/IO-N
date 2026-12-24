@@ -22,6 +22,19 @@ function make() {
 }
 const size = { cols: 80, rows: 24 };
 
+test('an agent in a tile is a session of its own, even when Ion was opened from inside another', async (t) => {
+  const marks = ['CLAUDECODE', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_EFFORT', 'CODEX_THREAD_ID', 'CODEX_SANDBOX'];
+  const chosen = ['CLAUDE_CONFIG_DIR', 'CODEX_HOME'];
+  const before = { ...process.env };
+  t.after(() => { for (const k of [...marks, ...chosen]) if (k in before) process.env[k] = before[k]; else delete process.env[k]; });
+  for (const k of [...marks, ...chosen]) process.env[k] = 'outer';
+  const { all, said, text } = make();
+  all.start({ id: 't', dir: fresh(), key: 'k', ...size });
+  all.write('t', `echo "left:${[...marks, ...chosen].map((k) => `$${k}`).join(',')}:"; exit\r`);
+  await until('it ended', () => said.some((m) => m.channel === 'term:exit'));
+  assert.ok(text().includes(`left:${','.repeat(marks.length)}outer,outer:`), text());
+});
+
 test('a shell starts in its folder, hears what is typed, and says when it ends', async () => {
   const { all, said, text } = make();
   const dir = fs.realpathSync(fresh());
