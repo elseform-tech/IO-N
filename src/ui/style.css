@@ -324,7 +324,6 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 #welcome .one.missing svg { stroke-dasharray: 2 3; }
 .need { width: 100%; max-width: 460px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
 .need p, .where > p { margin: 0; color: var(--dim); text-wrap: balance; }
-.need.first p { color: var(--ink); }
 .need .run, .need .stop { height: 34px; padding: 0 18px; border-radius: 8px; background: var(--raised); color: var(--ink); transition: transform .2s var(--settle); }
 .need.first .run { background: var(--light); color: var(--gutter); font-weight: 700; }
 .need .run:hover, .need .stop:hover { transform: scale(1.05); }
