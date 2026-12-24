@@ -1,6 +1,6 @@
 // Getting started, and every new project after: who builds, and what it is called. With no agent here yet, it only helps to
-// install one, with Ion's plugin if it takes one, in plain sight: what it says is shown, and stays until the user
-// moves on. Neither commands nor paths are. How Ion works comes after.
+// install one: a spinner says what is being done, through signing in and adding Ion's plugin, and what the programs
+// themselves say is behind Details. Neither commands nor paths are shown. How Ion works comes after.
 import { Face } from '../brand.mjs';
 import { ICON, hueOf, icon } from '../look.mjs';
 import { TermTile } from '../tiles/terminal.mjs';
@@ -8,6 +8,12 @@ import { Tour } from './tour.mjs';
 
 const { host } = window;
 const h = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+/** What is being done, for as long as it takes. */
+function working(text) {
+  const p = h('p', { className: 'working' }, h('i', { className: 'spin' }), text);
+  p.setAttribute('role', 'status');
+  return p;
+}
 
 export class Welcome {
   /** onDone(dir, agent) opens a project. onLeave is given when there is a project to go back to. */
@@ -59,15 +65,15 @@ export class Welcome {
 
   get agent() { return this.agents.find((a) => a.id === this.chosen); }
 
-  /** The one thing to do next about the chosen agent: { say, act, task }. Nothing is said that the screen already shows. */
+  /** The one thing to do next about the chosen agent: { say, act, task }, or { busy } while it is being done. Nothing is said that the screen already shows. */
   next(a) {
     if (!a.installed) return { act: `Install ${a.name}`, task: 'install' };
-    if (a.updating) return { say: `Updating ${a.name}` };
+    if (a.updating) return { busy: `Updating ${a.name}` };
     if (!a.checked) return {};
     if (a.signedOut) return { act: a.signin && 'Sign in', task: 'signin' };
     if (a.failed) return { say: `The update did not work: ${a.failed}`, act: 'Try again', task: 'update' };
     if (a.behind) return { act: `Update to ${a.latest}`, task: 'update' };
-    if (a.adding) return { say: `Adding @Ion to ${a.name}` };
+    if (a.adding) return { busy: `Adding @Ion to ${a.name}` };
     if (a.canAdd) return { say: a.notAdded ? `Adding @Ion did not work: ${a.notAdded}` : `Ask for apps with @Ion in ${a.name}`, act: a.notAdded ? 'Try again' : 'Add @Ion', task: 'add' };
     return { say: this.about.find((x) => x.id === a.id).note };
   }
@@ -102,10 +108,11 @@ export class Welcome {
     const alone = !this.agents.some((a) => a.installed);
     this.el.classList.toggle('alone', alone);
     this.tour.show(!alone);
-    const { say, act, task } = this.next(this.agent);
+    const { say, busy, act, task } = this.next(this.agent);
     this.gate.className = `need${task === 'update' || !act ? '' : ' first'}`;
-    this.gate.hidden = !say && !act;
+    this.gate.hidden = !say && !busy && !act;
     this.gate.replaceChildren();
+    if (busy) this.gate.append(working(busy));
     if (say) this.gate.append(h('p', { textContent: say }));
     if (act) {
       const run = h('button', { className: 'run', textContent: act, ariaLabel: act.includes(this.agent.name) ? act : `${act}, ${this.agent.name}` });
@@ -144,58 +151,63 @@ export class Welcome {
     this.where.replaceChildren(h('label', { htmlFor: 'project-name', textContent: 'Name your project' }), form, said, h('div', { className: 'row' }, ...known, pick));
   }
 
-  /** Installing and signing in both run in plain sight, in a terminal. */
+  /**
+   * Installs or signs in, in a terminal that stays out of sight until it is asked for or something goes wrong. It is a
+   * real one, as signing in can ask for a code to be pasted.
+   */
   start(id, task) {
-    const screen = h('div', { className: 'term' });
+    this.screen = h('div', { className: 'term away' });
+    const details = h('button', { className: 'details', textContent: 'Details' });
+    details.onclick = () => this.reveal(this.screen.classList.contains('away'));
     const stop = h('button', { className: 'stop', textContent: 'Cancel' });
     stop.onclick = () => { this.finish(); this.load(true); };
     this.gate.className = 'need';
+    this.gate.hidden = false;
     this.where.hidden = true;
-    this.said = h('p', { textContent: task === 'signin' ? 'Your browser opens to sign in' : `Installing ${this.agent.name}` });
-    this.said.setAttribute('role', 'status');
-    this.gate.replaceChildren(screen, this.said, stop);
+    this.said = working(task === 'signin' ? 'Sign in in your browser' : `Installing ${this.agent.name}`);
+    this.gate.replaceChildren(this.said, this.screen, h('div', { className: 'row' }, details, stop));
     this.task = task;
     this.face.mood('working');
-    this.term = new TermTile({ id: `i-${crypto.randomUUID().slice(0, 8)}`, el: screen, dir: this.home, install: id, task, hue: this.hue, onDir() {} });
-    this.term.focus();
+    this.term = new TermTile({ id: `i-${crypto.randomUUID().slice(0, 8)}`, el: this.screen, dir: this.home, install: id, task, hue: this.hue, onDir() {} });
+    stop.focus();
+  }
+
+  reveal(on) {
+    this.screen.classList.toggle('away', !on);
+    this.gate.querySelector('.details').textContent = on ? 'Hide details' : 'Details';
+    if (on) this.term.focus();
   }
 
   finish() { const { term } = this; this.term = null; term?.dispose(); this.face.mood(null); }
 
   write(id, data) { if (this.term?.id === id) this.term.write(data); }
 
+  /** One press on Install does all there is to do: install, sign in, and add Ion's plugin where the agent takes one. */
   async ended(id, code) {
     if (this.term?.id !== id) return;
-    this.face.mood(null);
-    // Installed but without Ion's plugin is still installed: adding that is then the next thing to do.
-    if (code === 0 || this.task === 'install') {
+    if (code === 0) {
       await this.load(true);
       if (this.term?.id !== id) return;
-      if (this.agent.installed) {
+      const { agent, task } = this;
+      if (agent.installed) {
+        this.finish();
+        if (task === 'install' && agent.signedOut && agent.signin) { this.start(agent.id, 'signin'); return; }
         this.face.feel('glad');
-        const on = () => {
-          this.finish();
-          this.draw();
-          (this.agent.signedOut ? this.gate.querySelector('.run') : this.where.querySelector('input'))?.focus();
-        };
-        if (this.task === 'signin') { on(); return; }
-        // What the installer said stays on screen until it has been read.
-        this.offer(`${this.agent.name} is installed`, 'Continue', on);
-        this.gate.classList.add('first');
+        this.draw();
+        this.where.querySelector('input').select();
+        if (agent.canAdd) host.call('agents:add', { id: agent.id }); // it says how that goes, and nothing waits for it
         return;
       }
     }
-    // It did not work: leave what it said on screen, and offer another go.
+    // It did not work: show what it said, and offer another go.
+    this.face.mood(null);
     this.face.feel('worried', 2500);
-    this.offer('That did not work', 'Try again', () => { this.finish(); this.draw(); });
-  }
-
-  /** Once a command has ended: how it went, and the way on in place of Cancel. */
-  offer(said, act, onclick) {
-    this.said.textContent = said;
-    const b = this.gate.querySelector('.stop');
-    Object.assign(b, { className: 'run', textContent: act, onclick });
-    b.focus();
+    this.reveal(true);
+    this.said.replaceChildren('That did not work');
+    this.gate.querySelector('.details').remove();
+    const again = this.gate.querySelector('.stop');
+    Object.assign(again, { className: 'run', textContent: 'Try again', onclick: () => { this.finish(); this.draw(); } });
+    again.focus();
   }
 
   go(dir) {
