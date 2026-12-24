@@ -88,7 +88,7 @@ case "$1" in --version) echo 0.9.1 ;; add) sleep 2; touch ${bin}/added ;; list) 
   fs.writeFileSync(path.join(bin, 'online'), '');
   await w.locator('.one').filter({ hasText: 'Codex' }).click();
   await w.click('.need .run');
-  await until('adding @Ion', async () => await w.locator('.need .working').innerText({ timeout: 15000 }) === 'Adding @Ion to Codex', 15000);
+  await until('installing the plugin', async () => await w.locator('.need .working').innerText({ timeout: 15000 }) === 'Installing Ion plugin in Codex', 15000);
   assert.equal(await w.locator('.where').isVisible(), true);
   await snap('welcome-adding');
   await until('added', async () => await w.locator('.need .working').count() === 0 && fs.existsSync(path.join(bin, 'added')));

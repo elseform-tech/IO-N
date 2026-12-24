@@ -73,8 +73,8 @@ export class Welcome {
     if (a.signedOut) return { act: a.signin && 'Sign in', task: 'signin' };
     if (a.failed) return { say: `The update did not work: ${a.failed}`, act: 'Try again', task: 'update' };
     if (a.behind) return { act: `Update to ${a.latest}`, task: 'update' };
-    if (a.adding) return { busy: `Adding @Ion to ${a.name}` };
-    if (a.canAdd) return { say: a.notAdded ? `Adding @Ion did not work: ${a.notAdded}` : `Ask for apps with @Ion in ${a.name}`, act: a.notAdded ? 'Try again' : 'Add @Ion', task: 'add' };
+    if (a.adding) return { busy: `Installing Ion plugin in ${a.name}` };
+    if (a.canAdd) return { say: a.notAdded ? `Installing the Ion plugin did not work: ${a.notAdded}` : `Ask for apps with @Ion in ${a.name}`, act: a.notAdded ? 'Try again' : 'Install Ion plugin', task: 'add' };
     return { say: this.about.find((x) => x.id === a.id).note };
   }
 

@@ -28,7 +28,7 @@ things in Ion**. Where an agent cannot do something itself, Ion makes up the dif
 
 ## Rules
 
-- **Never change the user's own configuration.** Everything is passed for one session, by flag or variable. An agent started outside Ion must behave as if Ion were not there. The one exception is a plugin, added when the user presses Install, Sign in or Add @Ion.
+- **Never change the user's own configuration.** Everything is passed for one session, by flag or variable. An agent started outside Ion must behave as if Ion were not there. The one exception is a plugin, added when the user presses Install, Sign in or Install Ion plugin.
 - **Look native.** Use the agent's own lists and commands. Draw nothing over its screen.
 - **Never switch off an agent's safety checks.** For example, `--dangerously-bypass-hook-trust` would also trust the hooks of any project that is opened. Let the agent ask, and explain it in `note`.
 - **Approve only Ion's own tools.** They open sandboxed apps. The commands an app wants to run and the sites it wants to reach are approved in Ion, by the user, and again when an agent rather than the user reopens the app. API keys are typed into Ion, never into the agent.
