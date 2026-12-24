@@ -17,8 +17,8 @@
     "speed": "npm run prestart && node scripts/speed.mjs",
     "test:mutation": "stryker run",
     "test:app": "npm run prestart && node --test --test-concurrency=8 --test-timeout=58000 test/window/*.test.mjs",
-    "pack": "npm run prestart && electron-builder --dir",
-    "dist": "npm run prestart && electron-builder"
+    "pack": "npm run prestart && electron-builder --dir --publish never",
+    "dist": "npm run prestart && electron-builder --publish never"
   },
   "build": {
     "appId": "dev.ion.workspace",
@@ -32,16 +32,64 @@
       "package.json"
     ],
     "mac": {
-      "target": "dmg",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
       "identity": "-",
       "hardenedRuntime": false,
       "category": "public.app-category.developer-tools",
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "sign": "./scripts/sign.mjs"
     },
     "linux": {
-      "target": "AppImage",
+      "target": [
+        "AppImage",
+        "deb"
+      ],
       "category": "Development",
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "synopsis": "A tiling workspace for coding agents",
+      "maintainer": "elseform-tech <elseform-tech@users.noreply.github.com>"
+    },
+    "artifactName": "Ion-${version}-${os}-${arch}.${ext}",
+    "publish": {
+      "provider": "github",
+      "owner": "elseform-tech",
+      "repo": "IO-N"
+    },
+    "toolsets": {
+      "appimage": "1.0.3"
+    },
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0",
+        "libgbm1",
+        "libasound2t64 | libasound2",
+        "ca-certificates",
+        "curl",
+        "git"
+      ]
     }
   },
   "dependencies": {
@@ -51,6 +99,7 @@
     "@xterm/addon-web-links": "^0.12.0",
     "@xterm/addon-webgl": "^0.19.0",
     "@xterm/xterm": "^6.0.0",
+    "electron-updater": "^6.8.11",
     "node-pty": "^1.1.0",
     "zod": "^4.6.7"
   },
@@ -62,5 +111,10 @@
     "eslint": "^10.17.0",
     "fast-check": "^5.0.1",
     "playwright-core": "^1.66.1"
+  },
+  "homepage": "https://github.com/elseform-tech/IO-N",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/elseform-tech/IO-N.git"
   }
 }

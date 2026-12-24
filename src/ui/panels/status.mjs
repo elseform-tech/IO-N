@@ -1,4 +1,4 @@
-// How the coding agents are: version, whether a newer one is out, and what they are doing now.
+// Ion's version, and how the coding agents are: version, whether a newer one is out, and what they are doing now.
 import { ICON, icon } from '../look.mjs';
 
 const h = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -11,7 +11,7 @@ function standing(a, checking) {
   return checking ? '' : 'Could not check for updates';
 }
 
-export function createStatus(el, button, { check, update, add, setup, tiles, onClose }) {
+export function createStatus(el, button, { check, update, add, setup, tiles, ion, onClose }) {
   let all = [];
   let checking = false;
   const wasRunning = new Set(); // agents updated while some of their tiles were running
@@ -64,12 +64,13 @@ export function createStatus(el, button, { check, update, add, setup, tiles, onC
     button.title = button.ariaLabel = news ? `Agents, ${news}` : 'Agents';
     if (!el.open) return;
     const at = document.activeElement?.ariaLabel;
-    el.replaceChildren(...all.map(row));
+    el.replaceChildren(ion.row(), ...all.map(row));
     ([...el.querySelectorAll('.act')].find((b) => b.ariaLabel === at) ?? el).focus();
   }
 
   async function look() {
     checking = true;
+    ion.check();
     draw();
     try { all = await check(); } finally { checking = false; draw(); }
   }

@@ -34,7 +34,7 @@ function buildMenu({ names, send, openFolder, showLog }) {
       act('Larger Text', mac ? 'Cmd+=' : 'Ctrl+=', 'larger'), act('Smaller Text', mac ? 'Cmd+-' : 'Ctrl+-', 'smaller'),
     ] },
     { label: 'Window', submenu: [{ role: 'minimize', accelerator: mac ? 'Cmd+M' : '' }, { role: 'togglefullscreen' }, ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' }])] },
-    { role: 'help', submenu: [{ label: 'Show Log', click: showLog }] },
+    { role: 'help', submenu: [act('Check for Updates', '', 'agents'), ...(mac ? [] : [{ role: 'about' }]), { label: 'Show Log', click: showLog }] },
   ]);
 }
 

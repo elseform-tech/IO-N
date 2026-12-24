@@ -5,6 +5,9 @@
 # It goes to the screen itself, so that `claude -p ... > file` keeps a clean file.
 _ion_ran() { { printf '\e]7777;%s;%s\a' "$_ion_key" "$1" > /dev/tty; } 2>/dev/null; }
 
+# Installers put agents in ~/.local/bin, which a new computer does not look in. Last, so nothing of the user's is hidden.
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) PATH="$PATH:$HOME/.local/bin" ;; esac
+
 claude() {
   local r
   case "$1" in

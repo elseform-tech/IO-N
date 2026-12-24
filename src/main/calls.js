@@ -9,7 +9,7 @@ const { isDir } = require('./terminals.js');
 const mac = process.platform === 'darwin';
 
 /** win: returns the window, which opens later. asked: the folder Ion was started for, if any. */
-function answerCalls({ win, send, store, agents, apps, terminals, background, refreshMenu, pickFolder, asked }) {
+function answerCalls({ win, send, store, agents, apps, terminals, updates, background, refreshMenu, pickFolder, asked }) {
   const { state, save } = store;
   // Only Ion's own page is answered, never a frame inside it.
   function on(channel, fn) {
@@ -34,6 +34,9 @@ function answerCalls({ win, send, store, agents, apps, terminals, background, re
   on('agents:check', () => agents.check());
   on('agents:add', ({ id }) => agents.add(id));
   on('agents:update', ({ id }) => agents.update(id));
+  on('ion', ({ check } = {}) => (check ? updates.check() : updates.state));
+  on('ion:relaunch', () => { if (updates.state.phase === 'ready') { updates.wanted = true; app.quit(); } });
+  on('ion:move', () => app.moveToApplicationsFolder());
   on('agent', ({ id }) => { state.agent = id === 'shell' || Object.hasOwn(AGENTS, id) ? id : state.agent; save(); });
   on('folder', pickFolder);
   on('named', async ({ name }) => { try { return await openNamed(name, await agents.env); } catch (e) { return { error: e.message }; } });
