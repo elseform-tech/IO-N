@@ -10,7 +10,7 @@ const rules = {
 };
 
 export default [
-  { ignores: ['node_modules/', 'release/', 'dist/', 'coverage/', 'reports/', '.cache/', '.remember/', '.stryker-tmp/'] },
+  { ignores: ['node_modules/', 'release/', 'dist/', 'coverage/', 'reports/', '.cache/', '.remember/', '.stryker-tmp/', 'site/'] },
   { files: ['src/main/**/*.js'], languageOptions: { sourceType: 'commonjs', globals: known(node, ['__dirname']) }, rules },
   { files: ['src/agent/**/*.mjs', 'scripts/**/*.mjs', '*.mjs'], languageOptions: { globals: known(node) }, rules },
   { files: ['src/ui/**/*.mjs'], languageOptions: { globals: known(browser) }, rules },
