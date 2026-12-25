@@ -33,8 +33,8 @@ for (const { tokens: n, firstFile, secondFile } of duplicates) {
   for (const [here, there] of [[firstFile, secondFile], [secondFile, firstFile]]) {
     const all = copies[inRoot(here.name)] ??= [];
     const from = `${inRoot(there.name)}:${there.start}`;
-    const same = all.find((c) => c.line === here.start); // copied to more than one place
-    if (!same) all.push({ n, line: here.start, from });
+    const same = all.find((c) => c.at === here.startLoc.position); // copied to more than one place
+    if (!same) all.push({ n, at: here.startLoc.position, line: here.start, from });
     else if (n > same.n) Object.assign(same, { n, from });
   }
 }
