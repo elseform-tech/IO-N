@@ -27,6 +27,11 @@ test('a newer version is fetched by itself, says how far it is, and then waits',
   assert.equal(it.state.phase, 'ready');
 });
 
+test('every copy of Ion sends the same id, so that none can be told apart', () => {
+  const ids = [make(), make()].map(({ updater }) => updater.requestHeaders['x-user-staging-id']);
+  assert.deepEqual(ids, ['00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000000']);
+});
+
 test('nothing newer, and not asking again at once', async () => {
   const { it, updater } = make({ found: (u) => u.emit('update-not-available', {}) });
   await it.check();
