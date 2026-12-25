@@ -29,7 +29,7 @@ To leave your own projects and apps alone, give Ion another data folder:
 
     npm test           # quick, no window
     npm run lint       # mistakes, not taste
-    npm run health     # long files and tangled functions
+    npm run health     # long files, tangled functions and copied code
     npm run coverage   # the quick tests, and that they reach as much as before
     npm run test:app   # drives real windows, about a minute, needs a display
 
@@ -47,7 +47,8 @@ GitHub runs all but the last of these for every pull request, and they must pass
 cannot stop a merge until they have proved steady. Every night it also runs mutation tests, longer fuzzing, and a
 measure of startup time and memory.
 
-- **Health.** A function may have 15 ways through it and a file 450 lines. What was over that when the check began is
+- **Health.** A function may have 15 ways through it and a file 450 lines, and no 50 tokens in a row (names, signs and
+  words) may be a copy of code elsewhere in `src`, even with its variables renamed. What was over that when each check began is
   listed in `health.json`, and may shrink but not grow. After making something simpler, or testing more, run
   `npm run health -- --update` or `npm run coverage -- --update` to keep the gain.
 - **Coverage** counts only files the quick tests load. It lists the rest, which only the window tests reach.
