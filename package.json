@@ -2,7 +2,7 @@
   "name": "ion-workspace",
   "productName": "Ion",
   "desktopName": "ion-workspace.desktop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "license": "MIT",
   "description": "A quiet tiling workspace for Claude Code and the small apps it makes",
