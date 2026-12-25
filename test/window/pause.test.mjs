@@ -47,6 +47,7 @@ test('the waiting tile outlives Escape', async (t) => {
   await until('landed', async () => !(await waiting()));
   assert.equal(await w.locator('.tile').count(), 2);
   await say('Stop');
+  await w.keyboard.press('Control+c'); // a slow computer may still be counting, and its screen must fall still below
 
   // Once it has landed, ordinary prompts make no room. A screen that falls still also counts as stopped.
   await say('UserPromptSubmit', { prompt: 'thanks' });
