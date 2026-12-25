@@ -15,6 +15,7 @@
     "lint": "eslint .",
     "health": "node scripts/health.mjs",
     "coverage": "node scripts/coverage.mjs",
+    "site": "node scripts/site.mjs --serve",
     "speed": "npm run prestart && node scripts/speed.mjs",
     "test:mutation": "stryker run",
     "test:app": "npm run prestart && node --test --test-concurrency=8 --test-timeout=58000 test/window/*.test.mjs",

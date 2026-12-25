@@ -2,6 +2,8 @@
 
 A quiet tiling workspace for coding agents. Type `/ion` and what you want to see; the agent builds it as a small live app beside the terminal.
 
+The [website](https://elseform-tech.github.io/IO-N/) shows what it can do. It is in `site/`; `npm run site` shows it on your computer.
+
 ## Install
 
 On macOS or Linux, in a terminal:

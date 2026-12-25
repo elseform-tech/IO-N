@@ -1,0 +1,303 @@
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--surface)}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair;outline:none}
+#c:focus-visible{outline:1px solid var(--dim);outline-offset:-3px}
+#s{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style>
+<canvas id="c" tabindex="0" role="application" aria-label="Invaders around a planet. Left and right arrows orbit, space fires, P pauses, M mutes."></canvas>
+<div id="s" role="status"></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),g=cv.getContext('2d',{willReadFrequently:true}),live=document.getElementById('s');
+const TAU=Math.PI*2,N=96,CORE=10,K=2800,V0=94,MAXH=31;
+const still=matchMedia('(prefers-reduced-motion: reduce)');
+let W=0,H=0,S=1,D=1,C={};
+const probe=document.createElement('i');probe.style.display='none';document.body.append(probe);
+function colours(){for(const k of['ink','dim','faint','surface','light','ember','leaf']){probe.style.color=`var(--${k})`;C[k]=getComputedStyle(probe).color}}
+function size(){D=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;S=Math.max(.5,Math.min(W,H)/200);colours()}
+addEventListener('resize',size);size();setInterval(colours,2000);
+
+/* sprites */
+function sprite(rows,w){const p=new Path2D(),px=[],n=rows.length,u=8.6/8;
+  rows.forEach((v,y)=>{for(let x=0;x<w;x++)if(v>>(w-1-x)&1){const X=(x-w/2)*u,Y=(y-n/2)*u;p.rect(X,Y,u*1.03,u*1.03);px.push([X,Y])}});return{p,px}}
+const SP=[
+ [[0x3c,0x7e,0xff,0x99,0xff,0x5a,0xa5,0x24],[0x3c,0x7e,0xff,0x99,0xff,0xa5,0x5a,0x42]],
+ [[0x42,0xa5,0xbd,0xdb,0xff,0x3c,0x66,0xc3],[0x42,0x24,0x3c,0xdb,0xff,0xbd,0xa5,0x42]],
+ [[0x81,0xc3,0x7e,0xdb,0xff,0x7e,0x24,0x42],[0x00,0xc3,0xff,0xdb,0xff,0x3c,0x42,0x81]],
+ [[0x7e,0xff,0xff,0xdb,0xff,0xe7,0xff,0xa5],[0x7e,0xff,0xff,0xdb,0xff,0xe7,0xff,0x5a]]
+].map(f=>f.map(r=>sprite(r,8)));
+const UFO=sprite([0x0f0,0x3fc,0x7fe,0xdb6,0xfff,0x39c],12);
+
+/* sound */
+let ac=null,mute=false;
+function wake(){try{ac=ac||new AudioContext();if(ac.state==='suspended')ac.resume()}catch(e){}}
+function tone(f,d,type='square',v=.04,to=f){if(!ac||mute)return;const t=ac.currentTime,o=ac.createOscillator(),a=ac.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,to),t+d);
+  a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(a).connect(ac.destination);o.start(t);o.stop(t+d)}
+
+/* helpers: angle 0 is up, clockwise */
+const wrap=d=>{d%=TAU;return d>Math.PI?d-TAU:d<-Math.PI?d+TAU:d};
+const X=(a,r)=>Math.sin(a)*r,Y=(a,r)=>-Math.cos(a)*r,ang=(x,y)=>Math.atan2(x,-y);
+const hash=n=>{let x=Math.imul(n^0x9e3779b9,0x85ebca6b);x^=x>>>13;x=Math.imul(x,0xc2b2ae35);return((x^x>>>16)>>>0)/4294967296};
+let land=new Float32Array(N).fill(24);
+function ground(a){let i=((a/TAU%1)+1)%1*N,j=Math.floor(i),f=i-j;return land[j%N]*(1-f)+land[(j+1)%N]*f}
+function dig(a,depth,w){const c=((a/TAU%1)+1)%1*N,m=Math.round(c);
+  for(let i=-w;i<=w;i++){const d=Math.abs(m+i-c)/(w+.5);if(d<1){const j=((m+i)%N+N)%N;land[j]=Math.min(MAXH,land[j]-depth*(1-d*d))}}}
+
+/* state */
+let state='idle',paused=false,wave=1,score=0,best=0,waveScore=0,T=0,clock=0,shake=0,stop=0;
+let aliens=[],rings=[],cols=14,total=1,dir=1,steps=0,stepAt=0,frame=0,note=0;
+let shots=[],bombs=[],bits=[],ufo=null,echoes=[],rec=null,hist=[],ri=0,wait=0,gather=0;
+const ship={a:0,v:0,r:24,cool:0,charge:0,inv:0,kick:0};
+const key={l:0,r:0,f:0};let aim=null,press=false;
+
+function build(){
+  const rows=Math.min(5,3+(wave>3)+(wave>6));cols=Math.min(20,11+wave);aliens=[];
+  for(let k=0;k<rows;k++)for(let c=0;c<cols;c++){
+    const husk=wave>2&&k===rows-1&&(c+wave)%3===0;
+    aliens.push({k,c,type:husk?3:k%3,full:husk?2:1,hp:0,dive:0,r:0,a:0,rr:0,ra:0})}
+  total=aliens.length}
+function place(e){if(!e.dive){e.r=rings[e.k].r;e.a=e.c/cols*TAU+rings[e.k].off}}
+function begin(fresh){
+  if(fresh){build();echoes=[];waveScore=score}
+  score=waveScore;
+  const rows=aliens[aliens.length-1].k+1;
+  rings=Array.from({length:rows},(_,k)=>({r:91-k*9.5,off:k%2*Math.PI/cols}));
+  for(const e of aliens){e.hp=e.full;e.dive=0;place(e);if(fresh){e.rr=e.r+(still.matches?0:75+e.k*14);e.ra=e.a+(still.matches?0:(e.k%2?-.9:.9))}}
+  dir=1;steps=0;stepAt=60;T=0;shots=[];bombs=[];bits=[];ufo=null;hist=[];rec={a:[],f:[]};
+  for(const e of echoes)e.i=0;
+  ship.v=0;ship.cool=0;ship.charge=0;ship.inv=80;state='play'}
+function reset(){land.fill(24);score=0;wave=1;ship.a=0;begin(true);live.textContent='Wave 1'}
+
+function burst(e,sp,own,fast=1){
+  if(still.matches){if(own)dig(e.a,-.5,3);return}
+  const ca=Math.cos(e.a),sa=Math.sin(e.a),x=X(e.a,e.r),y=Y(e.a,e.r);
+  for(const[px,py]of sp.px){if(bits.length>900)break;
+    const dx=px*ca-py*sa,dy=px*sa+py*ca,k=(2+Math.random()*4)*fast;
+    bits.push({x:x+dx,y:y+dy,vx:dx*k+(Math.random()-.5)*12,vy:dy*k+(Math.random()-.5)*12,own,life:420})}}
+function spray(a,r,n,col){if(still.matches)return;
+  for(let i=0;i<n;i++){const b=a+(Math.random()-.5)*1.4,v=15+Math.random()*45;
+    bits.push({x:X(a,r),y:Y(a,r),vx:X(b,v),vy:Y(b,v),own:false,life:50+Math.random()*30,col})}}
+
+function shoot(f,mine){shots.push({x:X(f.a,f.r),y:Y(f.a,f.r),
+  vx:X(f.a,f.vr)+Math.cos(f.a)*f.vt,vy:Y(f.a,f.vr)+Math.sin(f.a)*f.vt,p:f.p,mine,age:0,t:[],hit:new Set()})}
+const drift=()=>ship.v*ship.r*.55;
+function fire(){
+  const f={t:T,a:ship.a,r:ship.r+4,vr:V0,vt:drift(),p:ship.charge};
+  rec.f.push(f);shoot(f,true);ship.cool=17;ship.kick=1;
+  tone(ship.charge?420:760,.13,'square',.03,ship.charge?90:180);ship.charge=0}
+
+function snap(){hist.push({e:aliens.flatMap(e=>[e.r,e.a,e.hp]),s:shots.map(s=>[s.x,s.y,s.p,s.mine]),b:bombs.map(b=>[b.a,b.r]),a:ship.a,u:ufo&&{...ufo}})}
+function die(){
+  if(ship.inv>0||state!=='play')return;
+  dig(ship.a,3.5,3);spray(ship.a,ship.r+2,40,'light');shake=1;tone(300,.5,'sawtooth',.07,30);
+  if(rec.a.length>50){echoes.push(rec);if(echoes.length>7)echoes.shift()}
+  snap();state='dying';wait=26}
+function over(){state='over';wait=0;shake=1.6;best=Math.max(best,score);tone(160,1.4,'sawtooth',.09,22);
+  for(let i=0;i<24;i++)spray(i/24*TAU,16,5,i%3?'dim':'ember');live.textContent='Planet lost. Score '+score}
+
+function step(){
+  frame^=1;tone([73,65,58,55][note++&3],.09,'square',.045);
+  if(++steps>7){steps=0;dir=-dir;for(const r of rings)r.r-=4}
+  else rings.forEach((r,k)=>r.off+=dir*(k%2?-1:1)*.055);
+  aliens.forEach(place)}
+function kill(e,s){
+  e.hp--;
+  if(e.hp>0){tone(190,.06,'triangle',.08);spray(e.a,e.r,5,'ink');return}
+  const falling=s.x*s.vx+s.y*s.vy<0;
+  score+=[30,20,10,40][e.type]*(falling?2:1);
+  burst(e,SP[e.type][frame],s.mine,falling?1.7:1);shake=Math.max(shake,falling?.5:.22);stop=falling?4:2;
+  tone(falling?620:340,.16,'square',.045,falling?1200:70)}
+
+function tick(){
+  if(state!=='play')return;
+  /* ship */
+  let want=0;
+  if(key.l||key.r)want=(key.r-key.l)*2.7;
+  else if(aim!==null)want=Math.max(-3,Math.min(3,wrap(aim-ship.a)*11));
+  ship.v+=(want-ship.v)*.25;ship.a=wrap(ship.a+ship.v/60);ship.r=ground(ship.a);
+  if(ship.cool>0)ship.cool--;if(ship.inv>0)ship.inv--;
+  if((key.f||press)&&!ship.cool)fire();
+  rec.a.push(ship.a);
+  for(const e of echoes)while(e.i<e.f.length&&e.f[e.i].t<=T)shoot(e.f[e.i++],false);
+
+  /* invaders */
+  const alive=aliens.filter(e=>e.hp>0);
+  if(--stepAt<=0){step();stepAt=Math.max(7,(46-wave*2)*(.22+.78*alive.length/total))}
+  if(T>90&&hash(T*31+wave*977)<.011+Math.min(.02,wave*.0025)){
+    const c=Math.floor(hash(T*17+wave)*cols);let low=null;
+    for(const e of alive)if(e.c===c&&(!low||e.r<low.r))low=e;
+    if(low)bombs.push({a:low.a,r:low.r-4})}
+  if(wave>1&&T>200&&T%Math.max(140,420-wave*30)===0&&alive.length){
+    const e=alive[Math.floor(hash(T+wave*7)*alive.length)];if(!e.dive){e.dive=1;tone(900,.7,'triangle',.04,200)}}
+  if(T%1100===500)ufo={a:hash(wave*5+T)*TAU,r:97,d:hash(T+wave)<.5?-1:1,n:0};
+  if(ufo){ufo.a+=ufo.d*.0075;if(T%14===0)tone(T%28?520:640,.1,'sine',.018);if(++ufo.n>520)ufo=null}
+  for(const e of alive){
+    if(e.dive){e.dive++;e.r-=(15+wave*1.5)/60;e.a+=Math.max(-.007,Math.min(.007,wrap(ship.a-e.a)*.02))+Math.sin(e.dive*.07)*.009}
+    const gr=ground(e.a);
+    if(e.r<gr+3.5){
+      e.hp=0;dig(e.a,6,4);burst(e,SP[e.type][0],false,1.5);shake=.8;tone(110,.35,'sawtooth',.07,28);
+      if(Math.abs(wrap(e.a-ship.a))*gr<8)die()}
+    else if(Math.hypot(X(e.a,e.r)-X(ship.a,ship.r+2),Y(e.a,e.r)-Y(ship.a,ship.r+2))<5.5)die()}
+
+  /* bombs */
+  const bv=(25+Math.min(16,wave*2))/60;
+  bombs=bombs.filter(b=>{b.r-=bv;const gr=ground(b.a);
+    if(Math.abs(wrap(b.a-ship.a))*b.r<2.9&&b.r<ship.r+4.5&&ship.inv<=0){die();return false}
+    if(b.r<gr){dig(b.a,1.7,2);spray(b.a,gr,6,'ember');tone(90,.08,'triangle',.06,40);return false}return true});
+
+  /* shots: everything that goes up comes back round */
+  shots=shots.filter(s=>{
+    for(let q=0;q<2;q++){const r2=Math.max(60,s.x*s.x+s.y*s.y),k=K/r2/120;s.vx-=s.x*k;s.vy-=s.y*k;s.x+=s.vx/120;s.y+=s.vy/120}
+    s.age++;s.t.push(s.x,s.y);if(s.t.length>44)s.t.splice(0,2);
+    const r=Math.hypot(s.x,s.y),a=ang(s.x,s.y),down=s.x*s.vx+s.y*s.vy<0,R=4.9+s.p*.8;
+    for(const e of aliens)if(e.hp>0&&!s.hit.has(e)&&Math.hypot(X(e.a,e.r)-s.x,Y(e.a,e.r)-s.y)<R){
+      s.hit.add(e);kill(e,s);if(s.p--<=0)return false}
+    if(ufo&&Math.hypot(X(ufo.a,ufo.r)-s.x,Y(ufo.a,ufo.r)-s.y)<R+2){
+      score+=150;for(let i=0;i<3;i++)burst(ufo,UFO,true,1+i*.7);if(still.matches)dig(ufo.a,-2,5);
+      shake=.7;stop=6;tone(300,.6,'square',.05,1500);ufo=null;return false}
+    for(const b of bombs)if(Math.hypot(X(b.a,b.r)-s.x,Y(b.a,b.r)-s.y)<3+s.p){b.r=-1;b.a=a;spray(a,r,8,'ember');bombs.splice(bombs.indexOf(b),1);return false}
+    if(down&&s.age>20){
+      if(Math.hypot(s.x-X(ship.a,ship.r+2),s.y-Y(ship.a,ship.r+2))<5.5){
+        ship.charge=Math.min(3,ship.charge+1);tone(440+ship.charge*180,.14,'triangle',.08,880+ship.charge*220);spray(ship.a,ship.r+4,6,'light');return false}
+      if(!s.mine)for(const e of echoes)if(T<e.a.length&&Math.abs(wrap(e.a[T]-a))*r<4&&r<ground(a)+4)return false}
+    if(r<ground(a)&&s.age>4){dig(a,.75+s.p*.5,1);spray(a,r,4,'dim');return false}
+    return s.age<1500});
+
+  /* the ground slowly slumps back into its craters */
+  if(T%4===0){const o=land.slice();for(let i=0;i<N;i++)land[i]+=(o[(i+1)%N]+o[(i+N-1)%N]-2*o[i])*.006}
+  if(T%3===0)snap();
+  T++;
+  if(state==='play'&&!aliens.some(e=>e.hp>0)){state='clear';wait=still.matches?40:100;gather=0;
+    [392,523,659,784].forEach((f,i)=>setTimeout(()=>tone(f,.22,'triangle',.07),i*90))}
+  if(land.some(h=>h<=CORE+.4))over()}
+
+function always(){
+  clock++;
+  bits=bits.filter(b=>{
+    const r2=Math.max(80,b.x*b.x+b.y*b.y),k=(state==='over'?0:K*.75)/r2/60;
+    b.vx=(b.vx-b.x*k)*.994;b.vy=(b.vy-b.y*k)*.994;b.x+=b.vx/60;b.y+=b.vy/60;
+    if(state!=='over'){const a=ang(b.x,b.y);if(Math.hypot(b.x,b.y)<ground(a)){if(b.own)dig(a,-.13,1);return false}}
+    return--b.life>0});
+  shake*=.88;ship.kick*=.8;
+  for(const e of aliens){const k=state==='rewind'?1:T<60?.09:.38;e.rr+=(e.r-e.rr)*k;e.ra+=wrap(e.a-e.ra)*k}
+  if(state==='dying'&&--wait<=0){
+    if(land.some(h=>h<=CORE+.4)){over();return}
+    ri=hist.length-1;state='rewind';tone(90,.95,'sawtooth',.045,1300)}
+  else if(state==='rewind'){
+    ri-=still.matches?1e9:Math.max(1,hist.length/60);
+    const h=hist[Math.max(0,Math.floor(ri))];
+    aliens.forEach((e,i)=>{e.r=h.e[i*3];e.a=h.e[i*3+1];e.hp=h.e[i*3+2]});
+    shots=h.s.map(([x,y,p,mine])=>({x,y,p,mine,t:[]}));bombs=h.b.map(([a,r])=>({a,r}));
+    ship.a=h.a;ship.r=ground(h.a);ufo=h.u;T=Math.max(0,Math.floor(ri))*3;
+    if(ri<=0)begin(false)}
+  else if(state==='clear'){gather=Math.min(1,gather+.025);
+    if(--wait<=0){for(let i=0;i<N;i++)land[i]=Math.min(MAXH,land[i]+1);wave++;begin(true);live.textContent='Wave '+wave+', score '+score}}
+  else if(state==='over')wait++}
+
+/* drawing */
+function drawShip(a,r,charge){
+  g.save();g.translate(X(a,r),Y(a,r));g.rotate(a);g.beginPath();
+  const k=ship.kick*(charge>=0?1:0);charge=Math.max(0,charge);
+  g.moveTo(-4.2,.8);g.lineTo(-3.4,-1.8);g.lineTo(-1,-2.6);
+  g.lineTo(-.8-charge*.35,-5.2-charge*1.3+k*1.6);g.lineTo(.8+charge*.35,-5.2-charge*1.3+k*1.6);
+  g.lineTo(1,-2.6);g.lineTo(3.4,-1.8);g.lineTo(4.2,.8);g.closePath()}
+function contour(k,push=0){g.beginPath();for(let i=0;i<=N;i++){const a=i/N*TAU,r=CORE+(land[i%N]-CORE)*k+push;i?g.lineTo(X(a,r),Y(a,r)):g.moveTo(X(a,r),Y(a,r))}}
+function planet(){
+  g.fillStyle=C.faint;g.strokeStyle=C.dim;
+  if(state==='over'){
+    const d=still.matches?14:60*(1-Math.exp(-wait/70));
+    for(let j=0;j<12;j++){const m=(j+.5)/12*TAU,q=d*(.6+hash(j)*.8);
+      g.save();g.translate(X(m,q),Y(m,q));g.rotate((hash(j+40)-.5)*d*.03);g.globalAlpha=.75;g.beginPath();
+      for(let i=0;i<=8;i++){const a=(j+i/8)/12*TAU,r=Math.max(CORE+1,land[(j*8+i)%N]);i?g.lineTo(X(a,r),Y(a,r)):g.moveTo(X(a,r),Y(a,r))}
+      for(let i=8;i>=0;i--){const a=(j+i/8)/12*TAU;g.lineTo(X(a,CORE),Y(a,CORE))}
+      g.fill();g.restore()}
+    return}
+  contour(1);g.globalAlpha=.55;g.fill();g.globalAlpha=.9;g.lineWidth=.45;g.stroke();
+  g.globalAlpha=.35;g.lineWidth=.25;for(const k of[.36,.7]){contour(k);g.stroke()}
+  g.globalAlpha=1;g.fillStyle=C.surface;g.beginPath();g.arc(0,0,CORE,0,TAU);g.fill();
+  g.lineWidth=.5;g.strokeStyle=C.dim;
+  for(let i=0;i<Math.min(wave,30);i++){const a=i/Math.max(12,Math.min(wave,30))*TAU;g.beginPath();g.moveTo(X(a,CORE-.2),Y(a,CORE-.2));g.lineTo(X(a,CORE-1.7),Y(a,CORE-1.7));g.stroke()}
+  /* thin crust shows the core burning through */
+  g.strokeStyle=C.ember;g.lineWidth=1.1;
+  for(let i=0;i<N;i++){const t=1-(land[i]-CORE)/6;if(t>0){g.globalAlpha=Math.min(1,t*1.3);g.beginPath();g.arc(0,0,CORE,(i-.55)/N*TAU-Math.PI/2,(i+.55)/N*TAU-Math.PI/2);g.stroke()}}
+  g.globalAlpha=1}
+function text(s,y,px,col,bold){g.fillStyle=col;g.textAlign='center';g.textBaseline='middle';
+  g.font=`${bold?700:400} ${px/S}px "Commit Mono",ui-monospace,monospace`;g.fillText(s,0,y)}
+function draw(){
+  g.setTransform(D,0,0,D,0,0);g.globalAlpha=1;g.fillStyle=C.surface;g.fillRect(0,0,W,H);
+  const q=still.matches?0:shake*2.2;
+  g.translate(W/2+(Math.random()-.5)*q*S,H/2+(Math.random()-.5)*q*S);g.scale(S,S);g.lineJoin='round';g.lineCap='round';
+  planet();
+  /* debris */
+  for(const b of bits){g.globalAlpha=Math.min(.9,b.life/40);g.fillStyle=C[b.col||'ink'];g.fillRect(b.x-.5,b.y-.5,1,1)}
+  g.globalAlpha=1;
+  /* invaders */
+  for(const e of aliens)if(e.hp>0){g.save();g.translate(X(e.ra,e.rr),Y(e.ra,e.rr));g.rotate(e.ra);
+    if(e.dive)g.rotate(Math.sin(e.dive*.07)*.35);
+    g.globalAlpha=e.type===3&&e.hp===1?.55:.92;g.fillStyle=e.dive?C.ember:C.ink;g.fill(SP[e.type][frame].p);g.restore()}
+  if(ufo){g.save();g.translate(X(ufo.a,ufo.r),Y(ufo.a,ufo.r));g.rotate(ufo.a);g.globalAlpha=Math.min(1,ufo.n/30,(520-ufo.n)/30);g.fillStyle=C.leaf;g.fill(UFO.p);g.restore()}
+  /* bombs */
+  g.strokeStyle=C.ember;g.lineWidth=1.1;
+  for(const b of bombs){g.beginPath();for(let i=0;i<4;i++){const s=(i+Math.floor(b.r/2))%2?.9:-.9,r=b.r+i*1.5,a=b.a+s/Math.max(8,r);i?g.lineTo(X(a,r),Y(a,r)):g.moveTo(X(a,r),Y(a,r))}g.stroke()}
+  /* shots and their arcs */
+  for(const s of shots){const c=s.mine?C.light:C.dim;g.strokeStyle=g.fillStyle=c;g.lineWidth=.55+s.p*.35;
+    const n=s.t.length;for(let i=2;i<n;i+=2){g.globalAlpha=i/n*(s.mine?.55:.35);g.beginPath();g.moveTo(s.t[i-2],s.t[i-1]);g.lineTo(s.t[i],s.t[i+1]);g.stroke()}
+    g.globalAlpha=1;g.beginPath();g.arc(s.x,s.y,1.05+s.p*.55,0,TAU);g.fill()}
+  /* former selves */
+  g.strokeStyle=C.dim;g.lineWidth=.6;
+  if(state!=='over'&&state!=='idle')for(const e of echoes){let a;
+    if(state==='clear')a=e.a[e.a.length-1]+wrap(ship.a-e.a[e.a.length-1])*gather*gather*(3-2*gather);
+    else if(T<e.a.length)a=e.a[T];else continue;
+    drawShip(a,ground(a),-1);g.globalAlpha=.95;g.stroke();g.restore()}
+  /* you */
+  if(state!=='over'&&state!=='dying'){
+    ship.r=ground(ship.a);
+    if(state==='play'||state==='idle'){let x=X(ship.a,ship.r+5),y=Y(ship.a,ship.r+5),vt=drift(),
+      vx=X(ship.a,V0)+Math.cos(ship.a)*vt,vy=Y(ship.a,V0)+Math.sin(ship.a)*vt;g.fillStyle=C.dim;
+      for(let i=1;i<66;i++){const k=K/Math.max(60,x*x+y*y)/60;vx-=x*k;vy-=y*k;x+=vx/60;y+=vy/60;
+        if(i%5===0){g.globalAlpha=.75*(1-i/70);g.beginPath();g.arc(x,y,.42,0,TAU);g.fill()}}}
+    drawShip(ship.a,ship.r,ship.charge);g.globalAlpha=ship.inv>0&&state==='play'?.6:1;g.fillStyle=C.light;g.fill();g.restore()}
+  g.globalAlpha=1;
+  /* the core */
+  if(state==='over'){
+    if(wait>25||still.matches){text(score,0,Math.max(30,S*17),C.ink,true);
+      if(best>score)text(best,Math.max(26/S,15),Math.max(12,S*4.5),C.dim);
+      const w=Math.max(27,(String(score).length*.33)*Math.max(30/S,17)+6);
+      g.strokeStyle=g.fillStyle=C.light;g.lineWidth=1.3;g.beginPath();g.arc(0,0,w,-1.1,TAU-1.75);g.stroke();
+      const a=TAU-1.75,x=Math.cos(a)*w,y=Math.sin(a)*w;g.save();g.translate(x,y);g.rotate(a+Math.PI/2);g.beginPath();g.moveTo(5,0);g.lineTo(-1.5,-3.8);g.lineTo(-1.5,3.8);g.closePath();g.fill();g.restore()}}
+  else if(state==='idle'){g.fillStyle=C.light;g.beginPath();g.moveTo(-2.6,-4);g.lineTo(4.4,0);g.lineTo(-2.6,4);g.closePath();g.fill()}
+  else if(paused){g.fillStyle=C.light;g.fillRect(-3.4,-4,2.4,8);g.fillRect(1,-4,2.4,8)}
+  else text(score,.2,Math.max(10,Math.min(S*6,S*26/String(score).length)),C.ink,true)}
+
+/* input */
+function go(){wake();
+  if(paused){paused=false;return true}
+  if(state==='idle'){reset();return true}
+  if(state==='over'){if(wait>45)reset();return true}
+  return false}
+const map={ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',Space:'f',ArrowUp:'f',KeyW:'f',Enter:'f'};
+addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.code==='KeyM'){mute=!mute;return}
+  if(e.code==='KeyP'||e.code==='Escape'){if(paused)paused=false;else if(state==='play')paused=true;return}
+  const k=map[e.code];if(!k)return;e.preventDefault();
+  if(!e.repeat&&(k==='f'||paused))go();
+  key[k]=1;if(k!=='f')aim=null});
+addEventListener('keyup',e=>{const k=map[e.code];if(k)key[k]=0});
+function point(e){const x=e.clientX-W/2,y=e.clientY-H/2;if(Math.hypot(x,y)>5*S)aim=ang(x,y);if(state==='idle'&&aim!==null)ship.a=aim}
+cv.addEventListener('pointermove',point);
+cv.addEventListener('pointerdown',e=>{cv.focus({preventScroll:true});try{cv.setPointerCapture(e.pointerId)}catch(_){}point(e);if(!go())press=true;e.preventDefault()});
+for(const n of['pointerup','pointercancel'])addEventListener(n,()=>press=false);
+function rest(){key.l=key.r=key.f=0;press=false;if(state==='play')paused=true}
+addEventListener('blur',rest);document.addEventListener('visibilitychange',()=>{if(document.hidden)rest()});
+
+begin(true);for(const e of aliens){e.rr=e.r;e.ra=e.a}state='idle';
+let last=performance.now(),acc=0;
+function loop(now){
+  acc+=Math.min(100,now-last);last=now;
+  while(acc>=1000/60){acc-=1000/60;if(!paused){if(stop>0)stop--;else tick();always()}}
+  draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+})();
+</script>

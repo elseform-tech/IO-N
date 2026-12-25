@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Ion: /ion anything</title>
+<meta name="description" content="Ask Claude Code or Codex for an app. It comes alive right beside your terminal. Free and open source, for macOS and Linux.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="ion/700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="ion/ion.css">
+<link rel="stylesheet" href="site.css">
+<meta property="og:title" content="/ion anything">
+<meta property="og:description" content="Ask Claude Code or Codex for an app. It comes alive right beside your terminal. Free and open source, for macOS and Linux.">
+<script type="module" src="main.mjs"></script>
+<noscript><style>#tour, .app .tile, .say, #app-yours { display: none; } .reel { display: block; } .app { height: auto; padding-block: 28px; } .words { position: static; width: auto; height: auto; clip-path: none; } .words h3 { font-size: clamp(28px, 4vw, 56px); }</style></noscript>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header>
+  <a class="brand" href="#top" aria-label="Ion, back to the top"><span class="dock"><svg class="face" viewBox="0 0 30 30" aria-hidden="true"><path class="n" d="M3 28V14.5a12 12 0 0 1 24 0V28h-7.5v-2.5a4.5 4.5 0 0 0-9 0V28z"/><path d="M9.3 10v7.2"/><circle cx="18.3" cy="13.6" r="3.5"/></svg></span><b>Ion</b></a>
+  <nav aria-label="On this page">
+    <a href="#meet">Watch</a>
+    <a href="#apps">Apps</a>
+    <a href="#why">Why Ion</a>
+  </nav>
+  <a class="get" href="#get">Get Ion</a>
+</header>
+
+<main id="main">
+  <section id="top" data-hue="285">
+    <div class="pitch">
+      <h1 aria-label="/ion anything"><span aria-hidden="true">/ion<br><span id="any">anything</span><i class="caret"></i></span></h1>
+      <p class="lead">Ask Claude Code or Codex for an app. It comes alive right beside your terminal.</p>
+      <p class="act"><a class="get big" href="#get">Get Ion</a><small>Free and open source,<br>for macOS and Linux</small></p>
+    </div>
+    <div class="stand">
+      <p id="speech" role="status">Hi, I’m Ion.</p>
+      <button id="ion" aria-label="Poke Ion"><svg class="face" viewBox="0 0 30 30" aria-hidden="true"><path class="n" d="M3 28V14.5a12 12 0 0 1 24 0V28h-7.5v-2.5a4.5 4.5 0 0 0-9 0V28z"/><path d="M9.3 10v7.2"/><circle cx="18.3" cy="13.6" r="3.5"/></svg></button>
+    </div>
+  </section>
+
+  <section id="meet" data-hue="285">
+    <h2>Watch me work.</h2>
+    <p class="lead">You ask. I make room. Your agent builds it there.</p>
+    <div id="tour"></div>
+  </section>
+
+  <section id="apps">
+    <div class="intro" data-hue="225">
+      <h2>Say it. It’s an app.</h2>
+      <p class="lead">Five real Ion apps, running here with made-up data.</p>
+      <noscript><p class="lead">They need JavaScript to run here.</p></noscript>
+    </div>
+    <div class="reel">
+      <div class="say" aria-hidden="true"><p class="line"></p><p class="cap"></p><div class="rail"></div></div>
+      <div class="tiles">
+      <article class="app" id="app-load" data-app="load" data-glyph="M3 12h18l-3 6H6zM10 12V3l6 3-6 2M2 21.500h20" data-do="Try it">
+        <div class="words"><h3>/ion what is my computer busy with</h3><p>Your machine, live.</p></div>
+        <div class="tile"></div>
+      </article>
+      <article class="app" id="app-quota" data-app="quota" data-glyph="M12 3v5M12 16v5M3 12h5M16 12h5M5.6 5.6l3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6" data-do="Try it">
+        <div class="words"><h3>/ion how much Claude do I have left</h3><p>Your limits, at a glance.</p></div>
+        <div class="tile"></div>
+      </article>
+      <article class="app" id="app-invaders" data-app="invaders" data-glyph="M12 9a6 6 0 1 0 0 12a6 6 0 1 0 0-12M12 9V6M3 7V4h3v3M18 7V4h3v3M10 3h4" data-do="Play">
+        <div class="words"><h3>/ion space invaders, but with sonar</h3><p>For while your agent is busy.</p></div>
+        <div class="tile"></div>
+      </article>
+      <article class="app" id="app-castle" data-app="castle" data-glyph="M3 21V11l4-3 4 3v10M11 21v-6h10v6M3 21h18M16 3a4 4 0 1 0 5 5 4 4 0 0 1-5-5" data-do="Play" data-keys>
+        <div class="words"><h3>/ion a castle to defend through the night</h3><p>For when it’s <em>really</em> busy.</p></div>
+        <div class="tile"></div>
+      </article>
+      <article class="app" id="app-candle" data-app="candle" data-glyph="M12 2c2.5 3 3 4.300 3 5.500a3 3 0 0 1-6 0C9 6.300 9.500 5 12 2zM12 10.500V13M8.500 13h7v8h-7zM5 21h14" data-do="Play" data-keys>
+        <div class="words"><h3>/ion a story about a girl with a candle</h3><p>Because you can.</p></div>
+        <div class="tile"></div>
+      </article>
+      <article class="app" id="app-yours" data-app="yours" data-glyph="M12 5v14M5 12h14">
+        <div class="words"><h3>Your turn.</h3><p>Go on. Type anything.</p></div>
+        <div class="tile">
+          <form id="yours">
+            <label for="idea">What would you ask for?</label>
+            <div class="ask"><span aria-hidden="true">/ion</span><input id="idea" maxlength="80" autocomplete="off" placeholder="a tide clock"></div>
+            <button>Ask</button>
+          </form>
+        </div>
+      </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="why" data-hue="200">
+    <h2 class="hidden">Why Ion</h2>
+    <div class="reason">
+      <div><h3>Bring your own subscription</h3><p>Use the Claude or ChatGPT plan you already have.</p></div>
+      <div class="show" id="show-plan" aria-hidden="true"></div>
+    </div>
+    <div class="reason">
+      <div><h3>Every agent, one glance</h3><p>See who’s working, who’s asking and who’s done, across all your projects.</p></div>
+      <div class="show" id="show-agents" aria-hidden="true"></div>
+    </div>
+    <div class="reason">
+      <div><h3>You hold the keys</h3><p>Apps run in a sandbox. Each site and command waits for your yes. No tracking.</p></div>
+      <div class="show" id="show-keys"></div>
+    </div>
+  </section>
+
+  <section id="get" data-hue="285">
+    <h2>Get Ion</h2>
+    <p class="lead">Paste this into your terminal.</p>
+    <div class="command"><code>curl -fsSL https://raw.githubusercontent.com/elseform-tech/IO-N/main/scripts/install.sh | sh</code><button id="copy" hidden>Copy</button></div>
+    <p class="hidden" role="status" id="copied"></p>
+    <div class="ways">
+      <div class="tabs" role="tablist" aria-label="Your system" hidden>
+        <button role="tab" id="tab-mac" aria-controls="way-mac">macOS</button>
+        <button role="tab" id="tab-deb" aria-controls="way-deb">Ubuntu, Debian</button>
+        <button role="tab" id="tab-linux" aria-controls="way-linux">Other Linux</button>
+      </div>
+      <div class="way" id="way-mac"><p>Or download the .dmg for <a href="{{MAC_ARM}}">Apple chips</a> or <a href="{{MAC_INTEL}}">Intel</a>. macOS will say it could not check Ion: open System Settings, then Privacy &amp; Security, and press Open Anyway, once.</p></div>
+      <div class="way" id="way-deb"><p>Or download the .deb for <a href="{{DEB}}">Intel and AMD</a> or <a href="{{DEB_ARM}}">ARM</a>.</p></div>
+      <div class="way" id="way-linux"><p>Or download the AppImage for <a href="{{APPIMAGE}}">Intel and AMD</a> or <a href="{{APPIMAGE_ARM}}">ARM</a>, and make it executable.</p></div>
+    </div>
+    <p class="fine">Not on Windows yet. New to coding agents? Ion helps you set one up.</p>
+    <div class="peek" aria-hidden="true"><svg class="face" viewBox="0 0 30 30" aria-hidden="true"><path class="n" d="M3 28V14.5a12 12 0 0 1 24 0V28h-7.5v-2.5a4.5 4.5 0 0 0-9 0V28z"/><path d="M9.3 10v7.2"/><circle cx="18.3" cy="13.6" r="3.5"/></svg></div>
+  </section>
+</main>
+
+<footer>
+  <a href="https://github.com/elseform-tech/IO-N">GitHub</a>
+  <a href="https://github.com/elseform-tech/IO-N/releases">Releases</a>
+  <a href="privacy">Privacy</a>
+  <a href="https://github.com/elseform-tech/IO-N/blob/main/LICENSE">MIT license</a>
+</footer>
+</body>
+</html>

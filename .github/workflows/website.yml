@@ -1,0 +1,41 @@
+name: website
+# Puts site/ on GitHub Pages. Also after a release, as the page links to the newest files.
+on:
+  push:
+    branches: [main]
+    paths: [site/**, scripts/site.mjs, src/ui/**, src/main/app-page.js, .github/workflows/website.yml]
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: website
+jobs:
+  publish:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node scripts/site.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/site
+      - id: pages
+        uses: actions/deploy-pages@v4

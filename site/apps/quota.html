@@ -1,0 +1,206 @@
+<style>
+html,body{margin:0;height:100%;background:var(--surface);overflow:hidden}
+#stage{position:fixed;inset:0}
+svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+text{font-family:inherit;text-anchor:middle}
+#hits button{position:absolute;background:none;border:0;padding:0;cursor:pointer;border-radius:6px}
+#hits button:focus{outline:none}
+#hits button:focus-visible{outline:2px solid var(--ink);outline-offset:-6px}
+</style>
+<div id="stage"><svg id="pic" aria-hidden="true"></svg><div id="hits" role="group" aria-label="Claude"></div></div>
+<script>
+const NS='http://www.w3.org/2000/svg', H=3600e3;
+const pic=document.getElementById('pic'), hits=document.getElementById('hits');
+const still=matchMedia('(prefers-reduced-motion: reduce)');
+const BLANK=[{key:'session',kind:'session',model:''},{key:'week',kind:'week',model:''}];
+let items=BLANK, fresh=false, gotFeed=false, showClock=false;
+const shown={};            // drawn level per burst, eased towards the real one
+let raf=0;
+
+const hue=(h,c=.19)=>`oklch(from var(--light) clamp(.56, l, .76) ${c} ${h})`;
+const soft=(colour,p)=>`color-mix(in oklab, ${colour} ${p}%, var(--surface))`;
+// each burst sweeps its own stretch of the colour wheel
+const SWEEPS=[[8,95],[190,335],[110,185],[290,390]];
+
+// the name, drawn as fat round strokes on a baseline at 0
+const NAME=[
+  ['M25.6 -25.6A15 15 0 1 0 25.6 -4.4',12],
+  ['M36 -32V0',38],
+  ['M67.5 -10A10 10 0 1 0 47.5 -10A10 10 0 1 0 67.5 -10M67.5 -20V0',68],
+  ['M79 -20V-10A10 10 0 0 0 99 -10M99 -20V0',165],
+  ['M130.5 -10A10 10 0 1 0 110.5 -10A10 10 0 1 0 130.5 -10M130.5 -32V0',235],
+  ['M142 -10H162A10 10 0 1 0 158.5 -2.4',320]
+];
+
+function add(tag,attrs,text){
+  const e=document.createElementNS(NS,tag);
+  for(const k in attrs) e.setAttribute(k,attrs[k]);
+  if(text!=null) e.textContent=text;
+  pic.appendChild(e); return e;
+}
+
+function parseReset(s,now){
+  const m=/resets\s+(?:([A-Za-z]{3})[a-z]*\s+(\d{1,2}),?\s+(?:at\s+)?)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i.exec(s);
+  if(!m) return null;
+  const hour=(+m[3]%12)+(m[5].toLowerCase()==='pm'?12:0), min=+(m[4]||0), n=new Date(now);
+  if(!m[1]){
+    const d=new Date(n.getFullYear(),n.getMonth(),n.getDate(),hour,min);
+    if(d<now-10*60e3) d.setDate(d.getDate()+1);
+    return +d;
+  }
+  const mon=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[1].toLowerCase());
+  if(mon<0) return null;
+  return [-1,0,1].map(y=>+new Date(n.getFullYear()+y,mon,+m[2],hour,min))
+    .sort((a,b)=>Math.abs(a-now)-Math.abs(b-now))[0];
+}
+function parse(text,now){
+  const out=[];
+  for(const line of text.split('\n')){
+    const m=/^\s*Current (session|week)(?:\s*\(([^)]*)\))?:\s*([\d.]+)%\s*used(.*)$/i.exec(line);
+    if(!m) continue;
+    const kind=m[1].toLowerCase();
+    const model=/all models/i.test(m[2]||'')?'':(m[2]||'').replace(/\s*only$/i,'');
+    out.push({key:kind+model,kind,model,left:Math.max(0,Math.min(1,1-m[3]/100)),reset:parseReset(m[4],now)});
+  }
+  return out;
+}
+
+function reading(it,now){
+  const span=it.kind==='session'?5*H:168*H, r={known:it.left!=null};
+  if(!r.known) return r;
+  if(it.reset){
+    if(it.reset<now-3*60e3){ r.known=false; return r; }   // that window is over, its level says nothing now
+    r.ms=Math.max(0,it.reset-now);
+    r.time=Math.min(1,r.ms/span);
+    const used=1-it.left, gone=1-r.time;
+    if(it.left>0&&used>=.03&&gone>.02&&it.left<r.time) r.empty=it.left*(gone*span)/used;
+  }
+  r.out=it.left<=0;
+  return r;
+}
+function span(ms){
+  const m=Math.max(0,Math.round(ms/60e3)), d=Math.floor(m/1440), h=Math.floor(m%1440/60);
+  return d?`${d}d ${h}h`:h?`${h}h ${m%60}m`:`${m}m`;
+}
+function clock(t){
+  const d=new Date(t), hm=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  return d.toDateString()===new Date().toDateString()?hm:d.toLocaleDateString([],{weekday:'short'})+' '+hm;
+}
+
+// a petal that widens outwards and ends round
+function petal(cx,cy,a,r0,r1,w0,w1,fill){
+  const s=Math.sin(a), c=-Math.cos(a), pt=(r,w)=>`${cx+s*r-c*w} ${cy+c*r+s*w}`;
+  add('path',{d:`M${pt(r0,-w0)}L${pt(r1-w1,-w1)}A${w1} ${w1} 0 0 0 ${pt(r1-w1,w1)}L${pt(r0,w0)}A${w0} ${w0} 0 0 0 ${pt(r0,-w0)}Z`,fill});
+}
+
+function draw(){
+  const W=pic.clientWidth, full=pic.clientHeight; if(!W||!full) return;
+  const now=Date.now(), n=items.length, rs=items.map(it=>reading(it,now));
+  pic.replaceChildren();
+
+  const u=Math.min(W-32,full*.85,640)/170, pad=Math.max(10,Math.min(28,full*.035));
+  const head=u*40+pad*1.6, HH=Math.max(1,full-head-pad*.5);
+
+  // side by side or stacked, whichever gives the larger bursts
+  let best=null;
+  for(let cols=1;cols<=n;cols++){
+    const rows=Math.ceil(n/cols), cw=W/cols, ch=HH/rows;
+    const small=Math.max(11,Math.min(15,Math.min(cw/14,ch/13)));
+    const foot=small*1.5*3+10;
+    const R=Math.min(cw/2-10,(ch-foot-8)/2,320)/1.12;
+    if(!best||R>best.R) best={cols,rows,cw,ch,small,foot,R};
+  }
+  const {cols,rows,cw,ch,small,foot}=best, R=Math.max(14,best.R);
+  const cellW=Math.min(cw,R*2.24+56), lineH=small*1.5, block=R*2.24+foot;
+  const slack=Math.max(0,(ch-block)/2);
+  const fits=s=>s.length*small*.61<cw-8;
+
+  const tx=W/2-81*u, ty0=pad+u*36+slack*.5;
+  NAME.forEach(([d,h])=>add('path',{d,transform:`translate(${tx} ${ty0}) scale(${u})`,fill:'none',stroke:hue(h),'stroke-width':7.6,'stroke-linecap':'round','stroke-linejoin':'round'}));
+
+  items.forEach((it,i)=>{
+    const r=rs[i], row=Math.floor(i/cols), inRow=row===rows-1?n-row*cols:cols;
+    const cx=W/2+((i%cols)-(inRow-1)/2)*cellW;
+    const cy=head+row*ch+slack+R*1.12;
+    const late=fresh&&(r.empty!=null||r.out);
+    const level=r.known?(shown[it.key]??it.left):0;
+
+    // a petal is ten minutes of the session or six hours of the week; long ones open an hour or a day
+    const per=it.kind==='session'?6:4, N=it.kind==='session'?30:28;
+    const [h0,h1]=SWEEPS[i%SWEEPS.length], r0=R*.5, w0=Math.PI*r0/N*.72, step=2*Math.PI/N;
+    for(let k=0;k<N;k++){
+      const a=(k+.5)*step, tip=R*(k%per?.9:1), colour=hue(h0+(h1-h0)*k/(N-1));
+      const fill=Math.max(0,Math.min(1,level*N-k)), stub=r0+R*.09;
+      const wide=q=>w0+(Math.PI*R/N*.78-w0)*((q-r0)/(R-r0));
+      if(!r.known){ petal(cx,cy,a,r0,stub,w0*.5,w0*.5,'var(--faint)'); continue; }
+      const behind=late&&r.time!=null&&(k+.5)/N<r.time;
+      if(fill<1) petal(cx,cy,a,r0,stub,w0,wide(stub),behind?'var(--ember)':soft(colour,30));
+      if(fill>.02){ const q=stub+(tip-stub)*fill; petal(cx,cy,a,r0,q,w0,wide(q),fresh?colour:soft(colour,45)); }
+    }
+    // the bead outside stands at the time still to go
+    if(r.known&&r.time!=null){
+      const a=r.time*2*Math.PI, q=R*1.075;
+      add('circle',{cx:cx+Math.sin(a)*q,cy:cy-Math.cos(a)*q,r:Math.max(3,R*.04),fill:late?'var(--ember)':'var(--ink)'});
+    }
+
+    const pct=r.known?Math.round(it.left*100)+'%':'';
+    if(r.known){
+      const fs=Math.max(11,R*(pct.length>3?.34:.43));
+      add('text',{x:cx,y:cy+fs*.35,'font-size':fs,'font-weight':700,'letter-spacing':'-.05em',fill:fresh?'var(--ink)':'var(--dim)'},pct);
+    }
+    let ty=cy+R*1.12+lineH;
+    const long=(r.known?'left this ':'')+it.kind+(it.model?', '+it.model:'');
+    add('text',{x:cx,y:ty,'font-size':small,'font-weight':700,fill:'var(--ink)'},fits(long)?long:(it.model||it.kind));
+    let when='', warn='';
+    if(r.known&&it.reset){
+      const v=showClock?clock(it.reset):span(r.ms);
+      when=(showClock?'resets ':'resets in ')+v; ty+=lineH;
+      add('text',{x:cx,y:ty,'font-size':small,fill:'var(--dim)'},fits(when)?when:v);
+    }
+    if(fresh&&r.empty!=null){
+      const v=showClock?clock(now+r.empty):span(r.empty);
+      warn=(showClock?'empty ':'empty in ')+v; ty+=lineH;
+      add('text',{x:cx,y:ty,'font-size':small,'font-weight':700,fill:'var(--ember)'},fits(warn)?warn:v);
+    }
+
+    let b=hits.children[i];
+    if(!b){ b=document.createElement('button'); b.type='button'; b.onclick=()=>{showClock=!showClock;draw();}; hits.appendChild(b); }
+    Object.assign(b.style,{left:cx-cellW/2+'px',width:cellW+'px',top:head+row*ch+'px',height:ch+'px'});
+    b.setAttribute('aria-label',[it.kind+(it.model?' '+it.model:''),r.known?pct+' left':'no reading',when,warn,r.known&&!fresh?'older reading':''].filter(Boolean).join(', '));
+  });
+  while(hits.children.length>n) hits.lastChild.remove();
+}
+
+function settle(){
+  cancelAnimationFrame(raf);
+  const from={}, t0=performance.now();
+  items.forEach(it=>{ if(it.left!=null) from[it.key]=shown[it.key]??1; });
+  const step=t=>{
+    const p=still.matches?1:Math.max(0,Math.min(1,(t-t0)/1100)), e=1-Math.pow(1-p,3);
+    items.forEach(it=>{ if(it.left!=null) shown[it.key]=from[it.key]+(it.left-from[it.key])*e; });
+    draw();
+    if(p<1) raf=requestAnimationFrame(step);
+  };
+  step(t0);
+}
+
+ion.onFeed('usage',(data,error)=>{
+  if(error){ fresh=false; draw(); return; }
+  const text=typeof data==='string'?data:String(data?.result??'');
+  const got=parse(text,Date.now());
+  if(!got.length||data?.is_error){
+    fresh=false; draw();
+    ion.trouble('Claude Code reported no plan limits');
+    return;
+  }
+  ion.trouble(null);
+  gotFeed=true; fresh=true; items=got; settle();
+  ion.save('last',got);
+});
+ion.load('last').then(old=>{
+  if(!gotFeed&&Array.isArray(old)&&old.length){ items=old; settle(); }
+});
+new ResizeObserver(draw).observe(pic);
+setInterval(draw,30e3);
+draw();
+</script>
