@@ -2,6 +2,8 @@
 // the user presses Relaunch, never by itself. Stable versions follow stable ones and nightly ones nightly.
 const EVERY = 6 * 3600_000;
 const FRESH = 10 * 60_000;
+// electron-updater makes a random id for each copy and sends it whenever it looks. This is sent in its place.
+const NOBODY = { 'x-user-staging-id': '00000000-0000-0000-0000-000000000000' };
 
 /** Why this copy cannot replace itself, or null. */
 function stuck({ packaged, platform, exec, env, kind }) {
@@ -40,6 +42,7 @@ class Updates {
       if (this.state.phase === 'downloading' && now !== this.state.percent) this.set({ percent: now });
     });
     updater.autoInstallOnAppQuit = false;
+    updater.requestHeaders = NOBODY;
     updater.on('update-downloaded', () => this.set({ phase: 'ready', percent: 100, failed: null }));
     updater.on('error', (e) => {
       this.broken = true;
