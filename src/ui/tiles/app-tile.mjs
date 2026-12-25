@@ -1,8 +1,8 @@
 import { ICON, glyphOf, icon } from '../look.mjs';
 import { Notice } from './notice.mjs';
+import { h } from '../parts.mjs';
 
 const { host } = window;
-const h = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const plain = /^[\w./:=,@%+-]+$/;
 // Anything beyond plain characters in a command is spelled out, so one command cannot look like another.
 // Folder names may keep letters from left-to-right scripts.

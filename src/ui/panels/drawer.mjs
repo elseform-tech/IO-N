@@ -2,6 +2,7 @@
 import { arm } from '../arm.mjs';
 import { dissolve } from '../tiles/forming.mjs';
 import { ICON, glyphOf, hueOf, icon } from '../look.mjs';
+import { closes } from '../parts.mjs';
 
 export function createDrawer(el, { ask, list, open, versions, revert, remove, onArm, onClose }) {
   let typed = '';
@@ -106,8 +107,7 @@ export function createDrawer(el, { ask, list, open, versions, revert, remove, on
     else return;
     e.preventDefault();
   });
-  el.addEventListener('click', (e) => { if (e.target === el) el.close(); }); // the backdrop
-  el.addEventListener('close', () => { onArm(false); onClose(); });
+  closes(el, () => { onArm(false); onClose(); });
 
   return {
     open() { if (el.open) { el.close(); return; } typed = ''; looking = null; draw(); el.showModal(); },

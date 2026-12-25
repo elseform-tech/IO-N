@@ -2,8 +2,8 @@
 // Each opens where it is, showing that agent's own screen, so it can be answered without leaving this project.
 import { ICON, icon } from '../look.mjs';
 import { createPeek } from './peek.mjs';
+import { h, panel } from '../parts.mjs';
 
-const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const ago = (t) => { const m = Math.floor((Date.now() - t) / 60_000); return m < 1 ? 'now' : m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h` : `${Math.floor(m / 1440)} d`; };
 
 export function createInbox(el, button, { waiting, body, go, read, quiet, onQuiet, onClose }) {
@@ -92,15 +92,14 @@ export function createInbox(el, button, { waiting, body, go, read, quiet, onQuie
     const all = [...el.querySelectorAll('button')];
     all[Math.max(0, Math.min(all.length - 1, all.indexOf(document.activeElement) + step))].focus();
   });
-  el.addEventListener('click', (e) => { if (e.target === el) el.close(); }); // the backdrop
-  el.addEventListener('close', () => { resting = false; fold(); onClose(); });
+  const { open, close } = panel(el, draw, () => { resting = false; fold(); onClose(); });
   setInterval(() => { if (el.open) draw(); }, 30_000);
 
   return {
     draw,
     get quiet() { return hushed; },
     set quiet(v) { hushed = v; },
-    open() { if (el.open) { el.close(); return; } el.showModal(); draw(); },
-    close() { if (el.open) el.close(); },
+    open,
+    close,
   };
 }

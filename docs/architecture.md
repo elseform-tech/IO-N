@@ -43,7 +43,7 @@ Ion has no AI of its own.
 - `src/shell/` runs the user's own zsh or bash files, then attaches Ion to `claude` and `codex`; global config is never changed. `ion` there opens a folder from any terminal
 - `src/agent/` the MCP server, the plugins that hold the `/ion` command, and `design.md`, the design language apps follow
 - `src/ui/` the interface. `main.mjs` is the top edge and what arrives from the main process; `board.mjs` holds the projects
-  and their tiles, and is the only file that changes them; `previews.mjs` takes pictures of apps. Then there is tiling in `layout.mjs`, colours and icons in `look.mjs`, small live drawings in `mini.mjs`, the
+  and their tiles, and is the only file that changes them; `previews.mjs` takes pictures of apps. Then there is tiling in `layout.mjs`, colours and icons in `look.mjs`, what panels and tiles are put together from in `parts.mjs`, small live drawings in `mini.mjs`, the
   face in `brand.mjs`, what fills a tile in `tiles/`, what opens over the board in `panels/`, and Getting Started in `welcome/`
 
 ## How an agent and Ion talk

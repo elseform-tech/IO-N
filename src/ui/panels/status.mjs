@@ -1,7 +1,6 @@
 // Ion's version, and how the coding agents are: version, whether a newer one is out, and what they are doing now.
 import { ICON, icon } from '../look.mjs';
-
-const h = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+import { h, panel } from '../parts.mjs';
 
 /** What there is to know about its version or Ion's plugin: only the one thing that matters most. */
 function standing(a, checking) {
@@ -75,14 +74,10 @@ export function createStatus(el, button, { check, update, add, setup, tiles, ion
     try { all = await check(); } finally { checking = false; draw(); }
   }
 
-  el.addEventListener('click', (e) => { if (e.target === el) el.close(); }); // the backdrop
-  el.addEventListener('close', onClose);
-
   return {
+    ...panel(el, look, onClose),
     look,
     missing: (id) => all.find((a) => a.id === id)?.installed === false,
-    open() { if (el.open) { el.close(); return; } el.showModal(); look(); },
-    close() { if (el.open) el.close(); },
     heard(found) { all = found; draw(); },
     redraw: draw,
   };

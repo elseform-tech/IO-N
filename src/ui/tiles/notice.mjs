@@ -1,10 +1,10 @@
 // What an app cannot show, said by Ion, so that no app fails in silence. Drawn outside the sandbox.
 import { ICON, glyphOf, icon } from '../look.mjs';
+import { h } from '../parts.mjs';
 
 const CRACK = 'M-2 12.4L5.3 11l4.3 2.7 4.1-4.3 3.6 2.6 8.7-1.4';
 // Browsers report these though nothing the user would miss has gone wrong.
 const HARMLESS = /ResizeObserver loop|NotAllowedError|AbortError/;
-const make = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
 export class Notice {
   constructor(el, frame) { Object.assign(this, { el, frame, bad: new Map(), good: new Set(), dismissed: new Set(), feeds: [], shown: '' }); }
@@ -78,14 +78,14 @@ export class Notice {
     const [top, low] = ['top', 'low'].map((c) => { const i = icon(glyphOf(this.app)); i.classList.add(c); return i; });
     const crack = icon(CRACK);
     crack.classList.add('crack');
-    return make('div', { className: 'notice whole', role: 'status' }, make('div', { className: 'broken' }, top, low, crack),
-      ...all.slice(0, 4).flatMap(({ why, said }) => [make('p', { textContent: why }), ...(said && said !== why ? [make('small', { textContent: said })] : [])]));
+    return h('div', { className: 'notice whole', role: 'status' }, h('div', { className: 'broken' }, top, low, crack),
+      ...all.slice(0, 4).flatMap(({ why, said }) => [h('p', { textContent: why }), ...(said && said !== why ? [h('small', { textContent: said })] : [])]));
   }
 
   line(all) {
-    const x = make('button', { ariaLabel: 'Hide this' }, icon(ICON.close, 12));
+    const x = h('button', { ariaLabel: 'Hide this' }, icon(ICON.close, 12));
     x.onclick = () => { all.forEach((b) => this.dismissed.add(b.why)); this.draw(); };
-    return make('div', { className: 'notice line', role: 'status', title: all.map((b) => b.said || b.why).join('\n') }, make('p', { textContent: all.map((b) => b.why).join(' · ') }), x);
+    return h('div', { className: 'notice line', role: 'status', title: all.map((b) => b.said || b.why).join('\n') }, h('p', { textContent: all.map((b) => b.why).join(' · ') }), x);
   }
 
   dispose() { this.note?.remove(); }
