@@ -12,9 +12,21 @@ test('projects: switch and land', async (t) => {
   // The first terminal runs `claude` or a shell as the default agent; here it is always a shell.
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('agent', { id: 'shell' }));
 
+  // The brightness of each picture of an app, as it arrives.
+  await w.evaluate(() => {
+    const { decode } = Image.prototype;
+    window.pictures = [];
+    Image.prototype.decode = async function decoded() {
+      await decode.call(this);
+      const pen = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d');
+      pen.drawImage(this, this.width / 2, this.height / 2, 1, 1, 0, 0, 1, 1);
+      window.pictures.push(pen.getImageData(0, 0, 1, 1).data[1]);
+    };
+  });
   const { call } = await tileSocket(w, one);
-  await call('create_ion_app', { title: 'Tide', html: '<body style="background:var(--light)">' });
-  await wait(1600); // long enough for its picture to be taken
+  // It is slow to load, so that a picture taken straight away would show nothing.
+  await call('create_ion_app', { title: 'Tide', html: '<script>const from = Date.now(); while (Date.now() - from < 1200);</script><body style="background:var(--light)">' });
+  await until('a picture of it once it has loaded', () => w.evaluate(() => window.pictures.at(-1) > 150));
   await project(two);
   await until('second', async () => await where() === 'lantern');
   await wait(900);

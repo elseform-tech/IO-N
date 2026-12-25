@@ -52,7 +52,8 @@ test('with every agent removed since, whatever needs one leads to installing it'
   for (const [channel, what] of [['do', 'agent'], ['project', { dir: two }]]) {
     await w.click('#welcome .leave');
     await until('back in the project', async () => await w.locator('#welcome').count() === 0);
-    await menu(channel, what);
+    // News of the agents may come before Getting Started has asked for them itself.
+    await app.evaluate(({ BrowserWindow }, all) => { for (const [c, x] of all) BrowserWindow.getAllWindows()[0].webContents.send(c, x); }, [[channel, what], ['agents', [{ id: 'claude', installed: false }]]]);
     await asked();
   }
   assert.equal(await w.locator('.tile').count(), 1, 'nothing was started that is not there');

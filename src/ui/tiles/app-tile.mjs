@@ -13,10 +13,11 @@ const pace = (s) => (s < 90 ? `${s}s` : s < 5400 ? `${Math.round(s / 60)}m` : `$
 
 /** A sandboxed app in a tile. */
 export class AppTile {
-  constructor({ el, app, hue, home, onClose }) {
+  constructor({ el, app, hue, home, onLoad, onClose }) {
     Object.assign(this, { el, hue, home, onClose, latest: {} });
     this.frame = h('iframe', { title: app.title });
     this.frame.setAttribute('sandbox', 'allow-scripts');
+    this.frame.onload = onLoad;
     el.append(this.frame);
     this.notice = new Notice(el, this.frame);
     this.show(app);

@@ -183,7 +183,11 @@ function fillApp(t, app) {
   t.dir = app.dir;
   t.hue = hueOf(app.dir);
   t.el.style.setProperty('--h', t.hue);
-  t.body = new AppTile({ el: t.fill, app, hue: t.hue, home, onClose: () => closeTile(t.id, 'user') });
+  t.body = new AppTile({
+    el: t.fill, app, hue: t.hue, home,
+    onLoad: () => { if (t.board === now) ui.photograph(); }, // one taken before then may show nothing
+    onClose: () => closeTile(t.id, 'user'),
+  });
 }
 
 function join(b, id, target, side) {

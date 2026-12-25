@@ -61,7 +61,7 @@ export class Welcome {
   heard(all) {
     this.agents = this.agents.map((a) => { const now = all.find((x) => x.id === a.id); return now ? { ...a, ...now, checked: true } : a; });
     this.tour.about(all);
-    if (!this.term) this.draw();
+    if (!this.term && this.agents.length) this.draw(); // news can come before the list has
   }
 
   get agent() { return this.agents.find((a) => a.id === this.chosen); }
