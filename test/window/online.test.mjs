@@ -56,11 +56,12 @@ test('an app goes online once allowed, with a key it never sees, and works offli
 
   // An app cannot move its own frame to another app's code.
   const other = await call('create_ion_app', { title: 'Other', html: '<output id="o">other</output>' });
-  await until('both', async () => await w.locator('.tile iframe').count() === 2);
+  const others = () => w.frames().filter((f) => f.url().includes(other.id)).length;
+  await until('both', () => others() === 1); // its own frame, which can take a while to load
   const mine = w.frames().find((f) => f.url().includes(made.id));
   await mine.evaluate((to) => { location.href = to; }, `ion-app://${other.id}/`).catch(() => {});
   await wait(500);
-  assert.equal(w.frames().filter((f) => f.url().includes(other.id)).length, 1);
+  assert.equal(others(), 1);
   await call('close_ion_app', { id: other.id });
 
   // The connection goes, and the app is opened again.
