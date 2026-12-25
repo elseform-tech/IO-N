@@ -4,6 +4,8 @@ import { ICON, icon } from './ion/look.mjs';
 import { h } from './ion/parts.mjs';
 import { Tour } from './ion/welcome/tour.mjs';
 import { bang } from './bang.mjs';
+import { board } from './board.mjs';
+import { inside } from './inside.mjs';
 import { reel } from './reel.mjs';
 
 const $ = (s) => document.querySelector(s);
@@ -89,25 +91,16 @@ new IntersectionObserver(([e]) => tour.show(e.isIntersecting), { threshold: 0.15
 
 // ---------- the apps ----------
 reel(calm);
+board();
 
 // ---------- why ----------
 const still = (mood) => { const f = make(); f.el.classList.add(mood); return f.el; };
 $('#show-plan').append(icon(ICON.claude), make().el, icon(ICON.codex));
 for (const i of document.querySelectorAll('#show-plan > svg:not(.face)')) i.setAttribute('class', 'plan');
 $('#show-agents').append(...[['working', 'working'], ['asking', 'asking'], ['glad', 'done']].map(([mood, name]) => h('figure', {}, still(mood), h('figcaption', { textContent: name }))));
-const guard = make('asking');
-const allow = h('button', {
-  textContent: 'Allow',
-  onclick() {
-    const yes = allow.classList.toggle('yes');
-    allow.textContent = yes ? 'Allowed' : 'Allow';
-    allow.setAttribute('aria-pressed', yes);
-    guard.mood(yes ? 'glad' : 'asking');
-  },
-});
-allow.setAttribute('aria-pressed', 'false');
-allow.setAttribute('aria-label', 'Allow the example app to read api.tides.example');
-$('#show-keys').append(guard.el, h('div', { className: 'wants' }, h('span', { textContent: 'Read api.tides.example?' }), allow));
+
+// ---------- how it works ----------
+inside();
 
 // ---------- the colour of the room, and where you are ----------
 const links = [...document.querySelectorAll('nav a')];

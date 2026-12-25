@@ -1,6 +1,6 @@
 # A website for Ion
 
-Status: approved on 25 December 2026. *(my call)* marks what was proposed rather than asked for.
+Status: approved on 25 December 2026; the board, "Look inside me" and the wording about coding agents were added the same day. *(my call)* marks what was proposed rather than asked for.
 
 ## Why
 
@@ -31,13 +31,16 @@ It has failed if it looks like any other AI product page, or reads like a manual
 
 ## The page
 
-About 200 words in all, without the install steps. Four parts:
+About 350 words in all, without the install steps. Six parts. The title bar leads to them, to GitHub and to "Get Ion".
+
+The agents Ion works with are named in one line, under the first button, and in the privacy page. Everywhere else it says
+"your coding agent", so that another agent changes little. The description for search engines names them too.
 
 **1. Hero**
 
 > **/ion anything**
-> Ask Claude Code or Codex for an app. It comes alive right beside your terminal.
-> [Get Ion]   Free and open source, for macOS and Linux
+> Ask your coding agent for an app. It comes alive right beside your terminal.
+> [Get Ion]   Free and open source, for macOS and Linux. Works with Claude Code and Codex.
 
 "anything" becomes "a castle", "invaders", "my quota", once, and comes back. A screen
 reader hears only "/ion anything".
@@ -57,24 +60,44 @@ exist already; the sentences are written for the site.
 | what is my computer busy with | Computer load | Your machine, live. |
 | how much Claude do I have left | Claude quota | Your limits, at a glance. |
 | space invaders, but with sonar | Echo Invaders | For while your agent is busy. |
-| a castle to defend through the night | Emberhold | For when it's *really* busy. |
+| survive through the night | Emberhold | For when it's *really* busy. |
 | a story about a girl with a candle | The Candle Girl | Because you can. |
 | Your turn. | a tile to type in | Go on. Type anything. |
 
-**3. Why Ion**
+**3. One board**
 
-Three lines, no cards:
+> **Put me to work. Anywhere.**
+> Drag the pieces and your tiles follow. No gaps, no overlaps.
+
+A small Ion window with a terminal and three of the apps, live, in one colour as a project's tiles are. As in Ion, what is
+dragged is the picture at the top, here kept large. Its tiling is `src/ui/layout.mjs`. The seams resize, and the arrow keys
+move a piece. Phones get three tiles in a column.
+
+**4. Why Ion**
+
+Two lines, no cards:
 
 > **Bring your own subscription**
-> Use the Claude or ChatGPT plan you already have.
+> Use the coding agent and plan you already have.
 >
 > **Every agent, one glance**
 > See who's working, who's asking and who's done, across all your projects.
->
-> **You hold the keys**
-> Apps run in a sandbox. Each site and command waits for your yes.
 
-**4. Download**
+**5. How it works**
+
+> **Look inside me.**
+> Follow one ask, from your words to a live app.
+
+Five steps, gone through by pressing: you ask, I make room, your agent writes it, I seal it in, you press run. Each has a
+plain line and a small technical one, true to `docs/architecture.md`, which is linked.
+
+> **Now try to break out.**
+> You're the app. I'm the box.
+
+Three buttons: read their files ("Nope."), visit a website ("Let me ask them first.") and see the API key ("You never get
+to see it."). Nothing here moves until it is pressed.
+
+**6. Download**
 
 > **Get Ion**
 > Paste this into your terminal: `curl …` [Copy]
@@ -99,21 +122,22 @@ A page of its own at `/privacy`, linked from the footer. Numbered clauses, in pl
 > **In short:** Ion does not collect your data. Your work stays on your computer, except what you choose to send.
 >
 > **1. What this covers**
-> This policy covers the Ion desktop app and this website. "We" means elseform-tech, the makers of Ion.
+> This policy covers the Ion desktop app and this website.
 >
-> **2. What we collect**
-> Nothing. Ion has no analytics, tracking or crash reports.
+> **2. What Ion collects**
+> Nothing. It has no analytics, tracking or crash reports.
 >
 > **3. What stays on your computer**
 > Your projects, apps, notes and logs are stored on your computer. API keys you give Ion are stored encrypted, and are
 > sent only to the site each key is for.
 >
 > **4. What Ion connects to**
-> Ion checks GitHub for its own updates, and npm for new versions of Claude Code and Codex. These services see your IP
+> Ion checks GitHub for its own updates, and npm for new versions of your coding agents. These services see your IP
 > address, as any site does.
 >
 > **5. Coding agents**
-> Claude Code and Codex send your prompts, and the code they work with, to Anthropic or OpenAI. Their privacy policies apply.
+> Coding agents send your prompts, and the code they work with, to the companies behind them, such as Anthropic for Claude
+> Code and OpenAI for Codex. Their privacy policies apply.
 >
 > **6. Apps you make**
 > Apps can reach only the sites you allow. Commands you approve run with your permissions and may connect to the internet
@@ -126,7 +150,7 @@ A page of its own at `/privacy`, linked from the footer. Numbered clauses, in pl
 > Your data is on your computer, so you can delete it at any time by removing Ion's data folder and your project folders.
 >
 > **9. Changes**
-> If this policy changes, we will update this page and the date above.
+> If this policy changes, this page and the date above will be updated.
 
 **To do first, in Ion:** `electron-updater` makes a random ID for each installation and sends it with every update check
 (`x-user-staging-id`). Send the same fixed value for everyone, with a test, and release that before the site goes up.

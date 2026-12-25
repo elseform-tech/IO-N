@@ -12,10 +12,12 @@ const root = path.join(import.meta.dirname, '..');
 const from = path.join(root, 'site');
 const REPO = 'elseform-tech/IO-N';
 const RELEASES = `https://github.com/${REPO}/releases/latest`;
-const SHARED = ['brand.mjs', 'look.mjs', 'parts.mjs', 'tiles/forming.mjs', 'welcome/likeness.mjs', 'welcome/tour.mjs'];
+const SHARED = ['brand.mjs', 'layout.mjs', 'look.mjs', 'parts.mjs', 'tiles/forming.mjs', 'welcome/likeness.mjs', 'welcome/tour.mjs'];
 const FILES = { MAC_ARM: /mac-arm64\.dmg$/, MAC_INTEL: /mac-x64\.dmg$/, DEB: /linux-amd64\.deb$/, DEB_ARM: /linux-arm64\.deb$/, APPIMAGE: /linux-x86_64\.AppImage$/, APPIMAGE_ARM: /linux-arm64\.AppImage$/ };
 /** The colour each app is shown in. The page turns to the same one. */
 export const HUES = { load: 225, quota: 305, invaders: 165, castle: 262, candle: 345 };
+/** The apps that share one board. In Ion a project's tiles are all in its own colour. */
+const BOARD = { hue: 250, apps: ['load', 'quota', 'invaders'] };
 
 /** The parts of Ion's stylesheet that draw the face, the small Ion and the particles. */
 export function borrowed(css) {
@@ -52,6 +54,7 @@ export async function build(to = path.join(root, 'dist/site'), get = fetch) {
   for (const [name, hue] of Object.entries(HUES)) {
     const html = fs.readFileSync(path.join(from, 'apps', `${name}.html`), 'utf8');
     put(`apps/${name}.html`, await appPage.page({ html, pass: 'site' }, hue).text());
+    if (BOARD.apps.includes(name)) put(`apps/board-${name}.html`, await appPage.page({ html, pass: 'site' }, BOARD.hue).text());
   }
   const links = await downloads(get);
   const page = path.join(to, 'index.html');

@@ -54,6 +54,12 @@ test('downloads lead to the newest files, or to all of them when those cannot be
   }
 });
 
+test('the apps on one board are there, all in the colour of that board', () => {
+  const hues = ['load', 'quota', 'invaders'].map((n) => read(`apps/board-${n}.html`).match(/--h:(\d+);/)[1]);
+  assert.equal(new Set(hues).size, 1);
+  assert.match(read('index.html'), new RegExp(`id="board" data-hue="${hues[0]}"`));
+});
+
 test('the parts borrowed from Ion are all there', () => {
   const css = read('ion/ion.css');
   for (const part of ['--light', '.face .n', '.t-screen', '.waiting', '.likeness', '@keyframes turn', '@property --h']) assert.ok(css.includes(part), part);

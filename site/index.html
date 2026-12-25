@@ -13,7 +13,7 @@
 <meta property="og:title" content="/ion anything">
 <meta property="og:description" content="Ask Claude Code or Codex for an app. It comes alive right beside your terminal. Free and open source, for macOS and Linux.">
 <script type="module" src="main.mjs"></script>
-<noscript><style>#tour, .app .tile, .say, #app-yours { display: none; } .reel { display: block; } .app { height: auto; padding-block: 28px; } .words { position: static; width: auto; height: auto; clip-path: none; } .words h3 { font-size: clamp(28px, 4vw, 56px); }</style></noscript>
+<noscript><style>#tour, .app .tile, .say, #app-yours, #board, #scene, #next, #box { display: none; } .reel { display: block; } .app { height: auto; padding-block: 28px; } .words { position: static; width: auto; height: auto; clip-path: none; } .words h3 { font-size: clamp(28px, 4vw, 56px); }</style></noscript>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the page</a>
@@ -23,7 +23,9 @@
     <a href="#meet">Watch</a>
     <a href="#apps">Apps</a>
     <a href="#why">Why Ion</a>
+    <a href="#inside">How it works</a>
   </nav>
+  <a class="github" href="https://github.com/elseform-tech/IO-N" aria-label="Ion on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg><span>GitHub</span></a>
   <a class="get" href="#get">Get Ion</a>
 </header>
 
@@ -31,8 +33,8 @@
   <section id="top" data-hue="285">
     <div class="pitch">
       <h1 aria-label="/ion anything"><span aria-hidden="true">/ion<br><span id="any">anything</span><i class="caret"></i></span></h1>
-      <p class="lead">Ask Claude Code or Codex for an app. It comes alive right beside your terminal.</p>
-      <p class="act"><a class="get big" href="#get">Get Ion</a><small>Free and open source,<br>for macOS and Linux</small></p>
+      <p class="lead">Ask your coding agent for an app. It comes alive right beside your terminal.</p>
+      <p class="act"><a class="get big" href="#get">Get Ion</a><small>Free and open source, for macOS and Linux.<br> Works with Claude Code and Codex.</small></p>
     </div>
     <div class="stand">
       <p id="speech" role="status">Hi, I’m Ion.</p>
@@ -68,7 +70,7 @@
         <div class="tile"></div>
       </article>
       <article class="app" id="app-castle" data-app="castle" data-glyph="M3 21V11l4-3 4 3v10M11 21v-6h10v6M3 21h18M16 3a4 4 0 1 0 5 5 4 4 0 0 1-5-5" data-do="Play" data-keys>
-        <div class="words"><h3>/ion a castle to defend through the night</h3><p>For when it’s <em>really</em> busy.</p></div>
+        <div class="words"><h3>/ion survive through the night</h3><p>For when it’s <em>really</em> busy.</p></div>
         <div class="tile"></div>
       </article>
       <article class="app" id="app-candle" data-app="candle" data-glyph="M12 2c2.5 3 3 4.300 3 5.500a3 3 0 0 1-6 0C9 6.300 9.500 5 12 2zM12 10.500V13M8.500 13h7v8h-7zM5 21h14" data-do="Play" data-keys>
@@ -87,22 +89,66 @@
       </article>
       </div>
     </div>
+    <div id="board" data-hue="250">
+      <h2>Put me to work. Anywhere.</h2>
+      <p class="lead">Drag the pieces and your tiles follow. No gaps, no overlaps.</p>
+      <div class="window">
+        <div id="pieces" role="group" aria-label="Arrange the tiles"></div>
+        <div id="stage"></div>
+      </div>
+    </div>
   </section>
 
   <section id="why" data-hue="200">
     <h2 class="hidden">Why Ion</h2>
     <div class="reason">
-      <div><h3>Bring your own subscription</h3><p>Use the Claude or ChatGPT plan you already have.</p></div>
+      <div><h3>Bring your own subscription</h3><p>Use the coding agent and plan you already have.</p></div>
       <div class="show" id="show-plan" aria-hidden="true"></div>
     </div>
     <div class="reason">
       <div><h3>Every agent, one glance</h3><p>See who’s working, who’s asking and who’s done, across all your projects.</p></div>
       <div class="show" id="show-agents" aria-hidden="true"></div>
     </div>
-    <div class="reason">
-      <div><h3>You hold the keys</h3><p>Apps run in a sandbox. Each site and command waits for your yes. No tracking.</p></div>
-      <div class="show" id="show-keys"></div>
+  </section>
+
+  <section id="inside" data-hue="310">
+    <h2>Look inside me.</h2>
+    <p class="lead">Follow one ask, from your words to a live app.</p>
+    <div class="follow">
+      <ol id="steps">
+        <li><h3>You ask.</h3><p>One line, in your own terminal.</p><small>A hook tells me, over a private socket.</small></li>
+        <li><h3>I make room.</h3><p>A tile opens before any code exists.</p><small>The board splits, and a clock starts.</small></li>
+        <li><h3>Your agent writes it.</h3><p>I have no AI of my own.</p><small>It hands me one HTML file through a local MCP tool.</small></li>
+        <li><h3>I seal it in.</h3><p>It can only talk to me.</p><small>A sandboxed frame: no network, no files.</small></li>
+        <li><h3>You press run.</h3><p>Sites and commands wait for your yes.</p><small>Then commands run on a timer, and feed the app.</small></li>
+      </ol>
+      <div class="view">
+        <div id="scene" aria-hidden="true">
+          <div class="s-term"><b>❯ /ion a tide clock</b><i></i><i></i><i></i><i></i></div>
+          <div class="s-ion"></div>
+          <div class="s-tile"><span class="s-wait">a tide clock</span><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="17"/><path class="sea" d="M9 27c4-4 7-4 10 0s7 4 10 0 7-4 10 0"/><path class="hand" d="M24 24V12"/></svg></div>
+          <span class="carried"></span>
+        </div>
+        <button id="next">Next</button>
+      </div>
     </div>
+    <div id="box">
+      <div>
+        <h3>Now try to break out.</h3>
+        <p class="lead">You’re the app. I’m the box.</p>
+        <div id="tries">
+          <button data-try="files">Read their files</button>
+          <button data-try="site">Visit a website</button>
+          <button data-try="key">See the API key</button>
+        </div>
+      </div>
+      <div class="guard">
+        <div role="status"><p class="said">Go on, try.</p><p class="because">I’m very good at this.</p></div>
+        <div class="s-ion"></div>
+        <div class="wants" hidden><span>Read api.tides.example?</span><button aria-label="Allow the example app to read api.tides.example">Allow</button></div>
+      </div>
+    </div>
+    <p class="more"><a href="https://github.com/elseform-tech/IO-N/blob/main/docs/architecture.md">Read how Ion is built</a></p>
   </section>
 
   <section id="get" data-hue="285">
@@ -120,7 +166,7 @@
       <div class="way" id="way-deb"><p>Or download the .deb for <a href="{{DEB}}">Intel and AMD</a> or <a href="{{DEB_ARM}}">ARM</a>.</p></div>
       <div class="way" id="way-linux"><p>Or download the AppImage for <a href="{{APPIMAGE}}">Intel and AMD</a> or <a href="{{APPIMAGE_ARM}}">ARM</a>, and make it executable.</p></div>
     </div>
-    <p class="fine">Not on Windows yet. New to coding agents? Ion helps you set one up.</p>
+    <p class="fine">No tracking. Not on Windows yet. New to coding agents? Ion helps you set one up.</p>
     <div class="peek" aria-hidden="true"><svg class="face" viewBox="0 0 30 30" aria-hidden="true"><path class="n" d="M3 28V14.5a12 12 0 0 1 24 0V28h-7.5v-2.5a4.5 4.5 0 0 0-9 0V28z"/><path d="M9.3 10v7.2"/><circle cx="18.3" cy="13.6" r="3.5"/></svg></div>
   </section>
 </main>

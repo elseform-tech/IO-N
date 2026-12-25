@@ -91,7 +91,7 @@ function yours(calm) {
     try { await navigator.clipboard.writeText(line); } catch { copied = false; }
     const title = h('h4', { textContent: line, tabIndex: -1 });
     const answer = h('div', { className: 'answer' }, title,
-      h('p', { textContent: `${copied ? 'Copied. ' : ''}Paste it into Claude Code or Codex in Ion, and your agent builds it for real.` }),
+      h('p', { textContent: `${copied ? 'Copied. ' : ''}Paste it into your coding agent in Ion, and it gets built for real.` }),
       h('a', { className: 'get big', href: '#get', textContent: 'Get Ion' }),
       h('button', { className: 'again', textContent: 'Ask for something else', onclick: () => { answer.remove(); form.hidden = false; input.value = ''; input.focus(); } }));
     tile.append(answer);
