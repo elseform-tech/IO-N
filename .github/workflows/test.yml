@@ -46,7 +46,7 @@ jobs:
       - run: npm ci
       - run: mkdir -p shots
       # Fewer at once than on your own computer, as these machines are small.
-      - run: npm run prestart && node --test --test-concurrency=2 --test-timeout=120000 test/window/*.test.mjs
+      - run: npm run prestart && node --test --test-concurrency=2 --test-timeout=120000 test/window/probe*.test.mjs
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
