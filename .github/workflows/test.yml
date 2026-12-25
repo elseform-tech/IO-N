@@ -32,7 +32,7 @@ jobs:
     concurrency:
       group: windows-${{ github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-    runs-on: macos-latest
+    runs-on: macos-15-intel # GitHub is often short of Macs with an Apple chip
     timeout-minutes: 15
     continue-on-error: true
     env:
