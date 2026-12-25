@@ -29,8 +29,12 @@ jobs:
   # Drives real windows. It may fail without stopping a merge until it has passed 20 times in a row here;
   # then take out continue-on-error.
   windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: [1, 2, 3, 4, 5]
     concurrency:
-      group: windows-${{ github.ref }}
+      group: windows-${{ github.ref }}-${{ matrix.copy }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: macos-15-intel # GitHub is often short of Macs with an Apple chip
     timeout-minutes: 15
@@ -50,6 +54,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: shots
+          name: shots-${{ matrix.copy }}
           path: shots
           if-no-files-found: ignore
