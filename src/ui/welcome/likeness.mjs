@@ -1,5 +1,6 @@
 // Small likenesses of Claude Code and Codex, so the agent in the guide is recognisably the one people then meet.
-const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+import { h } from '../parts.mjs';
+
 const line = (text, className = '') => h('p', { className, textContent: text });
 
 function mascot() {

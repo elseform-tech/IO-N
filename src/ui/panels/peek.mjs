@@ -1,8 +1,8 @@
 // A terminal's own screen, live, somewhere other than its tile. What is typed here goes to that terminal,
 // so an agent in any project can be answered without leaving this one.
 import { hex, palette } from '../mini.mjs';
+import { h } from '../parts.mjs';
 
-const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const KEYS = { Backspace: '\x7f', Tab: '\t', ArrowUp: 'A', ArrowDown: 'B', ArrowRight: 'C', ArrowLeft: 'D' };
 const SETTLE = 350; // nothing is passed on until the keys have been still this long, so typing meant for another never answers this one
 // Characters that reorder or hide text are shown, not obeyed: what is approved here must read as it is.

@@ -1,8 +1,8 @@
 // Ion's own version: beside the agents' in their panel, and as an icon at the top edge while there is something to do.
 import { Face } from '../brand.mjs';
 import { ICON, icon } from '../look.mjs';
+import { h } from '../parts.mjs';
 
-const h = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const PLACE = 'Move Ion to Applications to get updates';
 
 /** What there is to say, and what its button does. */

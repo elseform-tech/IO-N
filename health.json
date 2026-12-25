@@ -40,39 +40,7 @@
     ]
   },
   "lines": {},
-  "copied": {
-    "src/ui/panels/inbox.mjs": [
-      51,
-      51,
-      50
-    ],
-    "src/ui/panels/peek.mjs": [
-      50
-    ],
-    "src/ui/panels/status.mjs": [
-      52,
-      51
-    ],
-    "src/ui/panels/update.mjs": [
-      52
-    ],
-    "src/ui/style.css": [
-      56,
-      56
-    ],
-    "src/ui/tiles/app-tile.mjs": [
-      51
-    ],
-    "src/ui/welcome/likeness.mjs": [
-      51
-    ],
-    "src/ui/welcome/tour.mjs": [
-      50
-    ],
-    "src/ui/welcome/welcome.mjs": [
-      51
-    ]
-  },
+  "copied": {},
   "coverage": {
     "lines": 97,
     "branches": 87

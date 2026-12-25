@@ -5,9 +5,9 @@ import { Face } from '../brand.mjs';
 import { ICON, hueOf, icon } from '../look.mjs';
 import { TermTile } from '../tiles/terminal.mjs';
 import { Tour } from './tour.mjs';
+import { h } from '../parts.mjs';
 
 const { host } = window;
-const h = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 /** What is being done, for as long as it takes. */
 function working(text) {
   const p = h('p', { className: 'working' }, h('i', { className: 'spin' }), text);
