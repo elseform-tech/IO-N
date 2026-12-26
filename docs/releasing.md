@@ -7,7 +7,8 @@
 1. In a pull request, raise `version` in `package.json` (`npm version 0.2.0 --no-git-tag-version`), and merge it.
 2. Tag it on `main`: `git tag v0.2.0 && git push origin v0.2.0`.
 
-Installed copies find it within six hours.
+Installed copies find it within six hours. The website needs nothing: each download is also published under a name without
+the version, such as `Ion-mac-arm64.dmg`, and `releases/latest/download/<name>` always leads to the newest. Keep those names.
 
 ## Nightly
 
