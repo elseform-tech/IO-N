@@ -171,9 +171,10 @@ export class Tour {
     split();
     this.forming = new Forming(app, 'a tide clock');
     await this.wait(3400);
+    const { run } = this;
     await this.forming.gather(TIDE);
+    if (this.run !== run) throw run; // being stopped ends the gathering too, and what plays now is not this
     this.forming = null;
-    await this.wait(0);
     app.append(tideClock());
     this.face.mood(null);
     this.face.feel('glad', 1800);
