@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { launch, until, wait } from './helper.mjs';
+import { folder, launch, until, wait } from './helper.mjs';
 
 test('getting started: install an agent, name a project, begin', async (t) => {
   // Pretend agents and installers: one installs, one fails to at first.
@@ -144,4 +144,33 @@ test('getting started holds still for those who ask for less motion', async (t) 
   for (const part of ['Arrange', 'Switch', 'needs you', 'Ask']) await w.locator('.t-parts button').filter({ hasText: part }).click();
   await w.locator('.t-screen .tide').waitFor();
   assert.deepEqual(errors, []);
+});
+
+test('the small Ion stops what it was playing, even as an app takes shape', async (t) => {
+  const { app, w } = await launch({ env: { ION_DIR: folder('tour') } });
+  t.after(() => app.close());
+  await w.emulateMedia({ reducedMotion: 'no-preference' }); // without motion it is a still picture
+  const played = await w.evaluate(async () => {
+    const { Tour } = await import('./welcome/tour.mjs');
+    const { Forming } = await import('./tiles/forming.mjs');
+    const tour = new Tour('claude', { claude: '/ion' });
+    document.body.append(tour.el);
+    tour.wait = (ms) => Tour.prototype.wait.call(tour, ms / 20);
+    tour.parts[0].ms = 0;
+    const parts = [];
+    const { play } = tour;
+    tour.play = (i) => { parts.push(i); return play.call(tour, i); };
+    const { gather } = Forming.prototype;
+    const gathering = new Promise((done, late) => {
+      Forming.prototype.gather = function noted(d) { setTimeout(done, 20); return gather.call(this, d); };
+      setTimeout(() => late(new Error('no app took shape')), 8000);
+    });
+    tour.show(true);
+    await gathering;
+    tour.show(false); // as when a project is opened
+    await new Promise((done) => { setTimeout(done, 600); });
+    tour.end();
+    return parts;
+  });
+  assert.deepEqual(played, [0], 'nothing more is played once it is out of sight');
 });
