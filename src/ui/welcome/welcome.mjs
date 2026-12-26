@@ -15,6 +15,15 @@ function working(text) {
   return p;
 }
 
+/** The next thing to do about Ion's plugin in an agent, which has none or an older one. */
+function plugin(a) {
+  const doing = a.oldPlugin ? 'Updating' : 'Installing';
+  if (a.adding) return { busy: `${doing} Ion plugin in ${a.name}` };
+  if (a.notAdded) return { say: `${doing} the Ion plugin did not work: ${a.notAdded}`, act: 'Try again', task: 'add' };
+  if (a.oldPlugin) return { say: 'A newer Ion plugin is out', act: 'Update Ion plugin', task: 'add' };
+  return { say: `Type @Ion to ask ${a.name} for an app`, act: 'Install Ion plugin', task: 'add' };
+}
+
 export class Welcome {
   /** onDone(dir, agent) opens a project. onLeave is given when there is a project to go back to. */
   constructor({ agent, about, version, home, hue, onDone, onLeave }) {
@@ -75,8 +84,7 @@ export class Welcome {
     if (a.signedOut) return { say: a.signin && gives, act: a.signin && 'Sign in', task: 'signin' };
     if (a.failed) return { say: `The update did not work: ${a.failed}`, act: 'Try again', task: 'update' };
     if (a.behind) return { act: `Update to ${a.latest}`, task: 'update' };
-    if (a.adding) return { busy: `Installing Ion plugin in ${a.name}` };
-    if (a.canAdd) return { say: a.notAdded ? `Installing the Ion plugin did not work: ${a.notAdded}` : `Type @Ion to ask ${a.name} for an app`, act: a.notAdded ? 'Try again' : 'Install Ion plugin', task: 'add' };
+    if (a.adding || a.canAdd) return plugin(a);
     return { say: this.about.find((x) => x.id === a.id).note };
   }
 

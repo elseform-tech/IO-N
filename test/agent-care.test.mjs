@@ -64,6 +64,21 @@ test('Ion is added to an agent’s own list, or it says why not', async () => {
   assert.equal(said.length, count);
 });
 
+test('an older Ion in the agent’s own list is an update, and still there if that fails', async () => {
+  const { agents, said } = make();
+  const has = (version, enabled = true) => fs.writeFileSync(path.join(bin, 'list'), JSON.stringify({ installed: [{ pluginId: 'ion@ion', enabled, version }] }));
+  const found = (all) => { const { canAdd, oldPlugin, notAdded } = of(all, 'codex'); return [canAdd, oldPlugin, notAdded ?? null]; };
+  put('codex', `case "$1" in --version) echo 1.0.0 ;; list) cat ${bin}/list ;; add) echo no room ;; esac`);
+  has('0.9.0');
+  assert.deepEqual(found(await agents.check()), [true, true, null]);
+  await agents.add('codex');
+  assert.deepEqual(found(said.at(-1)), [true, true, 'no room'], 'the old one does not count as added');
+  has('0.9.0', false);
+  assert.deepEqual(found(await agents.check()).slice(0, 2), [true, false], 'one that is turned off is installed again');
+  has('1.0.0');
+  assert.deepEqual(found(await agents.check()).slice(0, 2), [false, false]);
+});
+
 test('Codex sometimes gives no answer when asked for its list, so it is asked once more', async () => {
   const { agents } = make();
   put('codex', `[ -f ${bin}/asked ] || { touch ${bin}/asked; exit 0; }; echo '{"installed":[]}'`);

@@ -86,7 +86,7 @@ esac
   assert.deepEqual(errors, []);
 });
 
-test('the icon points out once that the Ion plugin can be installed, to who uses that agent', async (t) => {
+test('the icon points out once that the Ion plugin can be updated, to who uses that agent', async (t) => {
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ionbin-'));
   const list = path.join(bin, 'agents.json');
   const offer = (version) => fs.writeFileSync(list, JSON.stringify({
@@ -113,10 +113,11 @@ case "$1" in --version) echo 0.1.0 ;; list) echo '{"installed":[{"pluginId":"ion
   await one.w.click('#new-codex');
   await until('lights up', () => lit(one.w));
   await until('both are pretend', () => ['claude', 'codex'].every((x) => fs.existsSync(path.join(bin, `${x}-ran`))));
-  assert.equal(await one.w.locator('#agents').getAttribute('title'), 'Agents, the Ion plugin can be installed in Codex');
+  assert.equal(await one.w.locator('#agents').getAttribute('title'), 'Agents, the Ion plugin can be updated in Codex');
   await one.snap('agents-light');
   await one.w.click('#agents');
-  await one.w.locator('[aria-label="Install Ion plugin in Codex"]').waitFor();
+  await one.w.locator('[aria-label="Update Ion plugin in Codex"]').waitFor();
+  assert.match(await one.w.locator('.agent').filter({ hasText: 'Codex' }).innerText(), /A newer Ion plugin is out/);
   await wait(400); await one.snap('agents-plugin');
   await one.w.keyboard.press('Escape');
   await checked(one.w);

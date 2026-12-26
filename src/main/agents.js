@@ -94,13 +94,14 @@ class Agents {
 
   async version(file) { return /\d+\.\d+\.\d+/.exec(await this.ask(file, ['--version']))?.[0] ?? null; }
 
-  /** Whether Ion is in the agent's own list: null if it has none, or it could not be read. */
+  /** Whether Ion is in the agent's own list, or 'old' for an older version of it: null if it has none, or it could not be read. */
   async listed(file, plugin) {
     if (!plugin) return null;
     try {
       const said = await this.ask(file, plugin.list) || await this.ask(file, plugin.list); // Codex sometimes stalls, once
       const all = JSON.parse(said.slice(said.indexOf('{'), said.lastIndexOf('}') + 1)).installed;
-      return all.some((p) => p.pluginId === plugin.id && p.enabled && p.version === plugin.version);
+      const mine = all.find((p) => p.pluginId === plugin.id && p.enabled);
+      return !!mine && (mine.version === plugin.version || (newer(plugin.version, mine.version) && 'old'));
     } catch { return null; }
   }
 
@@ -125,8 +126,8 @@ class Agents {
       let said = '';
       for (const args of this.steps(id)) said = await this.ask(file, args);
       it.listed = await this.listed(file, plugin);
-      if (!it.listed) note('warn', `Adding Ion to ${id} failed`);
-      if (!it.listed) it.notAdded = (said.trim().split('\n').at(-1) || 'It gave no reason').slice(0, 200);
+      if (it.listed !== true) note('warn', `Adding Ion to ${id} failed`);
+      if (it.listed !== true) it.notAdded = (said.trim().split('\n').at(-1) || 'It gave no reason').slice(0, 200);
     } catch (e) { it.notAdded = e.message; note('warn', `Adding Ion to ${id} failed: ${e.code ?? e.name}`); } finally {
       it.adding = false;
       this.report();
@@ -198,7 +199,7 @@ class Agents {
   report() {
     const all = Object.entries(AGENTS).map(([id, a]) => {
       const { installed, version, latest, updating, failed, signedOut, passed, listed, adding, notAdded } = this.about[id] ?? {};
-      return { id, name: a.name, installed, version, latest, updating, failed, signedOut, adding, notAdded, canAdd: !!installed && listed === false, plugin: a.plugin?.version, behind: !!version && !!a.update && newer(latest, version) && passed !== latest };
+      return { id, name: a.name, installed, version, latest, updating, failed, signedOut, adding, notAdded, canAdd: !!installed && (listed === false || listed === 'old'), oldPlugin: listed === 'old', plugin: a.plugin?.version, behind: !!version && !!a.update && newer(latest, version) && passed !== latest };
     });
     this.onChange(all);
     return all;
