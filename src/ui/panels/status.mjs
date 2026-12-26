@@ -5,9 +5,17 @@ import { h, panel } from '../parts.mjs';
 /** What there is to know about its version or Ion's plugin: only the one thing that matters most. */
 function standing(a, checking) {
   if (a.behind) return `${a.latest} is out`;
+  if (a.oldPlugin) return 'A newer Ion plugin is out';
   if (a.canAdd) return 'Type @Ion to ask for an app';
   if (a.latest) return 'Up to date';
   return checking ? '' : 'Could not check for updates';
+}
+
+/** What its button does, and to what. */
+function action(a) {
+  if (!a.installed) return ['Install', a.name];
+  if (a.behind) return ['Update', a.name];
+  return [`${a.oldPlugin ? 'Update' : 'Install'} Ion plugin`, `in ${a.name}`];
 }
 
 export function createStatus(el, button, { check, update, add, setup, tiles, ion, onClose }) {
@@ -20,7 +28,7 @@ export function createStatus(el, button, { check, update, add, setup, tiles, ion
     if (!a.installed) return 'Not installed';
     if (a.updating) return 'Updating';
     if (a.failed) return a.failed;
-    if (a.adding) return 'Installing Ion plugin';
+    if (a.adding) return `${a.oldPlugin ? 'Updating' : 'Installing'} Ion plugin`;
     if (a.notAdded) return a.notAdded;
     const mine = tiles().filter((t) => t.agent === a.id);
     const asking = mine.filter((t) => t.state === 'asking').length;
@@ -39,8 +47,8 @@ export function createStatus(el, button, { check, update, add, setup, tiles, ion
       h('span', { className: 'version', textContent: a.version ?? '' }),
       h('p', { textContent: words(a) }));
     if (a.installed === false || a.behind || a.canAdd) {
-      const does = !a.installed ? 'Install' : a.behind ? 'Update' : 'Install Ion plugin';
-      const act = h('button', { className: 'act', textContent: does, ariaLabel: does === 'Install Ion plugin' ? `Install Ion plugin in ${a.name}` : `${does} ${a.name}`, disabled: !!(a.updating || a.adding) });
+      const [does, to] = action(a);
+      const act = h('button', { className: 'act', textContent: does, ariaLabel: `${does} ${to}`, disabled: !!(a.updating || a.adding) });
       act.onclick = () => {
         if (!a.installed) { el.close(); setup(a.id); return; }
         if (tiles().some((t) => t.agent === a.id)) wasRunning.add(a.id);
@@ -51,14 +59,14 @@ export function createStatus(el, button, { check, update, add, setup, tiles, ion
     return line;
   }
 
-  /** Whether to point out that Ion's plugin can be installed: only to who uses the agent here, and once for each version of it. */
+  /** Whether to point out that Ion's plugin can be installed or updated: only to who uses the agent here, and once for each version of it. */
   const isNew = (a) => tiles().some((t) => t.agent === a.id) && localStorage.getItem(`offered:${a.id}`) !== a.plugin;
 
   function draw() {
     const offers = all.filter((a) => a.canAdd && !a.adding);
     if (el.open) for (const a of offers) localStorage.setItem(`offered:${a.id}`, a.plugin);
     const offer = offers.find(isNew);
-    const news = all.some((a) => a.behind) ? 'an update is out' : offer && `the Ion plugin can be installed in ${offer.name}`;
+    const news = all.some((a) => a.behind) ? 'an update is out' : offer && `the Ion plugin can be ${offer.oldPlugin ? 'updated' : 'installed'} in ${offer.name}`;
     button.classList.toggle('news', !!news);
     button.title = button.ariaLabel = news ? `Agents, ${news}` : 'Agents';
     if (!el.open) return;

@@ -92,6 +92,13 @@ case "$1" in --version) echo 0.9.1 ;; add) sleep 2; touch ${bin}/added ;; list) 
   assert.equal(await w.locator('.where').isVisible(), true);
   await snap('welcome-adding');
   await until('added', async () => await w.locator('.need .working').count() === 0 && fs.existsSync(path.join(bin, 'added')));
+  // An older plugin is offered as an update.
+  const codex = fs.readFileSync(path.join(bin, 'codex'), 'utf8');
+  fs.writeFileSync(path.join(bin, 'codex'), codex.replace('"version":"1"', '"version":"0.9"'));
+  await w.evaluate(() => window.host.call('agents:check'));
+  await until('an update', async () => (await w.locator('.need').innerText()).split(/\n+/).join() === 'A newer Ion plugin is out,Update Ion plugin');
+  fs.writeFileSync(path.join(bin, 'codex'), codex);
+  await w.evaluate(() => window.host.call('agents:check'));
   await w.locator('.one').filter({ hasText: 'Claude Code' }).click();
 
   // The first project needs no more than Enter. A name cannot lead anywhere else.
