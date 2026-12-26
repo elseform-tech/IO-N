@@ -206,6 +206,10 @@ jobs:
           merge-multiple: true
       - name: Publish
         run: |
+          # The website links to these: their names are the same in every version, so releases/latest/download/<name> is always the newest.
+          case $VERSION in *-nightly.*) ;; *)
+            for f in mac-arm64.dmg mac-x64.dmg linux-amd64.deb linux-arm64.deb linux-x86_64.AppImage linux-arm64.AppImage; do cp "out/Ion-$VERSION-$f" "out/Ion-$f"; done ;;
+          esac
           (cd out && sha256sum -- * > /tmp/SHA256SUMS && mv /tmp/SHA256SUMS .)
           case $VERSION in
             *-nightly.*) kind=--prerelease; from=$(git tag --list 'v*' --sort=-creatordate | head -1); first='The newest of `main`, built by itself and tried on macOS and Linux. It updates to later nightly builds.' ;;
