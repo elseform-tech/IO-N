@@ -27,10 +27,6 @@ const OUTER = [
   'ELECTRON_RUN_AS_NODE', 'INIT_CWD',
 ];
 
-/** Whether a prompt asks for an Ion app: /ion, @ion, "ion a clock", or Ion by name together with a request to make something. */
-const wantsApp = (prompt) => /^[/@]ion(:ion)?(\s|$)/i.test(prompt) || /^ion(\s*:|,?\s+(an?|the|my|some)\s)/i.test(prompt)
-  || (/\bion\b/i.test(prompt) && /\b(make|build|create|show|give|draw|design|generate|want|need|add|open)\b/i.test(prompt));
-
 /** A session's id becomes part of a command, and anything in a tile can report one, so it must not read as an option. */
 const isSession = (id) => typeof id === 'string' && /^[a-z0-9][\w-]*$/i.test(id);
 /** What a tile runs first: its agent, back in the conversation it had. */
@@ -150,6 +146,15 @@ class Terminals {
     this.changed();
   }
 
+  /** The agent is about to make a new app, so room is made for it. Only while it is known to work: its end takes the room back. */
+  prepare(id, ask) {
+    const t = this.all.get(id);
+    if (!t || !(t.state === 'working' || t.state === 'asking' || t.interrupted)) return;
+    // Not through set, which would stop looking for proof of an Escape pressed just before.
+    Object.assign(t, { state: 'working', forming: true, interrupted: false });
+    this.send('agent', { id, agent: t.agent, state: 'working', forming: true, ask: String(ask ?? '').replace(/\s+/g, ' ').trim().slice(0, 160) });
+  }
+
   /** The app arrived, or its place was closed. */
   formed(id) { const t = this.all.get(id); if (t) t.forming = false; }
 
@@ -200,8 +205,7 @@ class Terminals {
     if (t.live !== e.session_id) return;
     if (name === 'UserPromptSubmit') {
       t.session = isSession(e.session_id) ? e.session_id : null; // only a session with a prompt can be resumed
-      const prompt = (e.prompt || '').trim().replace(/^\[@Ion\]\(plugin:[^)]*\)\s*/i, '@ion '); // how Codex writes a mention
-      this.set(id, t, 'working', !!t.forming || wantsApp(prompt), prompt.replace(/^[/@]?ion(:ion\b|:)?,?\s+|^(please\s+)?(make|build|create)\s+(me\s+)?an?\s+ion\s+app(\s*:|\s+(for|of|that\s+shows))?\s*/i, '').slice(0, 160));
+      this.set(id, t, 'working', !!t.forming); // only the agent can tell whether a new app is wanted: see prepare
       this.changed();
     } else if (name === 'PermissionRequest' || (name === 'Notification' && e.notification_type === 'permission_prompt')) {
       if (t.state === 'working') this.set(id, t, 'asking', undefined, undefined, noteOf(e));
@@ -231,4 +235,4 @@ function folderIn(argv) {
   return path.isAbsolute(dir ?? '') && isDir(dir) ? dir : null;
 }
 
-module.exports = { folderIn, Terminals, withCurl, wantsApp, noteOf, opening, isDir, pickShell };
+module.exports = { folderIn, Terminals, withCurl, noteOf, opening, isDir, pickShell };

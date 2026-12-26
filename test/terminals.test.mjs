@@ -7,11 +7,6 @@ import agents from '../src/main/agents.js';
 import logs from '../src/main/log.js';
 import terminals from '../src/main/terminals.js';
 
-test('room is made for an app when Ion is asked for one, and not otherwise', () => {
-  for (const p of ['/ion a clock', '/ion', '@ion a clock', '@Ion a clock', '/ion:ion a clock', 'ion a clock', 'ion: clock', 'make me an Ion app that shows PRs', 'I want an ion dashboard']) assert.ok(terminals.wantsApp(p), p);
-  for (const p of ['/ionic', '@ionic a clock', '@ion/readme.md is wrong', 'ion is quiet today', 'make a dashboard', 'why is ion so quiet', 'create a function', 'add a region option']) assert.ok(!terminals.wantsApp(p), p);
-});
-
 const fresh = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ionterm-'));
 const until = async (what, fn) => { for (let i = 0; i < 100; i += 1) { if (fn()) return; await new Promise((r) => { setTimeout(r, 50); }); } throw new Error(`never happened: ${what}`); };
 function make() {
@@ -79,6 +74,7 @@ test('Escape stops Claude only with proof: its transcript, or a screen fallen st
   all.all.set('t', t);
   const hook = (name, more) => all.hook('t', { hook_event_name: name, session_id: 's', transcript_path: transcript, ...more }, 'claude');
   hook('UserPromptSubmit', { prompt: '/ion a clock' });
+  all.prepare('t', 'a clock');
   all.write('t', '\x1b');
   assert.equal(t.state, 'working', 'it may only have closed a menu');
   fs.appendFileSync(transcript, '[Request interrupted by user]\n');
