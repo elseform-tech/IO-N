@@ -52,13 +52,13 @@ Both ways use the same socket, which only the user can reach.
 
 - **Hooks** tell Ion what the agent is doing: a prompt was sent, permission is needed, it has finished. `terminals.js`
   turns them into the states seen on tiles, the face and the inbox.
-- **Tools** let the agent act: create, update, open, close, get and list Ion apps.
+- **Tools** let the agent act: make room for, create, update, open, close, get and list Ion apps.
 
 [agents.md](agents.md) has the details.
 
 ## When an app is asked for
 
-1. The prompt hook fires. Ion sees that an app is wanted and makes room for it.
+1. The agent sees that a new app is wanted and calls `prepare_ion_app`. Ion makes room for it.
 2. The agent writes the app and calls `create_ion_app`.
 3. `mcp.mjs` passes it on through the socket, and `apps.js` saves it.
 4. The window shows it in a sandboxed frame.

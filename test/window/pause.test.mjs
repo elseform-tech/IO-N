@@ -20,6 +20,7 @@ test('the waiting tile outlives Escape', async (t) => {
   // Escape while Claude's screen keeps moving: it is still at work, and so is the tile.
   await w.keyboard.type('for i in $(seq 60); do echo $i; sleep 0.1; done\n');
   await say('UserPromptSubmit', { prompt: '/ion a lighthouse' });
+  await call('prepare_ion_app', { ask: 'a lighthouse' });
   await until('waiting', waiting);
   await w.keyboard.press('Escape');
   await wait(3500);
@@ -54,6 +55,7 @@ test('the waiting tile outlives Escape', async (t) => {
   await wait(300);
   assert.equal(await waiting(), 0);
   await say('UserPromptSubmit', { prompt: '/ion a buoy' });
+  await call('prepare_ion_app', { ask: 'a buoy' });
   await until('waiting again', waiting);
   await w.keyboard.press('Escape');
   await until('still', paused, 4500);

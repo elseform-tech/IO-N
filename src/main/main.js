@@ -62,6 +62,7 @@ const bridge = openBridge({
     const project = store.projectOf(tile) ?? dir;
     const told = (a) => apps.describe(a, project);
     switch (method) {
+      case 'prepare_ion_app': terminals.prepare(tile, params.ask); return 'There is room for it. Now write the app and call create_ion_app.';
       case 'create_ion_app': return told(apps.create({ ...params, dir, project, origin: tile }));
       case 'update_ion_app': return told(apps.update({ ...params, project, origin: tile }));
       case 'open_ion_app': {

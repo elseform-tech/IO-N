@@ -18,7 +18,8 @@ test('codex reports like claude does, and also when it is interrupted', () => {
   all.ran('t', 'codex');
   hook('SessionStart', { source: 'startup' });
   hook('UserPromptSubmit', { prompt: 'make an Ion app: a tide clock' });
-  assert.deepEqual(last(), { id: 't', agent: 'codex', state: 'working', forming: true, ask: 'a tide clock', note: undefined });
+  all.prepare('t', 'a tide clock');
+  assert.deepEqual(last(), { id: 't', agent: 'codex', state: 'working', forming: true, ask: 'a tide clock' });
   hook('PermissionRequest');
   assert.equal(last().state, 'asking');
   hook('PostToolUse');
@@ -31,6 +32,30 @@ test('codex reports like claude does, and also when it is interrupted', () => {
   assert.deepEqual([last().state, last().forming, t.session], ['done', false, 's']);
   all.ran('t', null); // the shell says it ended, whether or not Codex did
   assert.deepEqual([t.agent, t.live, t.session, last().state], [null, null, null, null]);
+});
+
+test('only the agent makes room for an app, whatever the prompt says', () => {
+  const { all, last, hook } = tile();
+  for (const prompt of ['/ion list my apps', '@ion make the clock blue', '[@Ion](plugin:ion) plan a clock', 'design an Ion app, but do not make it']) {
+    hook('UserPromptSubmit', { prompt });
+    assert.deepEqual([last().state, last().forming], ['working', false], prompt);
+  }
+  all.prepare('t', `a  tide\nclock ${'x'.repeat(400)}`);
+  assert.deepEqual([last().state, last().forming, last().ask.length], ['working', true, 160]);
+  assert.match(last().ask, /^a tide clock x/);
+  hook('Stop');
+  assert.equal(last().forming, false);
+});
+
+test('no room is made that nothing would take back', () => {
+  const { all, t, last, hook } = tile();
+  all.prepare('gone', 'a clock');
+  all.prepare('t', 'a clock'); // its hooks were not allowed, so its end would not be heard
+  assert.deepEqual([last(), t.forming], [undefined, undefined]);
+  hook('UserPromptSubmit', { prompt: 'a clock' });
+  hook('PermissionRequest');
+  all.prepare('t'); // it was allowed, and what it is for need not be said
+  assert.deepEqual([last().state, last().forming, last().ask], ['working', true, '']);
 });
 
 test('what codex is asked to trust reads the same every time, so it asks once', () => {

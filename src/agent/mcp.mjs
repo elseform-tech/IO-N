@@ -25,7 +25,9 @@ const server = new McpServer({ name: 'ion', version: '0.1.0' }, {
 
 Create one only when the user types /ion or @Ion, begins a message with the word ion ("ion a tide clock"), or asks for Ion by name, meaning this workspace and not something else called ion. Otherwise treat requests for apps, dashboards and games as normal project work. Once an Ion app exists, follow-up requests about it need no special word.
 
-For an Ion app, write no project files. Build a complete first version right away instead of asking design questions, then refine it from feedback.`,
+When a new Ion app is wanted, call prepare_ion_app before anything else, then write the app. Do not call it to change, open, list or talk about apps.
+
+For an Ion app, write no project files. Build a complete first version right away instead of asking design questions, then refine it from feedback. If the user asks only for a list, an answer, ideas, a design or a plan, give that and create nothing.`,
 });
 
 const tool = (name, description, inputSchema) => server.registerTool(name, { description, inputSchema }, async (args) => ({
@@ -55,7 +57,9 @@ const access = z.array(z.object({
 const version = z.number().int().min(1).describe('The number of an earlier version, from get_ion_app');
 const onlyHere = z.boolean().describe('The app is about this one project. It is listed under it, and opening it goes there.');
 
-tool('create_ion_app', `Create an Ion app and open it as a tile beside this terminal. Only when the user types /ion or @Ion, begins a message with the word ion, or asks for Ion by name.
+tool('prepare_ion_app', 'Make room beside this terminal for a new Ion app, where the user sees that it is on its way. Call it first, as soon as you know that you will create one, before writing it or looking anything up. Never for a change to an app that exists, for opening or listing apps, or for a question, a design or a plan: nothing would arrive there.',
+  { ask: z.string().min(1).max(160).describe('What the app is, in a few words of the user, for example "a tide clock"') });
+tool('create_ion_app', `Create an Ion app and open it as a tile beside this terminal. Only when the user types /ion or @Ion, begins a message with the word ion, or asks for Ion by name. Call prepare_ion_app first.
 
 It runs in a sandbox: no external scripts, fonts or images, no localStorage, no alert or prompt, and fetch, XMLHttpRequest and WebSocket do not work. Everything is inline. It can still be online, and useful: search, look things up, control something, send something.
 
