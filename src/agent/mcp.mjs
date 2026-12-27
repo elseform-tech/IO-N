@@ -39,13 +39,11 @@ Finish with one short sentence.`;
 const server = new McpServer({ name: 'ion', version: '0.1.0' }, {
   instructions: thread || `This terminal is a tile inside Ion, a tiling workspace. An "Ion app" is a small disposable app shown as another tile beside it. It is not part of the user's project.
 
-Use it only when the user types /ion or @Ion, begins a message with the word ion ("ion a tide clock"), or asks for Ion by name, meaning this workspace and not something else called ion. Otherwise treat requests for apps, dashboards and games as normal project work. Once an Ion app exists, follow-up requests about it need no special word.
-
-You do not write these apps yourself. Each has an agent of its own, on its tile. Pass on what the user wants, with create_ion_app for a new app or update_ion_app for one that exists, say so in one short sentence, and carry on with whatever you were doing. If the user asks only for a list, an answer, ideas, a design or a plan, give that yourself and pass nothing on.`,
+The user has these apps made and changed with New app under the apps icon, or by pressing Ion on an app's tile. Each app has an agent of its own there; you cannot make or change one. If the user asks you for one, meaning this workspace and not something else called ion, say so in one sentence. That agent can read what is said here but not what only you worked out, so give the user the numbers or names it would need. Otherwise treat requests for apps, dashboards and games as normal project work.`,
 });
 
-const tool = (name, description, inputSchema, method = name) => server.registerTool(name, { description, inputSchema }, async (args) => ({
-  content: [{ type: 'text', text: JSON.stringify(await call(method, { ...args, dir: process.env.CLAUDE_PROJECT_DIR || process.cwd() }), null, 2) }],
+const tool = (name, description, inputSchema) => server.registerTool(name, { description, inputSchema }, async (args) => ({
+  content: [{ type: 'text', text: JSON.stringify(await call(name, { ...args, dir: process.env.CLAUDE_PROJECT_DIR || process.cwd() }), null, 2) }],
 }));
 
 const id = z.string();
@@ -72,8 +70,8 @@ const version = z.number().int().min(1).describe('The number of an earlier versi
 const basedOn = z.number().int().min(1).describe('The version of the app this change is made to: "version" in what get_ion_app or your own last change gave. If the app has changed since, Ion refuses, so that nobody\'s work is lost.');
 const onlyHere = z.boolean().describe('The app is about this one project. It is listed under it, and opening it goes there.');
 
-/** For the agent of one app, which writes it. */
-function ownTools() {
+// Only the agent of one app writes it.
+if (about) {
   tool('update_ion_app', `Change an Ion app, in every project where it is open. Omitted fields stay the same, and earlier versions are kept. The user must allow changed feeds or access again, and any change to the code of an app that has a key, may send, or has both feeds and access.
 
 It runs in a sandbox with everything inline: no external scripts, fonts or images, and no fetch, WebSocket, workers, WebAssembly, eval, localStorage, dialogs, camera, microphone, full screen or downloads. Instead:
@@ -96,14 +94,6 @@ ${fs.readFileSync(new URL('design.md', import.meta.url), 'utf8')}`,
   tool('read_conversation', 'Read what the user and the agent in their project lately said to each other. Their words only, the latest last.', {});
 }
 
-/** For an agent in the project, which passes on what the user wants of an app. */
-function projectTools() {
-  const ask = z.string().min(1).max(8000).describe('What the user wants, in their own words, as they said it to you. Add what those words refer to if it is only in your conversation or was worked out by you: the numbers, the decision, the names of files. Do not add ideas, design or how to build it.');
-  tool('create_ion_app', 'Have a new Ion app made. Only when the user types /ion or @Ion, begins a message with the word ion, or asks for Ion by name. It opens as a tile beside this terminal, where an agent of its own writes it and the user can follow it. This returns at once; do not wait for the app.', { ask }, 'ask_ion');
-  tool('update_ion_app', 'Have an Ion app changed, or a change to it undone, by the agent of its own that wrote it. Find its id with list_ion_apps. This returns at once.', { id, ask }, 'ask_ion');
-}
-
-if (about) ownTools(); else projectTools();
 tool('open_ion_app', 'Open an Ion app in this project, also one made in another. If it has feeds or access, the user presses run again before it starts.', { id });
 tool('close_ion_app', 'Put an Ion app away in this project. It is kept, stays open in other projects, and can be opened again.', { id });
 tool('get_ion_app', 'Read an Ion app, including its HTML, and which earlier versions there are. With version, read that earlier one instead: its HTML, feeds and access as they were.', { id, version: version.optional() });

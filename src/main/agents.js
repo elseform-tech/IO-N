@@ -26,20 +26,17 @@ const AGENTS = {
     install: 'curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh', signin: 'codex login', login: ['login', 'status'], update: ['update'],
     feed: 'https://registry.npmjs.org/@openai/codex/latest',
     resume: (session) => `codex resume ${session}`,
-    // Its @ list shows only installed plugins, so Ion's is installed with Codex's own commands, when the user asks for it.
-    plugin: { id: 'ion@ion', version: '1.3.0', files: 'codex', list: ['plugin', 'list', '--json'], add: [['plugin', 'marketplace', 'add', '{files}'], ['plugin', 'add', 'ion@ion']] },
-    slash: 'space', // it refuses commands it does not know, so Ion sends /ion with a space before it
     interrupts: true, // it reports being interrupted; for the others Ion has to work it out
     note: 'Codex asks once to trust Ion’s hooks. They tell Ion when it needs you.',
   },
 };
 /** The part the window needs. */
-const face = ([id, a]) => ({ id, name: a.name, short: a.short ?? a.name, account: a.account ?? a.name, slash: a.slash, ctrlEnter: a.ctrlEnter, note: a.note });
+const face = ([id, a]) => ({ id, name: a.name, short: a.short ?? a.name, account: a.account ?? a.name, ctrlEnter: a.ctrlEnter, note: a.note });
 // Tests point this at pretend agents, so nothing real is ever installed or updated by them.
 if (process.env.ION_AGENTS) {
   for (const [id, a] of Object.entries(JSON.parse(fs.readFileSync(process.env.ION_AGENTS, 'utf8')))) {
-    const { short, account, resume, slash, ctrlEnter, interrupts, note, ask } = AGENTS[id] ?? {}; // what an agent is stays; what would run is replaced
-    AGENTS[id] = { short, account, resume, slash, ctrlEnter, interrupts, note, ask, ...a };
+    const { short, account, resume, ctrlEnter, interrupts, note, ask } = AGENTS[id] ?? {}; // what an agent is stays; what would run is replaced
+    AGENTS[id] = { short, account, resume, ctrlEnter, interrupts, note, ask, ...a };
   }
 }
 
@@ -55,8 +52,8 @@ function newer(a, b) {
 }
 
 class Agents {
-  constructor(shell, onChange = () => {}, dataDir = os.tmpdir()) {
-    Object.assign(this, { shell, onChange, dataDir, about: {} }); // about: id -> what was last found out
+  constructor(shell, onChange = () => {}) {
+    Object.assign(this, { shell, onChange, about: {} }); // about: id -> what was last found out
     this.refresh();
   }
 
@@ -93,46 +90,6 @@ class Agents {
 
   async version(file) { return /\d+\.\d+\.\d+/.exec(await this.ask(file, ['--version']))?.[0] ?? null; }
 
-  /** Whether Ion is in the agent's own list, or 'old' for an older version of it: null if it has none, or it could not be read. */
-  async listed(file, plugin) {
-    if (!plugin) return null;
-    try {
-      const said = await this.ask(file, plugin.list) || await this.ask(file, plugin.list); // Codex sometimes stalls, once
-      const all = JSON.parse(said.slice(said.indexOf('{'), said.lastIndexOf('}') + 1)).installed;
-      const mine = all.find((p) => p.pluginId === plugin.id && p.enabled);
-      return !!mine && (mine.version === plugin.version || (newer(plugin.version, mine.version) && 'old'));
-    } catch { return null; }
-  }
-
-  /** The commands that put Ion in the agent's own list. Its files are kept in Ion's data folder, as the app itself may be moved. */
-  steps(id) {
-    const { plugin } = AGENTS[id];
-    const files = path.join(this.dataDir, `${id}-plugin`);
-    fs.rmSync(files, { recursive: true, force: true });
-    fs.cpSync(path.join(__dirname, '../agent', plugin.files), files, { recursive: true });
-    return plugin.add.map((args) => args.map((x) => (x === '{files}' ? files : x)));
-  }
-
-  /** Puts Ion in the agent's own list, when the user installs the agent through Ion or asks for it. */
-  async add(id) {
-    const plugin = Object.hasOwn(AGENTS, id) && AGENTS[id].plugin;
-    const it = this.about[id] ??= {};
-    if (!plugin || it.adding) return;
-    Object.assign(it, { adding: true, notAdded: null });
-    this.report();
-    try {
-      const file = await this.find(id);
-      let said = '';
-      for (const args of this.steps(id)) said = await this.ask(file, args);
-      it.listed = await this.listed(file, plugin);
-      if (it.listed !== true) note('warn', `Adding Ion to ${id} failed`);
-      if (it.listed !== true) it.notAdded = (said.trim().split('\n').at(-1) || 'It gave no reason').slice(0, 200);
-    } catch (e) { it.notAdded = e.message; note('warn', `Adding Ion to ${id} failed: ${e.code ?? e.name}`); } finally {
-      it.adding = false;
-      this.report();
-    }
-  }
-
   /** Looks at every agent. Nothing is changed, and the request for the newest version says nothing about the user. */
   async check() {
     await Promise.all(Object.entries(AGENTS).map(async ([id, a]) => {
@@ -140,15 +97,13 @@ class Agents {
       const file = await this.find(id);
       it.installed = !!file;
       if (!file || it.updating) return;
-      const [version, login, listed] = await Promise.all([
+      const [version, login] = await Promise.all([
         this.version(file),
         a.login ? this.ask(file, a.login) : '',
-        this.listed(file, a.plugin),
         a.feed && Date.now() - (it.asked ?? 0) > FRESH ? this.newest(id, a.feed, it) : null,
       ]);
       if (it.updating) return; // it began meanwhile, and will report for itself
       it.version = version;
-      if (!it.adding) it.listed = listed;
       it.signedOut = /not logged in|"loggedIn":\s*false/i.test(login);
     }));
     return this.report();
@@ -197,8 +152,8 @@ class Agents {
 
   report() {
     const all = Object.entries(AGENTS).map(([id, a]) => {
-      const { installed, version, latest, updating, failed, signedOut, passed, listed, adding, notAdded } = this.about[id] ?? {};
-      return { id, name: a.name, installed, version, latest, updating, failed, signedOut, adding, notAdded, canAdd: !!installed && (listed === false || listed === 'old'), oldPlugin: listed === 'old', plugin: a.plugin?.version, behind: !!version && !!a.update && newer(latest, version) && passed !== latest };
+      const { installed, version, latest, updating, failed, signedOut, passed } = this.about[id] ?? {};
+      return { id, name: a.name, installed, version, latest, updating, failed, signedOut, behind: !!version && !!a.update && newer(latest, version) && passed !== latest };
     });
     this.onChange(all);
     return all;

@@ -63,38 +63,6 @@ for (const agent of ['claude', 'codex']) {
   });
 }
 
-test('/ion reaches an agent that refuses commands it does not know', async (t) => {
-  const dir = folder('box');
-  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ionbin-'));
-  fs.writeFileSync(path.join(bin, 'box.js'), BOX);
-  fs.writeFileSync(path.join(bin, 'codex'), `#!/bin/sh\nexec node ${bin}/box.js\n`, { mode: 0o755 });
-  const { app, w, errors } = await launch({ env: { ION_DIR: dir } });
-  t.after(() => app.close());
-  await tileSocket(w, dir);
-  await w.keyboard.type(`export PATH=${bin}:$PATH; codex\n`);
-  await until('box', async () => { await w.keyboard.type('hi\n'); await wait(400); return fs.existsSync(path.join(dir, 'sent.txt')); });
-  const sent = () => fs.readFileSync(path.join(dir, 'sent.txt'), 'utf8').trim().split('\n').filter((l) => !/\bhi$/.test(l));
-  for (const [i, line] of ['/ion a tide clock', '/model', '/ionic', 'see /ion here', '/ion'].entries()) {
-    await w.keyboard.type(line, { delay: 5 });
-    await wait(150);
-    await w.keyboard.press('Enter');
-    await until(line, () => sent().length === i + 1);
-    await wait(150);
-  }
-  // Typing on without a pause must not get into the message before it.
-  await w.keyboard.type('/ion a lamp');
-  await wait(150);
-  await w.keyboard.press('Enter');
-  await w.keyboard.type('next');
-  await wait(400);
-  await w.keyboard.press('Enter');
-  await until('both', () => sent().length === 7);
-  assert.deepEqual(sent().splice(5), ['sent /ion a lamp', 'sent next']);
-  assert.deepEqual(sent().slice(0, 5), ['sent /ion a tide clock', 'refused /model', 'refused /ionic', 'sent see /ion here', 'sent /ion']);
-  assert.equal(await w.locator('.ion-hint').count(), 0, 'nothing of Ion is drawn over the agent');
-  assert.deepEqual(errors, []);
-});
-
 test('one inbox for every project and both agents', async (t) => {
   const [one, two, three] = ['harbour', 'lantern', 'orchard'].map(folder);
   const { app, w, errors, snap } = await launch({ env: { ION_DIR: one } });

@@ -24,7 +24,7 @@ test('an app has a thread of its own: out of sight, limited, and shown on the ap
   const { w, errors, snap, started, dir, made, ask, shows, choice } = await withApp(t);
   await ask('bigger');
   await until('changed', async () => await shows() === 'claude 1');
-  assert.deepEqual(started(), [{ me: 'claude', ask: `About the Ion app ${made.id}: bigger`, old: null, cwd: fs.realpathSync(dir), thread: made.id, online: true, limited: true }]);
+  assert.deepEqual(started(), [{ me: 'claude', ask: `About the Ion app ${made.id}: bigger`, old: null, cwd: fs.realpathSync(dir), thread: made.id, limited: true }]);
   assert.equal(await w.locator('.tile').count(), 2, 'it takes no room of its own');
   assert.equal(await w.locator('.change .box:not(.away)').count(), 0);
   await until('finished', async () => !(await w.locator('.change.working').count()));
@@ -196,48 +196,13 @@ test('a thread that breaks off says so, and one app keeps one thread in two proj
   assert.deepEqual(errors, []);
 });
 
-test('an agent in the project passes on what is for an app: a new one, or a change, and carries on', async (t) => {
-  const { w, errors, made, started, passed, shows, call, snap, app, dir } = await withApp(t);
-  await w.click('#new-codex');
-  await until('an agent in the project', () => started().length === 1);
-  await wait(500);
-  const main = w.locator('.tile:has(> .fill.term)').last();
-  const say = async (text) => { await main.click(); await w.keyboard.type(text); await w.keyboard.press('Enter'); };
-  await say('/ion a buoy');
-  await until('its own agent', () => started().length === 2);
-  await wait(300); await snap('passed-on');
-  assert.deepEqual([started()[1].me, started()[1].limited, started()[1].thread], ['codex', true, passed()[0].result.id], 'with the agent it was asked of');
-  assert.match(started()[1].ask, /: a buoy$/);
-  assert.equal(started()[1].online, false, 'an agent cannot get out to the internet through it');
-  assert.equal(await w.evaluate(() => !document.activeElement.closest('.change')), true, 'the keyboard stays where the user is');
-  await until('made', async () => (await call('get_ion_app', { id: passed()[0].result.id })).html === '<p>codex 1</p>');
-
-  // A change goes the same way, keeps the agent the app was with.
-  const tile = w.locator('.tile', { has: w.locator(`iframe[src*="${made.id}"]`) });
-  await tile.locator('.ask').click();
-  await tile.locator('.to button[aria-label="Claude"]').click();
-  await w.keyboard.type('bigger');
-  await w.keyboard.press('Enter');
-  await until('changed', async () => await shows() === 'claude 1');
-  await until('finished', async () => !(await w.locator('.change.working').count()));
-  await say(`/ion ${made.id}: wait for me`);
-  await until('taken up', () => started().length === 4);
-  assert.deepEqual([started()[3].me, !!started()[3].old], ['claude', true]);
-  await until('at work', () => w.locator('.change.working').count());
-  await say(`/ion ${made.id}: red`);
-  await until('refused', () => passed().length === 3);
-  assert.match(passed()[2].error, /being worked on/);
-  await say('/ion nothing-here: red');
-  await until('unknown', () => passed().length === 4);
-  assert.match(passed()[3].error, /No Ion app/);
-  assert.equal(started().length, 4);
-
-  // It is made just the same while the user is in another project.
-  await say('/ion slow buoy');
+test('an app is made just the same while the user is in another project', async (t) => {
+  const { w, errors, started, shows, app, dir, ask } = await withApp(t);
+  await ask('slow buoy');
+  await until('begun', () => started().length === 1);
   await app.evaluate(({ BrowserWindow }, d) => BrowserWindow.getAllWindows()[0].webContents.send('project', { dir: d }), folder('lantern'));
   await until('away', async () => await w.locator('#where').textContent() === 'lantern');
-  await until('passed', () => passed().length === 5);
-  await until('made out of sight', async () => (await call('get_ion_app', { id: passed()[4].result.id })).html === '<p>codex 1</p>');
-  assert.equal(started().find((s) => s.thread === passed()[4].result.id).cwd, fs.realpathSync(dir));
+  await until('made out of sight', async () => await shows() === 'claude 1');
+  assert.equal(started()[0].cwd, fs.realpathSync(dir));
   assert.deepEqual(errors, []);
 });

@@ -22,7 +22,7 @@ export class Change {
   /**
    * app: decides what the face wears.
    * agents(): who the app's thread can be with, the likeliest first: { agent, name }, live if it runs with this one,
-   * barred if it is busy with another. send(agent, text, passed) with passed if an agent asks, nameOf(agent), bring() for the thread to come to this tile,
+   * barred if it is busy with another. send(agent, text), nameOf(agent), bring() for the thread to come to this tile,
    * leave() when the box closes, closed() when the tile does, heard(news) for the tile itself.
    */
   constructor(el, app, calls) {
@@ -125,20 +125,15 @@ export class Change {
   send() {
     const { draft, to } = this;
     if (!to || to.live || !draft.trim()) return;
-    this.give(to.agent, draft.trim());
-    this.calls.leave();
-  }
-
-  /** What is asked goes to the thread: written here, or passed on by an agent in the project. */
-  give(agent, text, passed = false) {
     this.fresh = false;
     this.close();
-    this.calls.send(agent, text, passed);
+    this.calls.send(to.agent, draft.trim());
+    this.calls.leave();
   }
 
   /** How what was sent is doing, from threads.mjs. What never arrived is still in the box. */
   told(news) {
-    // What was written stays until it has arrived, and what an agent passed on is not it. Something new may be in the box by the time it is done.
+    // What was written stays until it has arrived. Something new may be in the box by the time it is done.
     if (news?.stage === 'lost') this.draft = news.ask ?? this.draft; else if (news?.stage === 'sent' && news.ask === this.draft.trim()) this.draft = '';
     this.stage = news?.stage;
     this.news = news;

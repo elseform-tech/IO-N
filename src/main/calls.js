@@ -32,7 +32,6 @@ function answerCalls({ win, send, store, agents, apps, terminals, threads, updat
   });
   on('agents', async ({ fresh }) => { if (fresh) await agents.refresh(); return agents.list(); });
   on('agents:check', () => agents.check());
-  on('agents:add', ({ id }) => agents.add(id));
   on('agents:update', ({ id }) => agents.update(id));
   on('ion', ({ check } = {}) => (check ? updates.check() : updates.state));
   on('ion:relaunch', () => updates.relaunch(() => app.quit()));

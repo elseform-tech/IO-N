@@ -30,16 +30,16 @@ export function createThreads({ board, running, told, counted }) {
     counted();
   }
 
-  function begin(app, seat, agent, ask, { passed = false, again = false } = {}) {
+  function begin(app, seat, agent, ask, again = false) {
     if (busy(live.get(app))) return; // it is in the middle of something
     if (live.has(app)) drop(live.get(app));
     const id = `h-${crypto.randomUUID().slice(0, 8)}`;
-    const t = { id, kind: 'thread', app, seat: seat.id, board: seat.board, el: h('div', { className: 'screen' }), edge: h('div'), dir: seat.board.dir, hue: seat.hue, state: null, agent, ask, passed, again };
+    const t = { id, kind: 'thread', app, seat: seat.id, board: seat.board, el: h('div', { className: 'screen' }), edge: h('div'), dir: seat.board.dir, hue: seat.hue, state: null, agent, ask, again };
     live.set(app, t);
     agents.set(app, agent);
     board.tiles.set(id, t);
     changeOf(t.seat).slot.append(t.el);
-    t.body = new TermTile({ id, el: t.el, dir: t.dir, agent, thread: app, ask, passed, hue: t.hue, onDir() {}, running: () => running(agent) });
+    t.body = new TermTile({ id, el: t.el, dir: t.dir, agent, thread: app, ask, hue: t.hue, onDir() {}, running: () => running(agent) });
     t.silent = setTimeout(() => { if (t.state === null) { t.stuck = true; tell(t, 'stuck'); } }, SILENT);
     tell(t, 'sent');
   }
@@ -87,7 +87,7 @@ export function createThreads({ board, running, told, counted }) {
       if (t.did) { tell(t, cut ? 'cut' : null); return; }
       const had = await host.call('thread:drop', { app: t.app, agent: t.agent });
       const seat = board.tiles.get(t.seat);
-      if (had && !t.again && seat && !live.has(t.app)) begin(t.app, seat, t.agent, t.ask, { passed: t.passed, again: true }); else tell(t, 'lost', last);
+      if (had && !t.again && seat && !live.has(t.app)) begin(t.app, seat, t.agent, t.ask, true); else tell(t, 'lost', last);
     },
     /** The tile it was on is closed. The conversation is kept. */
     leave(seat) { for (const t of [...live.values()]) if (t.seat === seat) drop(t); },

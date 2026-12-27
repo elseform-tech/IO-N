@@ -97,7 +97,6 @@ const update = createUpdate($('update'), {
 const status = createStatus($('status'), $('agents'), {
   check: () => host.call('agents:check'),
   update: (id) => host.call('agents:update', { id }),
-  add: (id) => host.call('agents:add', { id }),
   setup: (id) => begin(id),
   ion: { row: update.row, check: () => host.call('ion', { check: true }).then(update.heard) },
   tiles: () => [...B.tiles.values()].filter(runs),
@@ -193,7 +192,7 @@ function change(t) {
   const app = B.appOf(t.id).id;
   return {
     agents: () => agentsFor(app),
-    send: (who, text, passed) => threads.begin(app, t, who, text, { passed }),
+    send: (who, text) => threads.begin(app, t, who, text),
     bring: () => threads.bring(app, t),
     nameOf: (id) => AGENT[id],
     closed: () => threads.leave(t.id),
@@ -249,8 +248,6 @@ host.on('agent', (said) => { agentSays(said, { face, map, nameOf: (id) => AGENT[
 host.on('term:data', ({ id, data }) => { if (B.tiles.has(id)) B.tiles.get(id).body?.write(data); else welcome?.write(id, data); });
 host.on('term:exit', ({ id, code }) => { if (B.tiles.get(id)?.kind === 'thread') threads.ended(id); else if (B.tiles.has(id)) B.closeTile(id); else welcome?.ended(id, code); });
 host.on('app:show', B.showApp);
-// Asked of an agent in the project, and passed on by it. The app keeps the agent it was with.
-host.on('app:asked', ({ app, project, ask, agent: by }) => B.tiles.get(B.seatOf(app, B.boardOf(project)))?.body?.change.give(threads.agentOf(app) ?? by ?? agentsFor(app)[0].agent, ask, true));
 host.on('app:face', ({ app }) => B.renewApp(app));
 host.on('app:hide', ({ id, project }) => { const b = B.boardOf(project); if (b) B.putAway(id, b); });
 host.on('app:gone', ({ id }) => B.forgetApp(id));

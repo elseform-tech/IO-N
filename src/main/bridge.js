@@ -5,17 +5,16 @@ const os = require('node:os');
 const path = require('node:path');
 const { AGENTS } = require('./agents.js');
 
-const TOOLS = ['create', 'update', 'open', 'close', 'get', 'revert'].map((v) => `${v}_ion_app`).concat('list_ion_apps', 'read_conversation', 'ask_ion');
+const TOOLS = ['create', 'update', 'open', 'close', 'get', 'revert'].map((v) => `${v}_ion_app`).concat('list_ion_apps', 'read_conversation');
 // Codex remembers that these were allowed by their exact text, so anything that varies must stay in variables.
 const CODEX_EVENTS = ['SessionStart', 'UserPromptSubmit', 'PermissionRequest', 'PostToolUse', 'Interrupt', 'Stop', 'SessionEnd'];
 const EVENTS = ['SessionStart', 'UserPromptSubmit', 'PermissionRequest', 'PostToolUse', 'Notification', 'Stop', 'SessionEnd'];
 
 const CHANGES = ['update_ion_app', 'revert_ion_app', 'open_ion_app', 'close_ion_app'];
-const MAKES = ['create_ion_app', 'ask_ion'];
 /** An app's own thread changes that app and no other. thread: the id of that app, if this comes from one. */
 function keepTo(thread, method, id) {
   if (!thread && method === 'read_conversation') throw new Error('Only an app\'s own thread can read this.');
-  if (thread && (MAKES.includes(method) || (CHANGES.includes(method) && id !== thread))) throw new Error(`This conversation is about the app "${thread}" and can change only that one.`);
+  if (thread && (method === 'create_ion_app' || (CHANGES.includes(method) && id !== thread))) throw new Error(`This conversation is about the app "${thread}" and can change only that one.`);
 }
 
 /** Where a folder really is, if it is there. */
@@ -75,10 +74,9 @@ function openBridge({ onHook, onCall }) {
     /**
      * What limits an app's own thread, as variables for the wrapper. Its commands write only in a scratch folder of that
      * app, and read nothing of the user's but the project: not the rest of the home folder, nor what .env files hold.
-     * reads: the folders it is about. closed: those it must not write in, wherever else it may. passed: an agent asks, not
-     * the user. That agent may have no internet itself, and could be tricked into sending things out this way, so there is none.
+     * reads: the folders it is about. closed: those it must not write in, wherever else it may.
      */
-    limited({ app, reads, closed, passed }) {
+    limited({ app, reads, closed }) {
       const own = path.join(scratch, app);
       fs.mkdirSync(own, { recursive: true });
       const homes = both([os.homedir()]);
@@ -91,9 +89,8 @@ function openBridge({ onHook, onCall }) {
       return {
         ION_SCRATCH: own,
         ION_FILES: `{${Object.entries(files).map(([f, may]) => `${JSON.stringify(f)}="${may}"`).join(',')}}`,
-        ION_PASSED: passed ? '1' : '',
         ION_SETTINGS: JSON.stringify({ ...JSON.parse(claudeSettings), permissions: { deny: [...secret, ...hidden].map((f) => `Read(/${f})`) }, sandbox: {
-          enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false, ...(passed ? { network: { deniedDomains: ['*'] } } : {}),
+          enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false,
           filesystem: { allowWrite: [own], denyWrite: shut, denyRead: [...homes, ...secret], allowRead: open },
         } }),
         GIT_CONFIG_GLOBAL: '/dev/null', // git gives up on one it may not read
@@ -102,7 +99,7 @@ function openBridge({ onHook, onCall }) {
     /** Whether a command leans on a scratch folder: what is there could change after the user has allowed it. */
     scratchy: (command) => command.some((c) => c.includes(path.basename(dir)) || c.includes('ION_SCRATCH')),
     env: {
-      ION_AGENT_IDS: Object.keys(AGENTS).join(' '), ION_SOCKET: socket, ION_MCP: mcp, ION_SETTINGS: settings, ION_PLUGIN: path.join(__dirname, '../agent/plugin'),
+      ION_AGENT_IDS: Object.keys(AGENTS).join(' '), ION_SOCKET: socket, ION_MCP: mcp, ION_SETTINGS: settings,
       ION_NODE: process.execPath, ION_MCP_SCRIPT: script,
       ION_CODEX_HOOKS: `hooks={${CODEX_EVENTS.map((e) => `${e}=[{hooks=[{type="command",command=${JSON.stringify(tell('codex'))},timeout=3}]}]`).join(',')}}`,
       ION_TOOLS: TOOLS.map((t) => `mcp__ion__${t}`).join(','),

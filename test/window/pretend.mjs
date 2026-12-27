@@ -12,7 +12,7 @@ if (args[0] === 'sandbox') process.exit();
 if (args.includes('mcp')) { console.log('[]'); process.exit(); }
 if (args[0] === 'auth' || args[0] === 'login') { console.log('{"loggedIn":true}'); process.exit(); }
 const ask = args.at(-1); const at = args.findIndex((a) => a === '--resume' || a === 'resume'); const old = at < 0 ? null : args[at + 1];
-fs.appendFileSync(dir + '/started.txt', JSON.stringify({ me, ask, old, cwd: process.cwd(), thread: process.env.ION_THREAD, online: !process.env.ION_PASSED, limited: args.some((a) => /disallowedTools|:read-only/.test(a)) }) + '\\n');
+fs.appendFileSync(dir + '/started.txt', JSON.stringify({ me, ask, old, cwd: process.cwd(), thread: process.env.ION_THREAD, limited: args.some((a) => /disallowedTools|:read-only/.test(a)) }) + '\\n');
 if (old && fs.existsSync(dir + '/forgotten')) { console.log('No conversation found'); process.exit(1); }
 if (fs.existsSync(dir + '/broken')) { console.log('This needs bubblewrap'); process.exit(1); }
 const session = old || me + '-' + process.pid;
@@ -21,9 +21,6 @@ const hook = (hook_event_name, more) => post('/hook?tile=' + process.env.ION_TIL
 const call = (method, params) => post('/call', { method, tile: process.env.ION_TILE, params: { dir: process.cwd(), ...params } });
 async function turn(prompt) {
   await hook('UserPromptSubmit', { prompt });
-  // An agent in the project passes on what is for Ion, "/ion <app>: <what>" for an app that exists, and carries on.
-  const [, app, what] = /^\\/ion (?:([a-z0-9-]+): )?(.*)/.exec(prompt) || [];
-  if (what) { const r = await call('ask_ion', { id: app, ask: what }); fs.appendFileSync(dir + '/passed.txt', JSON.stringify(r) + '\\n'); return; }
   if (/wait/.test(prompt)) return;
   if (/ask/.test(prompt)) { console.log('\\r\\nMay I?'); await hook('PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'look' } }); return; }
   if (/crash/.test(prompt)) process.exit(1);
@@ -57,6 +54,5 @@ export function pretend() {
   // The user's own shell files could lead these names to the real programs.
   for (const f of ['.zshrc', '.bash_profile', '.bashrc']) fs.writeFileSync(path.join(bin, f), `export PATH="${bin}:$PATH"\n`);
   const started = () => { try { return fs.readFileSync(path.join(bin, 'started.txt'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)); } catch { return []; } };
-  const passed = () => { try { return fs.readFileSync(path.join(bin, 'passed.txt'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)); } catch { return []; } };
-  return { bin, started, passed, env: { ION_AGENTS: path.join(bin, 'agents.json'), ZDOTDIR: bin, PATH: `${bin}:${process.env.PATH}` } };
+  return { bin, started, env: { ION_AGENTS: path.join(bin, 'agents.json'), ZDOTDIR: bin, PATH: `${bin}:${process.env.PATH}` } };
 }

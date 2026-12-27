@@ -17,7 +17,7 @@ export function scaleText(step) {
 
 /** A shell in a tile. onDir runs when the shell changes folder. running: the agent in it now, if any, as the catalog has it. */
 export class TermTile {
-  constructor({ id, el, dir, agent, session, install, task, thread, ask, passed, hue, onDir, onAgent, running }) {
+  constructor({ id, el, dir, agent, session, install, task, thread, ask, hue, onDir, onAgent, running }) {
     this.id = id;
     this.running = running;
     this.el = el;
@@ -39,26 +39,14 @@ export class TermTile {
     const send = (data) => host.call('term:write', { id, data });
     // Agents ask whether the terminal tells more keys apart. Without an answer Claude's hints name other keys than Ctrl+Enter.
     this.term.parser.registerCsiHandler({ prefix: '?', final: 'u' }, () => { if (running?.()) send('\x1b[?0u'); return true; });
-    const typed = (data) => {
-      if (this.held) { this.held.push(data); return; }
-      const lines = data === '\r' && running?.()?.slash === 'space' ? this.asksIon() : 0;
-      if (!lines) { send(data); return; }
-      // Up to the start of the message, a space, then Enter by itself: arriving together they would pass for a paste.
-      this.held = [];
-      send('\x01'.repeat(lines));
-      setTimeout(send, 40, ' ');
-      this.later(data);
-    };
-    // What is typed while Ion's own part is on its way is held, as it must come after it.
-    this.later = (last) => setTimeout(() => { send(last); const after = this.held; this.held = null; after.forEach(typed); }, 200);
-    this.term.onData(typed);
+    this.term.onData(send);
     this.term.attachCustomKeyEventHandler((e) => {
       const data = e.key === 'Enter' && !e.isComposing ? this.enter(e) : '\r';
       if (data === '\r') return true;
       if (e.type === 'keydown') { e.preventDefault(); this.term.input(data, true); }
       return false;
     });
-    this.start = { id, dir, agent, session, install, task, thread, ask, passed, key };
+    this.start = { id, dir, agent, session, install, task, thread, ask, key };
     this.observer = new ResizeObserver(() => this.fitSoon());
     this.observer.observe(el);
     if (thread) this.fitSoon(); // nothing reports a size while its project is out of sight
@@ -109,16 +97,6 @@ export class TermTile {
     return shiftKey ? '\x1b[13;2u' : '\r';
   }
 
-  /** Whether the message being written starts with /ion: 0 if not, else how many lines it has so far. */
-  asksIon() {
-    const b = this.term.buffer.active;
-    for (let up = 0; up < 30; up += 1) {
-      const line = b.getLine(b.baseY + b.cursorY - up)?.translateToString(true) ?? '';
-      if (/^\s*[›❯>] /.test(line)) return /^\s*[›❯>] \/ion(\s|$)/.test(line) ? up + 1 : 0;
-    }
-    return 0;
-  }
-
   /**
    * Whether the agent's message box is on screen and empty: the cursor right after its mark, then at most a dim hint.
    * Codex lets specks of braille drift over its empty box, which count as nothing. */
@@ -126,7 +104,7 @@ export class TermTile {
     const b = this.term.buffer.active;
     const line = b.getLine(b.baseY + b.cursorY);
     const mark = /^\s*[›❯>](\s|$)/.exec(line?.translateToString(true).replace(SPECKS, ' ') ?? '');
-    if (this.held || !mark || b.cursorX !== mark[0].trimEnd().length + 1) return false;
+    if (!mark || b.cursorX !== mark[0].trimEnd().length + 1) return false;
     for (let x = b.cursorX; x < this.term.cols; x += 1) {
       const c = line.getCell(x);
       if (c?.getChars().replace(SPECKS, '').trim() && !c.isDim()) return false;

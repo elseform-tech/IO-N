@@ -73,7 +73,7 @@ test('Escape stops Claude only with proof: its transcript, or a screen fallen st
   const t = { pty: { write() {}, resize() {}, kill() {} }, agent: 'claude', session: null, state: null };
   all.all.set('t', t);
   const hook = (name, more) => all.hook('t', { hook_event_name: name, session_id: 's', transcript_path: transcript, ...more }, 'claude');
-  hook('UserPromptSubmit', { prompt: '/ion a clock' });
+  hook('UserPromptSubmit', { prompt: 'a clock' });
   all.write('t', '\x1b');
   assert.equal(t.state, 'working', 'it may only have closed a menu');
   fs.appendFileSync(transcript, '[Request interrupted by user]\n');
