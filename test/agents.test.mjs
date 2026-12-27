@@ -78,8 +78,8 @@ test('the thread of an app is started unable to change the project, and an ordin
     assert.match(run({ ION_THREAD: 'a' }), /why "red"; \$\(x\)\?\n$/, 'what is asked arrives as it was written');
     assert.doesNotMatch(run({}), limit[id]);
   }
-  const { sandbox, hooks } = JSON.parse(b.limited(src));
+  const { sandbox, hooks } = JSON.parse(b.limited([src, '/no/such/folder']));
   assert.ok(hooks.Stop);
   assert.deepEqual([sandbox.enabled, sandbox.allowUnsandboxedCommands, sandbox.failIfUnavailable], [true, false, true]);
-  assert.ok(sandbox.filesystem.denyWrite.includes(src));
+  for (const dir of [src, '/no/such/folder']) assert.ok(sandbox.filesystem.denyWrite.includes(dir));
 });

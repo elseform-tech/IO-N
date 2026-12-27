@@ -32,7 +32,7 @@ How the thread of an app is limited:
 
 | Agent | By | Worth knowing |
 |---|---|---|
-| Claude Code | No editing tools, no MCP servers but Ion's, and its sandbox for commands, which it may not leave (`limited` in `bridge.js`) | On Linux the sandbox needs `bubblewrap` and `socat`. Without them the thread does not start, and Ion shows why |
+| Claude Code | No editing tools, no MCP servers but Ion's, and its sandbox for commands, which it may not leave and which can write in no open project nor in the home folder (`limited` in `bridge.js`) | On Linux the sandbox needs `bubblewrap` and `socat`. Without them the thread does not start, and Ion shows why |
 | Codex | `sandbox_mode="read-only"` and `approval_policy="never"` | Its commands have no network, so it cannot try one such as `gh`. The app can still use it |
 
 ## Rules

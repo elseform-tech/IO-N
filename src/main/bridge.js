@@ -17,6 +17,9 @@ function keepTo(thread, method, id) {
   if (thread && (MAKES.includes(method) || (CHANGES.includes(method) && id !== thread))) throw new Error(`This conversation is about the app "${thread}" and can change only that one.`);
 }
 
+/** Where a folder really is, if it is there. */
+const real = (dir) => { try { return fs.realpathSync(dir); } catch { return dir; } };
+
 function openBridge({ onHook, onCall }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ion-')); // mode 0700: only this user can reach the socket
   const socket = path.join(dir, 's');
@@ -52,8 +55,8 @@ function openBridge({ onHook, onCall }) {
 
   return {
     settings: claudeSettings,
-    /** Claude's settings for an app's own thread: its commands can write nothing in the project, nor leave the sandbox that sees to it. */
-    limited: (folder) => JSON.stringify({ ...JSON.parse(claudeSettings), sandbox: { enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false, filesystem: { denyWrite: [...new Set([folder, fs.realpathSync(folder)])] } } }),
+    /** Claude's settings for an app's own thread: its commands can write in none of these folders, nor leave the sandbox that sees to it. */
+    limited: (folders) => JSON.stringify({ ...JSON.parse(claudeSettings), sandbox: { enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false, filesystem: { denyWrite: [...new Set(folders.flatMap((f) => [f, real(f)]))] } } }),
     env: {
       ION_AGENT_IDS: Object.keys(AGENTS).join(' '), ION_SOCKET: socket, ION_MCP: mcp, ION_SETTINGS: settings, ION_PLUGIN: path.join(__dirname, '../agent/plugin'),
       ION_NODE: process.execPath, ION_MCP_SCRIPT: script,

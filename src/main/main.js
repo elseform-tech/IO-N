@@ -88,7 +88,9 @@ const bridge = openBridge({
     }
   },
 });
-const terminals = new Terminals({ send, env: bridge.env, limited: bridge.limited, changed: store.save });
+// A thread can be taken along to another project, even one opened after it began. Most of those are in the home folder.
+const limited = (dir) => bridge.limited([dir, os.homedir(), ...store.state.projects.map((p) => p.dir)]);
+const terminals = new Terminals({ send, env: bridge.env, limited, changed: store.save });
 // Tests must not fetch a real update; those about updates bring a place of their own to get one from.
 const from = process.env.ION_UPDATES;
 const updates = new Updates({
