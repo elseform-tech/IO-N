@@ -67,20 +67,20 @@ class Terminals {
   }
 
   /** What an app's own thread adds: the app it is about, and what the user asks, given as the agent starts. It ends with its agent. */
-  thread(env, first, { thread, ask, cwd, project, passed }) {
+  thread(env, first, { thread, ask, cwd, project }) {
     if (!thread || !first) return first;
-    Object.assign(env, { ION_THREAD: thread, ION_ASK: String(ask ?? '').trim().replace(/^-+/, ''), ...this.limited(thread, [cwd, ...(isDir(project) ? [project] : [])], passed) });
+    Object.assign(env, { ION_THREAD: thread, ION_ASK: String(ask ?? '').trim().replace(/^-+/, ''), ...this.limited(thread, [cwd, ...(isDir(project) ? [project] : [])]) });
     return `${first}${env.ION_ASK ? ' "$ION_ASK"' : ''}; exit`;
   }
 
   /** install: an agent to install or, by task, to sign in to. */
-  start({ id, dir, agent, session, install, task, thread, project, ask, passed, PATH, key, cols, rows }) {
+  start({ id, dir, agent, session, install, task, thread, project, ask, PATH, key, cols, rows }) {
     const cwd = isDir(dir) ? dir : os.homedir();
     const env = { ...process.env, ...this.env, ION_TILE: id, ION_KEY: key, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'ion' };
     for (const k of OUTER) delete env[k];
     // The agent runs first when asked for, then the same tile carries on as a normal shell.
     const known = Object.hasOwn(AGENTS, agent ?? '') ? agent : null;
-    const first = this.thread(env, opening(known, session), { thread, ask, cwd, project, passed });
+    const first = this.thread(env, opening(known, session), { thread, ask, cwd, project });
     let args;
     if (install) {
       if (!Object.hasOwn(AGENTS, install)) throw new Error('unknown agent');

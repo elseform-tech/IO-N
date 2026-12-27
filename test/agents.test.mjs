@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import agents from '../src/main/agents.js';
 import bridge from '../src/main/bridge.js';
 import terminals from '../src/main/terminals.js';
@@ -41,10 +43,6 @@ for (const [id, a] of Object.entries(agents.AGENTS)) {
     const hooks = Object.values(b.env).concat(b.settings).filter((v) => v.includes(`agent=${id}`)).join('\n');
     for (const e of events.concat(a.interrupts ? 'Interrupt' : [])) assert.ok(hooks.includes(e), `src/main/bridge.js: ${e} reaches Ion`);
 
-    if (a.plugin) {
-      const { version } = JSON.parse(read(`agent/${a.plugin.files}/plugins/ion/.codex-plugin/plugin.json`));
-      assert.equal(a.plugin.version, version, 'src/main/agents.js: the version of its plugin');
-    }
     assert.match(read('ui/look.mjs'), new RegExp(`^  ${id}: 'M`, 'm'), 'src/ui/look.mjs: an icon');
     assert.match(read('ui/welcome/likeness.mjs'), new RegExp(`^  ${id}: \\{`, 'm'), 'src/ui/welcome/likeness.mjs: how it looks in the guide');
     assert.match(fs.readFileSync(path.join(src, '../docs/agents.md'), 'utf8'), new RegExp(`\\| ${a.name} \\|`), 'docs/agents.md: a row in the table');
@@ -64,10 +62,9 @@ test('no installer waits for an answer that nobody sees is wanted, or fails in s
 
 test('the thread of an app changes only that app', () => {
   const { keepTo } = bridge;
-  for (const [method, id] of [['update_ion_app', 'b'], ['revert_ion_app', 'b'], ['update_ion_app'], ['open_ion_app', 'b'], ['close_ion_app', 'b'], ['create_ion_app'], ['ask_ion']]) assert.throws(() => keepTo('a', method, id), /only that one/, method);
+  for (const [method, id] of [['update_ion_app', 'b'], ['revert_ion_app', 'b'], ['update_ion_app'], ['open_ion_app', 'b'], ['close_ion_app', 'b'], ['create_ion_app']]) assert.throws(() => keepTo('a', method, id), /only that one/, method);
   for (const [method, id] of [['update_ion_app', 'a'], ['revert_ion_app', 'a'], ['get_ion_app', 'b'], ['list_ion_apps']]) keepTo('a', method, id);
   keepTo('a', 'read_conversation');
-  keepTo(null, 'ask_ion');
   assert.throws(() => keepTo(null, 'read_conversation'), /own thread/);
 });
 
@@ -107,23 +104,32 @@ test('the thread of an app is started unable to change the project, and an ordin
     assert.doesNotMatch(away, /mine\)|mine\/\*\*\)/);
     for (const d of ['link', 'true']) assert.deepEqual(JSON.parse(b.limited({ app: 'x', reads: [path.join(at, d)], closed: [] }).ION_SETTINGS).sandbox.filesystem.allowRead, []);
   } finally { process.env.HOME = was; }
-  const gone = b.limited({ app: 'x', reads: [src], closed: [], passed: true });
-  assert.deepEqual([JSON.parse(gone.ION_SETTINGS).sandbox.network, gone.ION_PASSED, sandbox.network, it.ION_PASSED], [{ deniedDomains: ['*'] }, '1', undefined, '']);
   assert.notEqual(b.limited({ app: 'x', reads: [src], closed: [] }).ION_SCRATCH, it.ION_SCRATCH);
   assert.deepEqual([['sh', `${it.ION_SCRATCH}/a.sh`], ['sh', '-c', '$ION_SCRATCH/a.sh'], ['git', 'log']].map(b.scratchy), [true, true, false]);
-  const net = (more) => execFileSync('/bin/bash', ['-c', `_ion_codex() { case "$*" in *'mcp list --json') echo '[{"name":"repl"},{"name":"ion"}]' ;; *) printf '%s\\n' "$@" ;; esac; }; . ${src}/shell/agents.sh; codex hi`], { env: { ...process.env, ...b.env, ...it, ION_THREAD: 'a', ION_PASSED: '', ...more }, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+  const net = (more) => execFileSync('/bin/bash', ['-c', `_ion_codex() { case "$*" in *'mcp list --json') echo '[{"name":"repl"},{"name":"ion"}]' ;; *) printf '%s\\n' "$@" ;; esac; }; . ${src}/shell/agents.sh; codex hi`], { env: { ...process.env, ...b.env, ...it, ION_THREAD: 'a', ...more }, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
   assert.match(net({}), /network\.enabled=true/);
   assert.match(net({}), /features\.plugins=false[\s\S]*mcp_servers\.repl\.enabled=false/, 'other tool servers would be outside its limits');
   assert.doesNotMatch(net({}), /mcp_servers\.ion\.enabled=false/);
-  assert.match(net({ ION_PASSED: '1' }), /web_search="disabled"[\s\S]*network\.enabled=false/);
   assert.doesNotMatch(net({}), /web_search/);
-  const claude = (more) => execFileSync('/bin/bash', ['-c', `_ion_claude() { printf '%s\\n' "$@"; }; . ${src}/shell/agents.sh; claude hi`], { env: { ...process.env, ...b.env, ION_THREAD: 'a', ...more }, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
-  assert.match(claude({ ION_PASSED: '1' }), /NotebookEdit,WebFetch,WebSearch\n/);
-  assert.match(claude({ ION_PASSED: '' }), /NotebookEdit\n/);
-  assert.doesNotMatch(claude({}), /--plugin-dir/, 'it writes the app itself, where /ion says to pass that on');
-  assert.match(claude({ ION_THREAD: '' }), /--plugin-dir/);
   assert.ok(hooks.Stop);
   assert.deepEqual([sandbox.enabled, sandbox.allowUnsandboxedCommands, sandbox.failIfUnavailable], [true, false, true]);
   assert.deepEqual(sandbox.filesystem.allowWrite, [it.ION_SCRATCH]);
   for (const dir of [src, '/no/such/folder']) assert.ok(sandbox.filesystem.denyWrite.includes(dir));
+});
+
+test('only the agent of an app has the tools to write it, and another says where apps are made', async () => {
+  const about = async (thread) => {
+    const client = new Client({ name: 'test', version: '1' });
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(src, 'agent/mcp.mjs')], env: { ...process.env, ION_THREAD: thread } }));
+    const { tools } = await client.listTools();
+    const said = client.getInstructions();
+    await client.close();
+    return { names: tools.map((t) => t.name).sort(), said };
+  };
+  const reads = ['close_ion_app', 'get_ion_app', 'list_ion_apps', 'open_ion_app'];
+  const [project, own] = await Promise.all([about(''), about('tide-1')]);
+  assert.deepEqual(project.names, reads);
+  assert.match(project.said, /New app/);
+  assert.deepEqual(own.names, [...reads, 'read_conversation', 'revert_ion_app', 'update_ion_app'].sort());
+  assert.match(own.said, /"tide-1"/);
 });

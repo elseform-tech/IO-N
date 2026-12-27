@@ -11,7 +11,7 @@ test('apps: approval, sandbox, agent state, drawer, deletion', async (t) => {
   const { hook, call } = await tileSocket(w, dir);
 
   await hook('SessionStart', { source: 'startup' });
-  await hook('UserPromptSubmit', { prompt: '/ion list my apps' });
+  await hook('UserPromptSubmit', { prompt: 'list my apps' });
   await call('list_ion_apps');
   await wait(300);
   assert.equal(await w.locator('.tile').count(), 1);
@@ -46,7 +46,7 @@ test('apps: approval, sandbox, agent state, drawer, deletion', async (t) => {
   await until('asking', () => w.locator('.edge.asking').count());
   await hook('Stop');
   await until('settled', async () => !(await w.locator('.edge.asking').count()));
-  await hook('UserPromptSubmit', { prompt: '/ion make the probe say more' });
+  await hook('UserPromptSubmit', { prompt: 'make the probe say more' });
   await call('update_ion_app', { id: made.id, title: 'Probe' });
   await wait(300);
   assert.equal(await w.locator('.tile').count(), 2, 'a change to an app needs no room');

@@ -1,5 +1,4 @@
 # Shared by zsh and bash. _ion_claude and _ion_codex are the user's own commands.
-# /ion comes as a plugin for the session: unlike --add-dir, that gives no access to a folder, so Claude need not ask.
 # Ion is attached to one session at a time through flags and variables; no config file is ever changed.
 # Tells the tile which agent is running in it, then that it has ended.
 # It goes to the screen itself, so that `claude -p ... > file` keeps a clean file.
@@ -19,12 +18,8 @@ claude() {
   esac
   _ion_ran claude
   # An app's own thread may read the project but not change it. What its commands may write is in ION_SETTINGS: see limited in bridge.js.
-  # What an agent passed on gets no internet, by Claude's own tools either.
-  # It writes the app itself, so it goes without /ion, which tells an agent to pass that on.
   if [ -n "$ION_THREAD" ]; then
-    set -- --strict-mcp-config "--disallowedTools=Edit,Write,NotebookEdit${ION_PASSED:+,WebFetch,WebSearch}" "$@"
-  else
-    set -- "--plugin-dir=$ION_PLUGIN" "$@"
+    set -- --strict-mcp-config "--disallowedTools=Edit,Write,NotebookEdit" "$@"
   fi
   _ion_claude "--mcp-config=$ION_MCP" "--settings=$ION_SETTINGS" "--allowedTools=$ION_TOOLS" "$@"
   r=$?
@@ -57,21 +52,18 @@ codex() {
     set -- -c features.plugins=false -c features.apps=false "$@"
     # What it may read and write is in ION_FILES: see limited in bridge.js. The internet goes through Codex's own filter:
     # without that, commands could also reach other programs on this computer, such as Docker, and change the project through them.
-    # What an agent passed on gets none, by Codex's own search either.
     # Codex starts itself again within its limits, so its own program is open to it, and it is started from where that really
     # is: the links that lead there stay closed.
-    local net=true files="$ION_FILES" _ion_self
+    local files="$ION_FILES" _ion_self
     _ion_self=$( { unset -f codex; unalias codex; } 2>/dev/null; command -v codex)
     _ion_self=$(readlink -f "$_ion_self" 2>/dev/null)
     [ -n "$_ion_self" ] && PATH="${_ion_self%/*}:$PATH" files="${files%\}},\"$_ion_self\"=\"read\"}"
-    [ -n "$ION_PASSED" ] && net=false
     set -- -c 'default_permissions="ion"' -c 'permissions.ion.extends=":read-only"' \
       -c "permissions.ion.filesystem=$files" \
-      -c "permissions.ion.network.enabled=$net" -c 'features.network_proxy=true' -c 'permissions.ion.network.allow_local_binding=false' \
+      -c "permissions.ion.network.enabled=true" -c 'features.network_proxy=true' -c 'permissions.ion.network.allow_local_binding=false' \
       -c 'permissions.ion.network.domains={"*"="allow","localhost"="deny","127.0.0.1"="deny"}' "$@"
     # A Codex that does not know such limits would go by the user's own settings instead. Then it gets the older, tighter ones.
-    _ion_limits "$@" || { shift 14; net=false; set -- -c 'sandbox_mode="read-only"' "$@"; }
-    [ $net = false ] && set -- -c 'web_search="disabled"' "$@"
+    _ion_limits "$@" || { shift 14; set -- -c 'web_search="disabled"' -c 'sandbox_mode="read-only"' "$@"; }
     set -- -c 'approval_policy="never"' "$@"
     export TMPDIR="$ION_SCRATCH"
   fi

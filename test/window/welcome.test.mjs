@@ -16,11 +16,11 @@ case "$1" in --version) echo 2.1.9 ;; auth) [ -f ${bin}/signed ] && echo '{"logg
 `, { mode: 0o755 });
   const put = `cp ${bin}/fresh ${bin}/claude`;
   fs.writeFileSync(path.join(bin, 'other'), `#!/bin/sh
-case "$1" in --version) echo 0.9.1 ;; add) sleep 2; touch ${bin}/added ;; list) [ -f ${bin}/added ] && echo '{"installed":[{"pluginId":"ion@ion","enabled":true,"version":"1"}]}' || echo '{"installed":[]}' ;; esac
+case "$1" in --version) echo 0.9.1 ;; esac
 `, { mode: 0o755 });
   fs.writeFileSync(list, JSON.stringify({
     claude: { name: 'Claude Code', install: `echo fetching; sleep 1; ${put}; echo done`, login: ['auth', 'status'], signin: `echo opening browser; sleep 1; touch ${bin}/signed` },
-    codex: { name: 'Codex', install: `[ -f ${bin}/online ] || { echo no network; exit 7; }; cp ${bin}/other ${bin}/codex`, plugin: { id: 'ion@ion', version: '1', files: 'codex', list: ['list'], add: [['add', '{files}']] } },
+    codex: { name: 'Codex', install: `[ -f ${bin}/online ] || { echo no network; exit 7; }; cp ${bin}/other ${bin}/codex` },
   }));
   const { app, w, errors, snap, data } = await launch({ env: { ION_AGENTS: list, ION_DIR: '' }, expect: '#welcome .one' });
   t.after(() => app.close());
@@ -28,7 +28,7 @@ case "$1" in --version) echo 0.9.1 ;; add) sleep 2; touch ${bin}/added ;; list) 
   assert.deepEqual(await w.locator('.one').allInnerTexts().then((all) => all.map((x) => x.replace(/\s*\n\s*/g, ', '))), ['Claude Code, Not installed', 'Codex, Not installed']);
   // With no agent there is one thing to do, and nothing else to read.
   assert.equal(await w.locator('.need .run').textContent(), 'Install Claude Code');
-  assert.deepEqual((await w.locator('.need').innerText()).split(/\n+/), ['Comes with the Ion plugin, so you can ask it for apps', 'Install Claude Code'], 'what it gives, and no command');
+  assert.deepEqual((await w.locator('.need').innerText()).split(/\n+/), ['Install Claude Code'], 'and no command');
   for (const later of ['.tour', '.where']) assert.equal(await w.locator(later).isVisible(), false, later);
   await wait(600); await snap('welcome');
 
@@ -83,21 +83,11 @@ case "$1" in --version) echo 0.9.1 ;; add) sleep 2; touch ${bin}/added ;; list) 
   await snap('welcome-ready');
   assert.match(await w.locator('.one.on').innerText(), /2\.1\.9/);
 
-  // An agent that takes a plugin gets Ion's with it. The project need not wait for that.
+  // The other one, now that there is a network.
   fs.writeFileSync(path.join(bin, 'online'), '');
   await w.locator('.one').filter({ hasText: 'Codex' }).click();
   await w.click('.need .run');
-  await until('installing the plugin', async () => await w.locator('.need .working').innerText({ timeout: 15000 }) === 'Installing Ion plugin in Codex', 15000);
-  assert.equal(await w.locator('.where').isVisible(), true);
-  await snap('welcome-adding');
-  await until('added', async () => await w.locator('.need .working').count() === 0 && fs.existsSync(path.join(bin, 'added')));
-  // An older plugin is offered as an update.
-  const codex = fs.readFileSync(path.join(bin, 'codex'), 'utf8');
-  fs.writeFileSync(path.join(bin, 'codex'), codex.replace('"version":"1"', '"version":"0.9"'));
-  await w.evaluate(() => window.host.call('agents:check'));
-  await until('an update', async () => (await w.locator('.need').innerText()).split(/\n+/).join() === 'A newer Ion plugin is out,Update Ion plugin');
-  fs.writeFileSync(path.join(bin, 'codex'), codex);
-  await w.evaluate(() => window.host.call('agents:check'));
+  await until('the other is here', async () => /0\.9\.1/.test(await w.locator('.one.on').innerText()), 15000);
   await w.locator('.one').filter({ hasText: 'Claude Code' }).click();
 
   // The first project needs no more than Enter. A name cannot lead anywhere else.

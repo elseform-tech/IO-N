@@ -1,5 +1,5 @@
 // Getting started, and every new project after: who builds, and what it is called. With no agent here yet, it only helps to
-// install one: a spinner says what is being done, through signing in and adding Ion's plugin, and what the programs
+// install one: a spinner says what is being done, through signing in, and what the programs
 // themselves say is behind Details. Neither commands nor paths are shown. How Ion works comes after.
 import { Face } from '../brand.mjs';
 import { ICON, hueOf, icon } from '../look.mjs';
@@ -13,15 +13,6 @@ function working(text) {
   const p = h('p', { className: 'working' }, h('i', { className: 'spin' }), text);
   p.setAttribute('role', 'status');
   return p;
-}
-
-/** The next thing to do about Ion's plugin in an agent, which has none or an older one. */
-function plugin(a) {
-  const doing = a.oldPlugin ? 'Updating' : 'Installing';
-  if (a.adding) return { busy: `${doing} Ion plugin in ${a.name}` };
-  if (a.notAdded) return { say: `${doing} the Ion plugin did not work: ${a.notAdded}`, act: 'Try again', task: 'add' };
-  if (a.oldPlugin) return { say: 'A newer Ion plugin is out', act: 'Update Ion plugin', task: 'add' };
-  return { say: `Type @Ion to ask ${a.name} for an app`, act: 'Install Ion plugin', task: 'add' };
 }
 
 export class Welcome {
@@ -77,14 +68,12 @@ export class Welcome {
 
   /** The one thing to do next about the chosen agent: { say, act, task }, or { busy } while it is being done. Nothing is said that the screen already shows. */
   next(a) {
-    const gives = 'Comes with the Ion plugin, so you can ask it for apps'; // said before the press that installs it
-    if (!a.installed) return { say: gives, act: `Install ${a.name}`, task: 'install' };
+    if (!a.installed) return { act: `Install ${a.name}`, task: 'install' };
     if (a.updating) return { busy: `Updating ${a.name}` };
     if (!a.checked) return {};
-    if (a.signedOut) return { say: a.signin && gives, act: a.signin && 'Sign in', task: 'signin' };
+    if (a.signedOut) return { act: a.signin && 'Sign in', task: 'signin' };
     if (a.failed) return { say: `The update did not work: ${a.failed}`, act: 'Try again', task: 'update' };
     if (a.behind) return { act: `Update to ${a.latest}`, task: 'update' };
-    if (a.adding || a.canAdd) return plugin(a);
     return { say: this.about.find((x) => x.id === a.id).note };
   }
 
@@ -126,7 +115,7 @@ export class Welcome {
     if (say) this.gate.append(h('p', { textContent: say }));
     if (act) {
       const run = h('button', { className: 'run', textContent: act, ariaLabel: act.includes(this.agent.name) ? act : `${act}, ${this.agent.name}` });
-      run.onclick = () => { if (task === 'update' || task === 'add') host.call(`agents:${task}`, { id }); else this.start(id, task); };
+      run.onclick = () => { if (task === 'update') host.call('agents:update', { id }); else this.start(id, task); };
       this.gate.append(run);
     }
   }
@@ -192,7 +181,7 @@ export class Welcome {
 
   write(id, data) { if (this.term?.id === id) this.term.write(data); }
 
-  /** One press on Install does all there is to do: install, sign in, and add Ion's plugin where the agent takes one. */
+  /** One press on Install does all there is to do: install and sign in. */
   async ended(id, code) {
     if (this.term?.id !== id) return;
     if (code === 0) {
@@ -205,7 +194,6 @@ export class Welcome {
         this.face.feel('glad');
         this.draw();
         this.where.querySelector('input').select();
-        if (agent.canAdd) host.call('agents:add', { id: agent.id }); // it says how that goes, and nothing waits for it
         return;
       }
     }

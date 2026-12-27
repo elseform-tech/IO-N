@@ -43,7 +43,7 @@ Ion has no AI of its own.
 - `src/main/projects.js` projects by name, in `~/ion/projects`, each with git
 - `src/main/preload.js` the only calls the window can make to the main process
 - `src/shell/` runs the user's own zsh or bash files, then attaches Ion to `claude` and `codex`; global config is never changed. `ion` there opens a folder from any terminal
-- `src/agent/` the MCP server, the plugins that hold the `/ion` command, and `design.md`, the design language apps follow
+- `src/agent/` the MCP server and `design.md`, the design language apps follow
 - `src/ui/` the interface. `main.mjs` is the top edge and what arrives from the main process; `board.mjs` holds the projects
   and their tiles, and is the only file that changes them; `threads.mjs` runs the agent of an app's own thread, out of sight; `says.mjs` shows what agents report; `previews.mjs` takes pictures of apps. Then there is tiling in `layout.mjs`, colours and icons in `look.mjs`, what panels and tiles are put together from in `parts.mjs`, small live drawings in `mini.mjs`, the
   face in `brand.mjs`, what fills a tile in `tiles/`, what opens over the board in `panels/`, and Getting Started in `welcome/`
@@ -54,13 +54,13 @@ Both ways use the same socket, which only the user can reach.
 
 - **Hooks** tell Ion what the agent is doing: a prompt was sent, permission is needed, it has finished. `terminals.js`
   turns them into the states seen on tiles, the face and the inbox.
-- **Tools** let the agent act. One in the project can open, close, read and list Ion apps, and pass on what the user wants of one. An app's own thread writes that app.
+- **Tools** let the agent act. One in the project can open, close, read and list Ion apps. An app's own thread writes that app.
 
 [agents.md](agents.md) has the details.
 
 ## When an app is asked for
 
-1. The user presses New app, or tells an agent, which passes it on (`handOver` in `main.js`). Either way Ion opens an empty app on a tile of its own.
+1. The user presses New app, and Ion opens an empty app on a tile of its own.
 2. The app's own thread starts there, writes the app and calls `update_ion_app`.
 3. `mcp.mjs` sends that through the socket, and `apps.js` saves it.
 4. The window shows it in a sandboxed frame.
@@ -73,7 +73,7 @@ Both ways use the same socket, which only the user can reach.
 - **Whatever comes from a tile is not.** Any program there can write to the socket.
 - **An approval covers exactly what was shown:** the commands, how often, the folder and the sites. Any change asks
   again. Where an app has a key, may send, or has both commands and a site, its code is covered too.
-- **An app cannot speak to an agent.** The small Ion on its tile is drawn outside the sandbox, and only what the user writes there, or tells an agent to pass on, is sent.
+- **An app cannot speak to an agent.** The small Ion on its tile is drawn outside the sandbox, and only what the user writes there is sent.
 - **An app's own thread is kept to that app.** Ion refuses its changes to any other (`keepTo` in `bridge.js`), and the agent's own sandbox keeps the project as it is. It can use the internet, but not reach other programs on this computer, through which it could get around that.
 - **An app's own thread ends with its limits.** What still arrives from one that was closed is refused.
 - **Nobody's change to an app is lost.** An agent says which version its change is based on, and Ion refuses it if the app has changed since.
