@@ -26,6 +26,9 @@ claude() {
   return $r
 }
 
+# Whether Codex keeps to the limits given first in "$@": seven settings, each after a -c.
+_ion_limits() { _ion_codex sandbox -P ion "${@:1:14}" -- /usr/bin/true >/dev/null 2>&1; }
+
 codex() {
   local r
   case "$1" in
@@ -33,7 +36,18 @@ codex() {
     agents|exec|e|review|login|logout|mcp|plugin|app-server|remote-control|app|completion|update|doctor|sandbox|debug|queue|archive|delete|migrate-rollouts|migrate-nfs-db|unarchive|exec-server|features|help) _ion_codex "$@"; return ;;
   esac
   _ion_ran codex
-  [ -n "$ION_THREAD" ] && set -- -c 'sandbox_mode="read-only"' -c 'approval_policy="never"' "$@"
+  if [ -n "$ION_THREAD" ]; then
+    # It may read, use the internet, and write in the scratch folder only. The internet goes through Codex's own filter:
+    # without that, commands could also reach other programs on this computer, such as Docker, and change the project through them.
+    set -- -c 'default_permissions="ion"' -c 'permissions.ion.extends=":read-only"' \
+      -c "permissions.ion.filesystem={\"$ION_SCRATCH\"=\"write\",\"$HOME/.ssh\"=\"deny\",\"$HOME/.aws\"=\"deny\",\"$HOME/.gnupg\"=\"deny\"}" \
+      -c 'permissions.ion.network.enabled=true' -c 'features.network_proxy=true' -c 'permissions.ion.network.allow_local_binding=false' \
+      -c 'permissions.ion.network.domains={"*"="allow","localhost"="deny","127.0.0.1"="deny"}' "$@"
+    # A Codex that does not know such limits would go by the user's own settings instead. Then it gets the older, tighter ones.
+    _ion_limits "$@" || { shift 14; set -- -c 'sandbox_mode="read-only"' "$@"; }
+    set -- -c 'approval_policy="never"' "$@"
+    export TMPDIR="$ION_SCRATCH"
+  fi
   # Ion's own tools need no asking, as with Claude: they open sandboxed apps, and any command an app wants still waits for you.
   _ion_codex -c 'mcp_servers.ion.default_tools_approval_mode="approve"' -c "mcp_servers.ion.command=\"$ION_NODE\"" -c "mcp_servers.ion.args=[\"$ION_MCP_SCRIPT\"]" \
     -c "mcp_servers.ion.env={ELECTRON_RUN_AS_NODE=\"1\",ION_SOCKET=\"$ION_SOCKET\",ION_TILE=\"$ION_TILE\",ION_THREAD=\"$ION_THREAD\"}" -c "$ION_CODEX_HOOKS" "$@"

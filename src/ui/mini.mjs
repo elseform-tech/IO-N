@@ -58,8 +58,8 @@ export function paintTile(canvas, t, w, h, k) {
   if (t.kind === 'term' && t.body?.cell) {
     pen.scale(k, k);
     paintTerm(pen, t.body, h / k);
-  } else if (t.kind === 'forming' && t.body) {
-    t.body.paint(pen, w, h);
+  } else if (t.body?.forming) {
+    t.body.forming.paint(pen, w, h);
   } else if (t.shot) {
     const s = Math.max(w / t.shot.width, h / t.shot.height);
     pen.drawImage(t.shot, 0, 0, t.shot.width * s, t.shot.height * s);

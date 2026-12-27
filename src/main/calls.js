@@ -52,7 +52,6 @@ function answerCalls({ win, send, store, agents, apps, terminals, threads, updat
   on('term:resize', ({ id, cols, rows }) => terminals.resize(id, cols, rows));
   on('term:dir', ({ id, dir }) => terminals.moved(id, dir));
   on('term:agent', ({ id, agent }) => terminals.ran(id, agent));
-  on('term:formed', ({ id }) => terminals.formed(id));
   on('term:close', ({ id }) => { terminals.close(id); save(); });
   on('term:at', ({ id, project }) => { const t = terminals.all.get(id); if (t?.thread) t.project = project; });
   on('thread:drop', ({ app: id, agent }) => threads.drop(id, agent));

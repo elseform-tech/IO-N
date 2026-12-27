@@ -74,12 +74,11 @@ test('Escape stops Claude only with proof: its transcript, or a screen fallen st
   all.all.set('t', t);
   const hook = (name, more) => all.hook('t', { hook_event_name: name, session_id: 's', transcript_path: transcript, ...more }, 'claude');
   hook('UserPromptSubmit', { prompt: '/ion a clock' });
-  all.prepare('t', 'a clock');
   all.write('t', '\x1b');
   assert.equal(t.state, 'working', 'it may only have closed a menu');
   fs.appendFileSync(transcript, '[Request interrupted by user]\n');
   await until('stopped', () => t.state === 'idle');
-  assert.equal(said.at(-1).forming, 'paused');
+  assert.equal(said.at(-1).state, 'idle');
   hook('PostToolUse');
   assert.equal(t.state, 'idle', 'the transcript is certain');
   hook('UserPromptSubmit', { prompt: 'go on' });

@@ -131,7 +131,7 @@ class Terminals {
     t.doubting = setInterval(() => {
       const noted = readFrom(t.transcript, from).includes('[Request interrupted by user');
       if (noted || Date.now() - t.heard > 2500) {
-        this.set(id, t, 'idle', t.forming ? 'paused' : undefined);
+        this.set(id, t, 'idle');
         // Without the note this is only likely, so a tool result may still overrule it.
         t.interrupted = !noted;
       } else if (Date.now() - began > 10_000) clearInterval(t.doubting); // it is plainly still at work
@@ -149,22 +149,10 @@ class Terminals {
   ran(id, agent) {
     const t = this.all.get(id);
     if (!t) return;
-    if (!agent && t.agent) { Object.assign(t, { live: null, session: null }); this.set(id, t, null, false); }
+    if (!agent && t.agent) { Object.assign(t, { live: null, session: null }); this.set(id, t, null); }
     t.agent = Object.hasOwn(AGENTS, agent) ? agent : null;
     this.changed();
   }
-
-  /** The agent is about to make a new app, so room is made for it. Only while it is known to work: its end takes the room back. */
-  prepare(id, ask) {
-    const t = this.all.get(id);
-    if (!t || !(t.state === 'working' || t.state === 'asking' || t.interrupted)) return;
-    // Not through set, which would stop looking for proof of an Escape pressed just before.
-    Object.assign(t, { state: 'working', forming: true, interrupted: false });
-    this.send('agent', { id, agent: t.agent, state: 'working', forming: true, ask: String(ask ?? '').replace(/\s+/g, ' ').trim().slice(0, 160) });
-  }
-
-  /** The app arrived, or its place was closed. */
-  formed(id) { const t = this.all.get(id); if (t) t.forming = false; }
 
   close(id) {
     const t = this.all.get(id);
@@ -184,13 +172,11 @@ class Terminals {
     await Promise.race([ended, wait(800)]);
   }
 
-  /** forming: true makes room for an app, 'paused' holds it, false gives it back, undefined leaves it be. */
-  set(id, t, state, forming, ask, note) {
+  set(id, t, state, note) {
     clearInterval(t.doubting);
     t.state = state;
-    if (forming !== undefined) t.forming = forming;
     t.interrupted = false;
-    this.send('agent', { id, agent: t.agent, state, forming, ask, note });
+    this.send('agent', { id, agent: t.agent, state, note });
   }
 
   /** Events from the agents' hooks. They all speak the vocabulary of Claude Code's, which docs/agents.md lists. */
@@ -206,7 +192,7 @@ class Terminals {
       if (t.live && t.live !== e.session_id && e.source === 'startup') return;
       t.live = e.session_id;
       t.agent = agent;
-      this.set(id, t, 'idle', false);
+      this.set(id, t, 'idle');
       this.changed();
       return;
     }
@@ -214,21 +200,21 @@ class Terminals {
     if (name === 'UserPromptSubmit') {
       t.asked = Date.now();
       t.session = isSession(e.session_id) ? e.session_id : null; // only a session with a prompt can be resumed
-      this.set(id, t, 'working', !!t.forming); // only the agent can tell whether a new app is wanted: see prepare
+      this.set(id, t, 'working');
       this.changed();
     } else if (name === 'PermissionRequest' || (name === 'Notification' && e.notification_type === 'permission_prompt')) {
-      if (t.state === 'working') this.set(id, t, 'asking', undefined, undefined, noteOf(e));
+      if (t.state === 'working') this.set(id, t, 'asking', noteOf(e));
     } else if (name === 'PostToolUse') {
-      if (t.state === 'asking' || t.interrupted) this.set(id, t, 'working', t.forming ? true : undefined);
+      if (t.state === 'asking' || t.interrupted) this.set(id, t, 'working');
     } else if (name === 'Interrupt') {
-      this.set(id, t, 'idle', t.forming ? 'paused' : undefined);
+      this.set(id, t, 'idle');
     } else if (name === 'Stop') {
-      this.set(id, t, 'done', false, undefined, noteOf(e));
+      this.set(id, t, 'done', noteOf(e));
     } else if (name === 'Notification' && e.notification_type === 'idle_prompt') {
-      if (t.state === 'working') this.set(id, t, 'idle', false);
+      if (t.state === 'working') this.set(id, t, 'idle');
     } else if (name === 'SessionEnd') {
       Object.assign(t, { live: null, agent: null, session: null });
-      this.set(id, t, null, false);
+      this.set(id, t, null);
       this.changed();
     }
   }

@@ -149,7 +149,7 @@ class Apps {
   }
 
   /** An app that is still to be thought of: a tile that asks what it is to be. Its own thread fills it. */
-  blank(project) { return this.create({ title: 'New app', html: '', dir: project }); }
+  blank(project, origin) { return this.create({ title: 'New app', html: '', dir: project, origin }); }
 
   update({ id, title, html, glyph, feeds, access, only_here: only, based_on: base, project, origin }) {
     const a = this.need(id);

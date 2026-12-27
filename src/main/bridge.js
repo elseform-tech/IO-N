@@ -5,13 +5,13 @@ const os = require('node:os');
 const path = require('node:path');
 const { AGENTS } = require('./agents.js');
 
-const TOOLS = ['prepare', 'create', 'update', 'open', 'close', 'get', 'revert'].map((v) => `${v}_ion_app`).concat('list_ion_apps', 'read_conversation');
+const TOOLS = ['create', 'update', 'open', 'close', 'get', 'revert'].map((v) => `${v}_ion_app`).concat('list_ion_apps', 'read_conversation', 'ask_ion');
 // Codex remembers that these were allowed by their exact text, so anything that varies must stay in variables.
 const CODEX_EVENTS = ['SessionStart', 'UserPromptSubmit', 'PermissionRequest', 'PostToolUse', 'Interrupt', 'Stop', 'SessionEnd'];
 const EVENTS = ['SessionStart', 'UserPromptSubmit', 'PermissionRequest', 'PostToolUse', 'Notification', 'Stop', 'SessionEnd'];
 
 const CHANGES = ['update_ion_app', 'revert_ion_app', 'open_ion_app', 'close_ion_app'];
-const MAKES = ['prepare_ion_app', 'create_ion_app'];
+const MAKES = ['create_ion_app', 'ask_ion'];
 /** An app's own thread changes that app and no other. thread: the id of that app, if this comes from one. */
 function keepTo(thread, method, id) {
   if (!thread && method === 'read_conversation') throw new Error('Only an app\'s own thread can read this.');
@@ -26,6 +26,8 @@ function openBridge({ onHook, onCall }) {
   const socket = path.join(dir, 's');
   const mcp = path.join(dir, 'mcp.json');
   const settings = path.join(dir, 'settings.json');
+  const scratch = path.join(real(dir), 'scratch'); // where an app's own thread may write; it goes when Ion does
+  fs.mkdirSync(scratch);
   const script = path.join(__dirname, '../agent/mcp.mjs');
 
   fs.writeFileSync(mcp, JSON.stringify({ mcpServers: { ion: {
@@ -56,11 +58,11 @@ function openBridge({ onHook, onCall }) {
 
   return {
     settings: claudeSettings,
-    /** Claude's settings for an app's own thread: its commands can write in none of these folders, nor leave the sandbox that sees to it. */
-    limited: (folders) => JSON.stringify({ ...JSON.parse(claudeSettings), sandbox: { enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false, filesystem: { denyWrite: [...new Set(folders.flatMap((f) => [f, real(f)]))] } } }),
+    /** Claude's settings for an app's own thread: its commands can write in none of these folders, only in one for scratch, nor leave the sandbox that sees to it. */
+    limited: (folders) => JSON.stringify({ ...JSON.parse(claudeSettings), sandbox: { enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false, filesystem: { allowWrite: [scratch], denyWrite: [...new Set(folders.flatMap((f) => [f, real(f)]))] } } }),
     env: {
       ION_AGENT_IDS: Object.keys(AGENTS).join(' '), ION_SOCKET: socket, ION_MCP: mcp, ION_SETTINGS: settings, ION_PLUGIN: path.join(__dirname, '../agent/plugin'),
-      ION_NODE: process.execPath, ION_MCP_SCRIPT: script,
+      ION_NODE: process.execPath, ION_MCP_SCRIPT: script, ION_SCRATCH: scratch,
       ION_CODEX_HOOKS: `hooks={${CODEX_EVENTS.map((e) => `${e}=[{hooks=[{type="command",command=${JSON.stringify(tell('codex'))},timeout=3}]}]`).join(',')}}`,
       ION_TOOLS: TOOLS.map((t) => `mcp__ion__${t}`).join(','),
     },

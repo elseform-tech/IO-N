@@ -1,7 +1,6 @@
 // The window: its top edge, the panels, and what reaches it from the main process. The board itself is in board.mjs.
 import * as B from './board.mjs';
 import { Face } from './brand.mjs';
-import { candidates, createCourier } from './courier.mjs';
 import * as L from './layout.mjs';
 import { ICON, glyphOf, hueOf, icon } from './look.mjs';
 import { createDrawer } from './panels/drawer.mjs';
@@ -179,36 +178,24 @@ function agentButtons() {
 }
 
 // ---------- asking an agent to change an app ----------
-const makers = new Map(); // app -> the terminal whose agent last worked on it, as far as is known since Ion started
-const courier = createCourier({ tiles: B.tiles, told: (from, letter) => B.tiles.get(from).body?.change.told(letter) });
-const threads = createThreads({ board: B, running: (id) => known.find((a) => a.id === id), told: (seat, letter) => B.tiles.get(seat)?.body?.change.told(letter, 'own'), counted: tally });
+const threads = createThreads({ board: B, running: (id) => known.find((a) => a.id === id), told: (seat, letter) => B.tiles.get(seat)?.body?.change.told(letter), counted: tally });
 B.connect({ map, drawer, status, face, photograph, tally, begin, agentOf: (id) => known.find((a) => a.id === id), nameOf: (id) => AGENT[id], change });
 
 /** The app's own thread, with each agent there is: the one it was last with first, then the one used last. */
-function ownAgents(app) {
+function agentsFor(app) {
   const at = threads.of(app);
   const busy = threads.busy(app);
   const first = threads.agentOf(app) ?? agent;
   return known.filter((a) => !status.missing(a.id)).sort((a, b) => (b.id === first) - (a.id === first))
-    .map((a) => ({ own: true, agent: a.id, name: `${a.short}, for this app`, live: at?.agent === a.id, barred: busy && at.agent !== a.id }));
-}
-/** The agents in the project, numbered as they were opened if there are several of a kind. */
-function tileAgents(t, app) {
-  const here = candidates(B.tiles.values(), t.board, makers.get(app));
-  const alike = (a) => [...B.tiles.values()].filter((x) => here.includes(x) && x.agent === a.agent);
-  return here.map((a) => ({ id: a.id, agent: a.agent, name: `${AGENT[a.agent]}${alike(a).length > 1 ? ` ${alike(a).indexOf(a) + 1}` : ''}, in its tile` }));
+    .map((a) => ({ agent: a.id, name: a.short, live: at?.agent === a.id, barred: busy && at.agent !== a.id }));
 }
 /** What the face on an app's tile can do. */
 function change(t) {
   const app = B.appOf(t.id).id;
   return {
-    agents: () => [...ownAgents(app), ...(B.apps.get(app).blank ? [] : tileAgents(t, app))],
-    // The app is named by its id, which Ion made. Its title is an agent's words, and would be sent as if they were the user's.
-    send(to, text) { if (to.own) threads.begin(app, t, to.agent, text); else courier.send(t.id, to.id, `About the Ion app ${app}: ${text}`); },
-    recall: () => courier.recall(t.id),
+    agents: () => agentsFor(app),
+    send: (who, text) => threads.begin(app, t, who, text),
     bring: () => threads.bring(app, t),
-    aim: (id) => B.tiles.forEach((x) => x.el.classList.toggle('aimed', x.id === id)),
-    visit,
     nameOf: (id) => AGENT[id],
     closed: () => threads.leave(t.id),
   };
@@ -262,7 +249,9 @@ host.on('switch', (what) => {
 host.on('agent', (said) => { agentSays(said, { face, map, nameOf: (id) => AGENT[id] }); threads.heard(said); });
 host.on('term:data', ({ id, data }) => { if (B.tiles.has(id)) B.tiles.get(id).body?.write(data); else welcome?.write(id, data); });
 host.on('term:exit', ({ id, code }) => { if (B.tiles.get(id)?.kind === 'thread') threads.ended(id); else if (B.tiles.has(id)) B.closeTile(id); else welcome?.ended(id, code); });
-host.on('app:show', (shown) => { if (shown.origin) makers.set(shown.app.id, shown.origin); B.showApp(shown); });
+host.on('app:show', B.showApp);
+// Asked of an agent in the project, and passed on by it. The app keeps the agent it was with.
+host.on('app:asked', ({ app, project, ask, agent: by }) => B.tiles.get(B.seatOf(app, B.boardOf(project)))?.body?.change.give(threads.agentOf(app) ?? by ?? agentsFor(app)[0].agent, ask));
 host.on('app:face', ({ app }) => B.renewApp(app));
 host.on('app:hide', ({ id, project }) => { const b = B.boardOf(project); if (b) B.putAway(id, b); });
 host.on('app:gone', ({ id }) => B.forgetApp(id));
