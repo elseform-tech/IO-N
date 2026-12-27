@@ -1,6 +1,7 @@
 // The window: its top edge, the panels, and what reaches it from the main process. The board itself is in board.mjs.
 import * as B from './board.mjs';
 import { Face } from './brand.mjs';
+import { candidates, createCourier } from './courier.mjs';
 import * as L from './layout.mjs';
 import { ICON, glyphOf, hueOf, icon } from './look.mjs';
 import { createDrawer } from './panels/drawer.mjs';
@@ -10,6 +11,8 @@ import { createStatus } from './panels/status.mjs';
 import { createUpdate } from './panels/update.mjs';
 import { createSwitcher } from './panels/switcher.mjs';
 import { createPreviews } from './previews.mjs';
+import { agentSays } from './says.mjs';
+import { createThreads } from './threads.mjs';
 import { scaleText } from './tiles/terminal.mjs';
 import { Welcome } from './welcome/welcome.mjs';
 
@@ -89,7 +92,7 @@ const drawer = createDrawer($('drawer'), {
 
 const update = createUpdate($('update'), {
   call: (what) => host.call(what),
-  busy: () => [...B.tiles.values()].filter((t) => t.kind === 'term' && (t.state === 'working' || t.state === 'asking')).length,
+  busy: () => [...B.tiles.values()].filter((t) => runs(t) && (t.state === 'working' || t.state === 'asking')).length,
   onChange: () => status.redraw(),
 });
 const status = createStatus($('status'), $('agents'), {
@@ -98,7 +101,7 @@ const status = createStatus($('status'), $('agents'), {
   add: (id) => host.call('agents:add', { id }),
   setup: (id) => begin(id),
   ion: { row: update.row, check: () => host.call('ion', { check: true }).then(update.heard) },
-  tiles: () => [...B.tiles.values()].filter((t) => t.kind === 'term'),
+  tiles: () => [...B.tiles.values()].filter(runs),
   onClose() { if (B.now && !welcome) B.setFocus(B.now.focus); },
 });
 const inbox = createInbox($('inbox'), $('brand'), {
@@ -116,7 +119,13 @@ function tally() {
   const n = inbox.draw().length;
   if (n !== counted) host.call('waiting', { count: counted = n });
 }
-function visit(id) { if (!welcome) B.visit(id); }
+function visit(id) {
+  if (welcome) return;
+  const { seat } = B.tiles.get(id) ?? {}; // the thread of an app is on that app's tile
+  B.visit(seat ?? id);
+  if (seat) B.tiles.get(seat)?.body.change.open();
+}
+const runs = (t) => t.kind === 'term' || t.kind === 'thread';
 const putDown = () => { drawer.close(); status.close(); inbox.close(); };
 
 const switcher = createSwitcher({
@@ -164,7 +173,43 @@ function agentButtons() {
   }
 }
 
-B.connect({ map, drawer, status, face, photograph, tally, begin, agentOf: (id) => known.find((a) => a.id === id), nameOf: (id) => AGENT[id] });
+// ---------- asking an agent to change an app ----------
+const makers = new Map(); // app -> the terminal whose agent last worked on it, as far as is known since Ion started
+const courier = createCourier({ tiles: B.tiles, told: (from, letter) => B.tiles.get(from).body?.change.told(letter) });
+const threads = createThreads({ board: B, running: (id) => known.find((a) => a.id === id), told: (seat, letter) => B.tiles.get(seat)?.body?.change.told(letter, 'own'), counted: tally });
+B.connect({ map, drawer, status, face, photograph, tally, begin, agentOf: (id) => known.find((a) => a.id === id), nameOf: (id) => AGENT[id], change });
+
+/** The app's own thread, with each agent there is: the one it was last with first, then the one used last. */
+function ownAgents(app) {
+  const at = threads.of(app);
+  const busy = threads.busy(app);
+  const first = threads.agentOf(app) ?? agent;
+  return known.filter((a) => !status.missing(a.id)).sort((a, b) => (b.id === first) - (a.id === first))
+    .map((a) => ({ own: true, agent: a.id, name: `${a.short}, for this app`, live: at?.agent === a.id, barred: busy && at.agent !== a.id }));
+}
+/** The agents in the project, numbered as they were opened if there are several of a kind. */
+function tileAgents(t, app) {
+  const here = candidates(B.tiles.values(), t.board, makers.get(app));
+  const alike = (a) => [...B.tiles.values()].filter((x) => here.includes(x) && x.agent === a.agent);
+  return here.map((a) => ({ id: a.id, agent: a.agent, name: `${AGENT[a.agent]}${alike(a).length > 1 ? ` ${alike(a).indexOf(a) + 1}` : ''}, in its tile` }));
+}
+/** What the face on an app's tile can do. */
+function change(t) {
+  const app = B.appOf(t.id).id;
+  return {
+    agents: () => [...ownAgents(app), ...tileAgents(t, app)],
+    // The app is named by its id, which Ion made. Its title is an agent's words, and would be sent as if they were the user's.
+    send(to, text) { if (to.own) threads.begin(app, t, to.agent, text); else courier.send(t.id, to.id, `About the Ion app ${app}: ${text}`); },
+    recall: () => courier.recall(t.id),
+    bring: () => threads.bring(app, t),
+    aim: (id) => B.tiles.forEach((x) => x.el.classList.toggle('aimed', x.id === id)),
+    visit,
+    nameOf: (id) => AGENT[id],
+    closed: () => threads.leave(t.id),
+  };
+}
+host.on('change', () => { if (B.now && !welcome && !switcher.busy) { putDown(); B.tiles.get(B.now.focus)?.body?.change?.press(); } });
+
 
 // ---------- events ----------
 host.on('do', (what) => {
@@ -205,10 +250,10 @@ host.on('switch', (what) => {
   putDown();
   if (what === 'land') switcher.land(); else switcher.open(what === 'next' ? 1 : -1);
 });
-host.on('agent', B.agentSays);
+host.on('agent', (said) => { agentSays(said, { face, map, nameOf: (id) => AGENT[id] }); threads.heard(said); });
 host.on('term:data', ({ id, data }) => { if (B.tiles.has(id)) B.tiles.get(id).body?.write(data); else welcome?.write(id, data); });
-host.on('term:exit', ({ id, code }) => { if (B.tiles.has(id)) B.closeTile(id); else welcome?.ended(id, code); });
-host.on('app:show', B.showApp);
+host.on('term:exit', ({ id, code }) => { if (B.tiles.get(id)?.kind === 'thread') threads.ended(id); else if (B.tiles.has(id)) B.closeTile(id); else welcome?.ended(id, code); });
+host.on('app:show', (shown) => { if (shown.origin) makers.set(shown.app.id, shown.origin); B.showApp(shown); });
 host.on('app:face', ({ app }) => B.renewApp(app));
 host.on('app:hide', ({ id, project }) => { const b = B.boardOf(project); if (b) B.putAway(id, b); });
 host.on('app:gone', ({ id }) => B.forgetApp(id));
@@ -241,18 +286,18 @@ agentButtons();
 document.documentElement.classList.toggle('linux', !start.mac);
 inbox.quiet = start.quiet;
 setAgent(start.agent);
+threads.restore(start.threads);
 B.restore(start);
 if (start.first) openProject(start.first.dir, start.first.agent);
 else if (B.boards.length) B.show(B.boards.find((b) => b.id === start.now) ?? B.boards[0]);
 else begin();
 if (start.asked) visitFolder({ dir: start.asked });
 // Projects are back, but every agent may have been removed since. Their terminals still work, so this can be left.
-if (!welcome && !start.first) {
-  host.call('agents', {}).then((found) => {
-    status.heard(found);
-    if (agent !== 'shell' && !found.some((a) => a.installed)) begin(agent);
-  });
-}
+const back = !welcome && !start.first;
+host.call('agents', {}).then((found) => {
+  status.heard(found);
+  if (back && agent !== 'shell' && !found.some((a) => a.installed)) begin(agent);
+});
 // Only ever a look: updating is the user's to start.
 setTimeout(status.look, 3000);
 setInterval(status.look, 6 * 3600_000);

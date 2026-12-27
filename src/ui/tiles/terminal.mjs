@@ -7,6 +7,7 @@ import { terminalTheme } from '../look.mjs';
 const { host } = window;
 let fontSize = Number(localStorage.getItem('size')) || 13;
 const open = new Set();
+const SPECKS = /[\u2800-\u28ff]/g;
 
 export function scaleText(step) {
   fontSize = step ? Math.min(24, Math.max(9, fontSize + step)) : 13;
@@ -16,7 +17,7 @@ export function scaleText(step) {
 
 /** A shell in a tile. onDir runs when the shell changes folder. running: the agent in it now, if any, as the catalog has it. */
 export class TermTile {
-  constructor({ id, el, dir, agent, session, install, task, hue, onDir, onAgent, running }) {
+  constructor({ id, el, dir, agent, session, install, task, thread, ask, hue, onDir, onAgent, running }) {
     this.id = id;
     this.running = running;
     this.el = el;
@@ -38,17 +39,18 @@ export class TermTile {
     const send = (data) => host.call('term:write', { id, data });
     // Agents ask whether the terminal tells more keys apart. Without an answer Claude's hints name other keys than Ctrl+Enter.
     this.term.parser.registerCsiHandler({ prefix: '?', final: 'u' }, () => { if (running?.()) send('\x1b[?0u'); return true; });
-    let held = null; // what is typed while /ion is on its way, which must come after it
     const typed = (data) => {
-      if (held) { held.push(data); return; }
+      if (this.held) { this.held.push(data); return; }
       const lines = data === '\r' && running?.()?.slash === 'space' ? this.asksIon() : 0;
       if (!lines) { send(data); return; }
       // Up to the start of the message, a space, then Enter by itself: arriving together they would pass for a paste.
-      held = [];
+      this.held = [];
       send('\x01'.repeat(lines));
       setTimeout(send, 40, ' ');
-      setTimeout(() => { send(data); const after = held; held = null; after.forEach(typed); }, 200);
+      this.later(data);
     };
+    // What is typed while Ion's own part is on its way is held, as it must come after it.
+    this.later = (last, still = () => true) => setTimeout(() => { if (still()) send(last); const after = this.held; this.held = null; after.forEach(typed); }, 200);
     this.term.onData(typed);
     this.term.attachCustomKeyEventHandler((e) => {
       const data = e.key === 'Enter' && !e.isComposing ? this.enter(e) : '\r';
@@ -56,7 +58,7 @@ export class TermTile {
       if (e.type === 'keydown') { e.preventDefault(); this.term.input(data, true); }
       return false;
     });
-    this.start = { id, dir, agent, session, install, task, key };
+    this.start = { id, dir, agent, session, install, task, thread, ask, key };
     this.observer = new ResizeObserver(() => this.fitSoon());
     this.observer.observe(el);
     el.addEventListener('dragover', (e) => e.preventDefault());
@@ -112,8 +114,37 @@ export class TermTile {
     return 0;
   }
 
+  /**
+   * Whether the agent's message box is on screen and empty: the cursor right after its mark, then at most a dim hint.
+   * Codex lets specks of braille drift over its empty box, which count as nothing. */
+  clear() {
+    const b = this.term.buffer.active;
+    const line = b.getLine(b.baseY + b.cursorY);
+    const mark = /^\s*[›❯>](\s|$)/.exec(line?.translateToString(true).replace(SPECKS, ' ') ?? '');
+    if (this.held || !mark || b.cursorX !== mark[0].trimEnd().length + 1) return false;
+    for (let x = b.cursorX; x < this.term.cols; x += 1) {
+      const c = line.getCell(x);
+      if (c?.getChars().replace(SPECKS, '').trim() && !c.isDim()) return false;
+    }
+    return true;
+  }
+
+  /** Puts a message in the agent's box and, with enter, sends it: a moment later, as together they would pass for a paste. */
+  say(text, enter) {
+    this.term.paste(text);
+    if (!enter) return;
+    this.held = [];
+    this.later('\r', () => !!this.running?.()); // had it ended meanwhile, Enter would run the text in its shell
+  }
+
   tint(hue) { this.term.options.theme = terminalTheme(hue); }
   size() { return fontSize; }
+  /** The last thing on the screen, such as why a program ended. */
+  lastLine() {
+    const b = this.term.buffer.active;
+    for (let y = b.length - 1; y >= 0; y -= 1) { const s = b.getLine(y).translateToString(true).trim(); if (s) return s.slice(0, 140); }
+    return '';
+  }
   write(data) { this.term.write(data); }
   focus() { this.term.focus(); }
   dispose() {

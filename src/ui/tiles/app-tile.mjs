@@ -1,4 +1,5 @@
 import { ICON, glyphOf, icon } from '../look.mjs';
+import { Change } from './change.mjs';
 import { Notice } from './notice.mjs';
 import { h } from '../parts.mjs';
 
@@ -13,12 +14,13 @@ const pace = (s) => (s < 90 ? `${s}s` : s < 5400 ? `${Math.round(s / 60)}m` : `$
 
 /** A sandboxed app in a tile. */
 export class AppTile {
-  constructor({ el, app, hue, home, onLoad, onClose }) {
+  constructor({ el, app, hue, home, change, onLoad, onClose }) {
     Object.assign(this, { el, hue, home, onClose, latest: {} });
     this.frame = h('iframe', { title: app.title });
     this.frame.setAttribute('sandbox', 'allow-scripts');
     this.frame.onload = onLoad;
     el.append(this.frame);
+    this.change = new Change(el, app, { ...change, leave: () => this.focus() });
     this.notice = new Notice(el, this.frame);
     this.show(app);
   }
@@ -41,6 +43,7 @@ export class AppTile {
     this.frame.style.visibility = app.approved ? '' : 'hidden';
     if (!app.approved) this.el.append(this.gate = this.ask(app));
     this.notice.hold(!app.approved);
+    if (!app.approved) this.change.close(); // so that what is asked can be read
     if (app.refused) this.focus();
   }
 
@@ -99,6 +102,9 @@ export class AppTile {
   health(how) { host.call('app:health', { id: this.id, project: this.project, ...how }); }
 
   tint() {}
-  focus() { (this.gate?.querySelector('input:required') ?? this.gate?.querySelector('.run') ?? this.frame).focus(); }
-  dispose() { this.notice.dispose(); this.frame.remove(); }
+  focus() {
+    if (this.change.shown) { this.change.focus(); return; }
+    (this.gate?.querySelector('input:required') ?? this.gate?.querySelector('.run') ?? this.frame).focus();
+  }
+  dispose() { this.change.dispose(); this.notice.dispose(); this.frame.remove(); }
 }

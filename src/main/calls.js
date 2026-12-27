@@ -9,7 +9,7 @@ const { isDir } = require('./terminals.js');
 const mac = process.platform === 'darwin';
 
 /** win: returns the window, which opens later. asked: the folder Ion was started for, if any. */
-function answerCalls({ win, send, store, agents, apps, terminals, updates, background, refreshMenu, pickFolder, asked }) {
+function answerCalls({ win, send, store, agents, apps, terminals, threads, updates, background, refreshMenu, pickFolder, asked }) {
   const { state, save } = store;
   // Only Ion's own page is answered, never a frame inside it.
   function on(channel, fn) {
@@ -23,7 +23,7 @@ function answerCalls({ win, send, store, agents, apps, terminals, updates, backg
     const dir = process.env.ION_DIR;
     // A folder given from outside opens straight away; otherwise a first run begins at the welcome screen.
     const first = !state.projects.length && isDir(dir) ? { dir, agent: process.env.ION_FIRST_TILE === 'shell' ? null : state.agent ?? 'claude' } : null;
-    return { agents: Object.entries(AGENTS).map(face), home: os.homedir(), mac, quiet: state.quiet, first, agent: state.agent, projects: state.projects, now: state.now, asked: asked(), terms: state.terms, apps: [...apps.all.values()].map((a) => apps.face(a)) };
+    return { agents: Object.entries(AGENTS).map(face), home: os.homedir(), mac, quiet: state.quiet, first, agent: state.agent, projects: state.projects, now: state.now, asked: asked(), terms: state.terms, threads: threads.agents(), apps: [...apps.all.values()].map((a) => apps.face(a)) };
   });
   on('layout', ({ projects, now }) => {
     Object.assign(state, { projects, now });
@@ -44,6 +44,7 @@ function answerCalls({ win, send, store, agents, apps, terminals, updates, backg
   on('isdir', ({ dir }) => isDir(dir));
   on('term:start', async (t) => {
     const PATH = t.install && [...await agents.dirs(), process.env.PATH].join(path.delimiter);
+    if (t.thread) { apps.need(t.thread); terminals.start(threads.opening(t)); return; }
     terminals.start({ ...t, PATH });
     if (!t.install) store.remember(terminals.all.get(t.id).dir);
   });
@@ -53,6 +54,8 @@ function answerCalls({ win, send, store, agents, apps, terminals, updates, backg
   on('term:agent', ({ id, agent }) => terminals.ran(id, agent));
   on('term:formed', ({ id }) => terminals.formed(id));
   on('term:close', ({ id }) => { terminals.close(id); save(); });
+  on('term:at', ({ id, project }) => { const t = terminals.all.get(id); if (t?.thread) t.project = project; });
+  on('thread:drop', ({ app: id, agent }) => threads.drop(id, agent));
   on('app:open', ({ id, project, by }) => apps.open(apps.need(id), undefined, ['user', 'agent'].includes(by) ? by : 'restore', project));
   on('app:close', ({ id, project }) => { const a = apps.all.get(id); if (a) apps.close(a, project); });
   on('app:versions', ({ id }) => apps.versions(apps.need(id)));
@@ -62,7 +65,7 @@ function answerCalls({ win, send, store, agents, apps, terminals, updates, backg
   on('app:ask', async ({ id, project, pass, what, params }) => { try { return { value: await apps.ask(apps.need(id), pass, what, params, project) }; } catch (e) { return { error: e.message }; } });
   on('app:error', ({ id, project, message }) => apps.report(apps.need(id), message, project));
   on('app:health', ({ id, project, blank, trouble }) => apps.health(apps.need(id), { blank, trouble }, project));
-  on('app:delete', ({ id }) => apps.discard(apps.need(id)));
+  on('app:delete', ({ id }) => { apps.discard(apps.need(id)); threads.forget(id); });
   let asking = false;
   const hushed = new Map();
   on('app:link', async ({ id, url }) => {

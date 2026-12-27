@@ -148,8 +148,10 @@ class Apps {
     return a;
   }
 
-  update({ id, title, html, glyph, feeds, access, only_here: only, project, origin }) {
+  update({ id, title, html, glyph, feeds, access, only_here: only, based_on: base, project, origin }) {
     const a = this.need(id);
+    // Two agents may work on one app. The second to finish must not undo what the first did without having seen it.
+    if (base !== undefined && base !== this.number(a)) throw new Error(`This app has changed: it is now version ${this.number(a)}, and your change is based on ${base}. Read it again with get_ion_app and make your change to that.`);
     const here = project ?? a.home;
     this.check({ glyph, feeds, access });
     if (only && !a.only) a.home = here;

@@ -123,3 +123,17 @@ test('an app says how it is doing until it starts again', () => {
   apps.update({ id: a.id, html: '2' });
   assert.deepEqual(how(), [false, undefined]);
 });
+
+test('of two agents changing one app, the second has to see what the first did', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ionback-'));
+  const apps = new Apps({ dir, send() {}, env: () => new Promise(() => {}) });
+  const a = apps.create({ title: 'x', html: '1', dir });
+  const { version } = apps.describe(a, dir);
+  apps.update({ id: a.id, html: '2', based_on: version });
+  assert.throws(() => apps.update({ id: a.id, html: '3', based_on: version }), /now version 2, and your change is based on 1/);
+  assert.equal(a.html, '2');
+  apps.update({ id: a.id, html: '3', based_on: apps.describe(a, dir).version });
+  assert.equal(a.html, '3');
+  apps.revert(a, 1);
+  assert.throws(() => apps.update({ id: a.id, html: '4', based_on: 3 }), /has changed/, 'going back is a change too');
+});

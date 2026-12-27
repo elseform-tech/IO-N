@@ -25,7 +25,7 @@ let home = '';
 let mac = false;
 const tilde = (d) => (d === home || d.startsWith(`${home}/`) ? `~${d.slice(home.length)}` : d);
 
-/** What has to follow when a board changes: { map, drawer, status, face, photograph, tally, begin, agentOf, nameOf }. */
+/** What has to follow when a board changes: { map, drawer, status, face, photograph, tally, begin, agentOf, nameOf, change }. */
 let ui;
 export function connect(parts) { ui = parts; }
 
@@ -115,6 +115,7 @@ export function setFocus(id, { grab = true } = {}) {
   const b = t.board;
   const before = b.focus;
   b.focus = id;
+  t.used = Date.now();
   if (b !== now) return; // it will have the focus when its project is next on show
   if (b.zoom && b.zoom !== id) { b.zoom = null; draw(b); }
   dye(t.hue);
@@ -184,7 +185,7 @@ function fillApp(t, app) {
   t.hue = hueOf(app.dir);
   t.el.style.setProperty('--h', t.hue);
   t.body = new AppTile({
-    el: t.fill, app, hue: t.hue, home,
+    el: t.fill, app, hue: t.hue, home, change: ui.change(t),
     onLoad: () => { if (t.board === now) ui.photograph(); }, // one taken before then may show nothing
     onClose: () => closeTile(t.id, 'user'),
   });
@@ -209,7 +210,7 @@ export function openTerm({ agent: who, dir, board: b = now }) {
   keep();
 }
 
-function openForming(origin, ask) {
+export function openForming(origin, ask) {
   const id = `f-${origin}`;
   if (tiles.has(id)) { tiles.get(id).body.resume(); return; }
   if (!tiles.has(origin)) return;
@@ -222,7 +223,7 @@ function openForming(origin, ask) {
   draw(b);
 }
 
-function endForming(origin) {
+export function endForming(origin) {
   const t = tiles.get(`f-${origin}`);
   if (!t || t.landing) return;
   t.body.end();
@@ -306,6 +307,7 @@ function dropTile(id, by = 'agent') {
 }
 
 function letGo(t) {
+  if (t.kind === 'thread') return; // it ends with the app it is about
   if (t.kind === 'forming') { t.body.end(); return; }
   t.body?.dispose();
   if (t.kind === 'app') host.call('app:close', { id: t.id.split('@')[0], project: t.board.dir });
@@ -428,22 +430,3 @@ export function visit(id) {
 export function renewApp(app) { apps.set(app.id, { ...apps.get(app.id), ...app }); ui.map.redraw(); ui.drawer.refresh(); }
 /** An app was deleted. */
 export function forgetApp(id) { for (const b of [...boards]) putAway(id, b); apps.delete(id); ui.drawer.refresh(); }
-
-/** What an agent is doing, as its hooks report it. */
-export function agentSays({ id, agent: who, state, forming, ask, note }) {
-  const t = tiles.get(id);
-  if (!t) return;
-  t.agent = state === null ? null : who;
-  const watching = now?.focus === id && document.hasFocus();
-  if (state === 'done' && t.state !== 'done') ui.face.feel('glad');
-  t.note = note;
-  const called = (state === 'asking' || state === 'done') && !document.hasFocus();
-  if (called) host.call('notify', { id, title: `${ui.nameOf(who)} ${state === 'asking' ? 'needs you' : 'has finished'} in ${t.board.name}`, body: note });
-  else if (t.called) host.call('notify', { id });
-  t.called = called;
-  setState(t, state === 'done' && watching ? 'idle' : state);
-  if (forming === 'paused') tiles.get(`f-${id}`)?.body.pause();
-  else if (forming) openForming(id, ask);
-  else if (forming === false) endForming(id);
-  ui.map.redraw();
-}

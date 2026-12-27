@@ -16,6 +16,8 @@ things in Ion**. Where an agent cannot do something itself, Ion makes up the dif
 | `/ion a tide clock` | A command where the agent allows one; otherwise `slash` in the catalog |
 | Working, asking and finished: the face, the tile's edge, the inbox, notifications | Hooks, `src/main/bridge.js`, read in `src/main/terminals.js`. The inbox shows the agent's own screen and passes on what is typed (`src/ui/panels/peek.mjs`), so any kind of question can be answered there |
 | Room for a new app from the moment the agent starts on it, which rests when the agent is stopped. None for a change, a list or a question | The agent calls `prepare_ion_app`, as only it can tell what a prompt wants; the hooks pause the room and take it back. If it forgets, the app still opens when it is ready |
+| A thread for each app, on its own tile | The wrapper limits the agent when `ION_THREAD` is set: it can read the project and change nothing in it, whatever the user's own settings allow. What is asked is given as it starts, in `$ION_ASK`. `mcp.mjs` tells it what it is there for, and Ion refuses its changes to other apps |
+| Asking an agent in the project about an app | Ion types into the agent's message box (`src/ui/courier.mjs`), only when the hooks say it is free and the box is seen to be empty (`clear` in `terminal.mjs`: `›`, `❯` or `>`, the cursor right after it, then at most dim text). If the hooks say nothing, as in Codex before its first prompt or untrusted, Ion leaves Enter to the user |
 | The conversation back after a restart | `resume` in the catalog, with the session id from the hooks |
 | Its likeness in Getting Started | `src/ui/welcome/likeness.mjs` |
 
@@ -25,6 +27,13 @@ things in Ion**. Where an agent cannot do something itself, Ion makes up the dif
 |---|---|---|---|---|
 | Claude Code | A plugin for the session (`src/agent/plugin`) | Worked out from its transcript and a still screen (`doubt` in `terminals.js`) | A settings file for the session | `--allowedTools` |
 | Codex | `@Ion`, from a plugin (`src/agent/codex`) that the user adds with a button. Codex reads plugins only from its own settings, so this one thing cannot be done per session. `/ion` works too: Codex refuses unknown commands, so Ion puts a space before it as it is sent (`asksIon` in `terminal.mjs`) | Reported by its `Interrupt` hook | `-c hooks=…`; Codex asks the user once to trust them | `default_tools_approval_mode` |
+
+How the thread of an app is limited:
+
+| Agent | By | Worth knowing |
+|---|---|---|
+| Claude Code | No editing tools, no MCP servers but Ion's, and its sandbox for commands, which it may not leave and which can write in no open project nor in the home folder (`limited` in `bridge.js`) | On Linux the sandbox needs `bubblewrap` and `socat`. Without them the thread does not start, and Ion shows why |
+| Codex | `sandbox_mode="read-only"` and `approval_policy="never"` | Its commands have no network, so it cannot try one such as `gh`. The app can still use it |
 
 ## Rules
 
@@ -57,7 +66,7 @@ things in Ion**. Where an agent cannot do something itself, Ion makes up the dif
    | `interrupts` | `true` if a hook reports being stopped |
    | `note` | One line for setup, if its first start asks the user something |
 
-2. **`src/shell/agents.sh`**: add a wrapper function with its name. Call `_ion_ran <id>` before and `_ion_ran ''` after, and call the real program as `_ion_<id>`. The zsh and bash files pick up new ids by themselves.
+2. **`src/shell/agents.sh`**: add a wrapper function with its name. Call `_ion_ran <id>` before and `_ion_ran ''` after, and call the real program as `_ion_<id>`. With `ION_THREAD` set, add what keeps it from changing anything in the folder. The zsh and bash files pick up new ids by themselves.
 3. **`src/main/bridge.js`**: make its hooks run `tell('<id>')`, which posts the event's JSON to Ion. Ion expects `hook_event_name`, `session_id`, and:
 
    | Event | Fields used |
@@ -74,7 +83,7 @@ things in Ion**. Where an agent cannot do something itself, Ion makes up the dif
 4. **`src/ui/look.mjs`** and **`src/ui/welcome/likeness.mjs`**: its icon (one path, 24 by 24) and how it looks. Colours of its own go under "Likenesses" in `style.css`.
 5. **This file**: a row under "How the agents differ".
 6. **Tests**: run `npm test`, add the id to the loop in `test/window/inbox.test.mjs`, then run `npm run test:app`.
-7. **Try the real program**, which no test here does. In a tile: ask for an app with `/ion`; make it ask permission while you are in another project; press Esc while an app is being made; quit Ion and open it again; start it from its button and by typing its name. Use a separate settings folder for the agent, such as `CODEX_HOME`, so that your own is not touched.
+7. **Try the real program**, which no test here does. In a tile: ask for an app with `/ion`; make it ask permission while you are in another project; press Esc while an app is being made; quit Ion and open it again; start it from its button and by typing its name; ask for a change on an app's tile, with its box empty and with a draft in it; ask for one in the app's own thread, then ask it there to write a file in the project, which has to fail. Use a separate settings folder for the agent, such as `CODEX_HOME`, so that your own is not touched.
 
 The buttons, setup, the status panel, the inbox, notifications and the menu need no changes.
 

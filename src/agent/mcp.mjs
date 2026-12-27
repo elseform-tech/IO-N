@@ -20,8 +20,18 @@ const call = (method, params) => new Promise((resolve, reject) => {
   req.end(JSON.stringify({ method, params, tile: process.env.ION_TILE }));
 });
 
+// The thread of one app: a conversation that is only about it. Ion itself refuses a change to any other from here.
+const about = process.env.ION_THREAD;
+const thread = about && `This conversation is about one Ion app, with the id "${about}": a small app shown as a tile in Ion, a tiling workspace. It is not part of the user's project.
+
+Read it with get_ion_app before you first change it, then change it with update_ion_app, or revert_ion_app to undo. Make the change right away instead of asking design questions. Do not make other apps or change any but this one.
+
+You can read the user's project and run commands to learn what the app needs, but nothing in the project can be changed from here. If the user asks for that, say in one sentence that it is for the agent in their project, and give the request in words they can pass on. Questions about the app or what it shows are welcome: answer them and change nothing.
+
+After a change, check list_ion_apps for errors and fix any. Then finish with one short sentence.`;
+
 const server = new McpServer({ name: 'ion', version: '0.1.0' }, {
-  instructions: `This terminal is a tile inside Ion, a tiling workspace. An "Ion app" is a small disposable app shown as another tile beside it. It is not part of the user's project.
+  instructions: thread || `This terminal is a tile inside Ion, a tiling workspace. An "Ion app" is a small disposable app shown as another tile beside it. It is not part of the user's project.
 
 Create one only when the user types /ion or @Ion, begins a message with the word ion ("ion a tide clock"), or asks for Ion by name, meaning this workspace and not something else called ion. Otherwise treat requests for apps, dashboards and games as normal project work. Once an Ion app exists, follow-up requests about it need no special word.
 
@@ -55,6 +65,7 @@ const access = z.array(z.object({
 }).strict()).max(10).describe('Sites the app calls with ion.fetch');
 
 const version = z.number().int().min(1).describe('The number of an earlier version, from get_ion_app');
+const basedOn = z.number().int().min(1).describe('The version of the app this change is made to: "version" in what get_ion_app or your own last change gave. If the app has changed since, Ion refuses, so that nobody\'s work is lost.');
 const onlyHere = z.boolean().describe('The app is about this one project. It is listed under it, and opening it goes there.');
 
 tool('prepare_ion_app', 'Make room beside this terminal for a new Ion app, where the user sees that it is on its way. Call it first, as soon as you know that you will create one, before writing it or looking anything up. Never for a change to an app that exists, for opening or listing apps, or for a question, a design or a plan: nothing would arrive there.',
@@ -85,7 +96,7 @@ The user can open any Ion app in any of their projects. Its commands then run in
 
 Afterwards, list_ion_apps reports feed results, how each site answered, and script errors.`, { title, glyph, html, feeds: feeds.optional(), access: access.optional(), only_here: onlyHere.optional() });
 tool('update_ion_app', 'Change an Ion app, in every project where it is open; its tiles reload. Omitted fields stay the same. The user can go back to earlier versions. If an app does not work in this project, read it and its errors, and prefer a change that makes it work in any project. Only when this project needs it to behave differently, leave it as it is and make another with create_ion_app and only_here, starting from its HTML, then tell the user you made a separate one. Changed feeds or access must be allowed again by the user, as must any change to the code of an app that has a key, may send, or has both feeds and access.',
-  { id, title: title.optional(), glyph: glyph.optional(), html: html.optional(), feeds: feeds.optional(), access: access.optional(), only_here: onlyHere.optional() });
+  { id, based_on: basedOn, title: title.optional(), glyph: glyph.optional(), html: html.optional(), feeds: feeds.optional(), access: access.optional(), only_here: onlyHere.optional() });
 tool('open_ion_app', 'Open an Ion app in this project, also one made in another. If it has feeds or access, the user presses run again before it starts.', { id });
 tool('close_ion_app', 'Put an Ion app away in this project. It is kept, stays open in other projects, and can be opened again.', { id });
 tool('get_ion_app', 'Read an Ion app, including its HTML, and which earlier versions there are. With version, read that earlier one instead: its HTML, feeds and access as they were.', { id, version: version.optional() });

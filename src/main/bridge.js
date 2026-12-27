@@ -10,6 +10,16 @@ const TOOLS = ['prepare', 'create', 'update', 'open', 'close', 'get', 'revert'].
 const CODEX_EVENTS = ['SessionStart', 'UserPromptSubmit', 'PermissionRequest', 'PostToolUse', 'Interrupt', 'Stop', 'SessionEnd'];
 const EVENTS = ['SessionStart', 'UserPromptSubmit', 'PermissionRequest', 'PostToolUse', 'Notification', 'Stop', 'SessionEnd'];
 
+const CHANGES = ['update_ion_app', 'revert_ion_app', 'open_ion_app', 'close_ion_app'];
+const MAKES = ['prepare_ion_app', 'create_ion_app'];
+/** An app's own thread changes that app and no other. thread: the id of that app, if this comes from one. */
+function keepTo(thread, method, id) {
+  if (thread && (MAKES.includes(method) || (CHANGES.includes(method) && id !== thread))) throw new Error(`This conversation is about the app "${thread}" and can change only that one.`);
+}
+
+/** Where a folder really is, if it is there. */
+const real = (dir) => { try { return fs.realpathSync(dir); } catch { return dir; } };
+
 function openBridge({ onHook, onCall }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ion-')); // mode 0700: only this user can reach the socket
   const socket = path.join(dir, 's');
@@ -45,6 +55,8 @@ function openBridge({ onHook, onCall }) {
 
   return {
     settings: claudeSettings,
+    /** Claude's settings for an app's own thread: its commands can write in none of these folders, nor leave the sandbox that sees to it. */
+    limited: (folders) => JSON.stringify({ ...JSON.parse(claudeSettings), sandbox: { enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false, filesystem: { denyWrite: [...new Set(folders.flatMap((f) => [f, real(f)]))] } } }),
     env: {
       ION_AGENT_IDS: Object.keys(AGENTS).join(' '), ION_SOCKET: socket, ION_MCP: mcp, ION_SETTINGS: settings, ION_PLUGIN: path.join(__dirname, '../agent/plugin'),
       ION_NODE: process.execPath, ION_MCP_SCRIPT: script,
@@ -55,4 +67,4 @@ function openBridge({ onHook, onCall }) {
   };
 }
 
-module.exports = { openBridge };
+module.exports = { keepTo, openBridge };

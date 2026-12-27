@@ -6,13 +6,14 @@ const os = require('node:os');
 const path = require('node:path');
 const { Agents } = require('./agents.js');
 const { Apps } = require('./apps.js');
-const { openBridge } = require('./bridge.js');
+const { keepTo, openBridge } = require('./bridge.js');
 const { answerCalls } = require('./calls.js');
 const { openKeys } = require('./keys.js');
 const { about, log, logFile, openLog } = require('./log.js');
 const { buildMenu } = require('./menu.js');
 const { openState } = require('./state.js');
 const { folderIn, Terminals, isDir, pickShell } = require('./terminals.js');
+const { Threads } = require('./threads.js');
 const { stuck, Updates, withoutAppImage } = require('./updates.js');
 const { openWindow, serveUI } = require('./window.js');
 
@@ -54,12 +55,21 @@ const send = (channel, payload) => { if (win && !win.isDestroyed()) win.webConte
 // ---------- parts ----------
 const store = openState({ dir: dataDir, snapshot: () => terminals.snapshot() });
 const agents = new Agents(pickShell(), (all) => send('agents', all), dataDir);
+const threads = new Threads(store);
 const apps = new Apps({ dir: dataDir, send, env: () => agents.env, keys: openKeys(dataDir, safeStorage) });
+/** The project a call is about: for an app's own thread, the one the app is looked at in. */
+function projectOf(from, tile) {
+  // Its limits went with it, so what it still had on the way is not done.
+  if (!from && String(tile).startsWith('h-')) throw new Error('This conversation has ended.');
+  return from?.thread ? from.project : store.projectOf(tile);
+}
 const bridge = openBridge({
-  onHook: (tile, event, agent) => terminals.hook(tile, event, agent),
+  onHook(tile, event, agent) { terminals.hook(tile, event, agent); threads.heard(terminals.all.get(tile), event); },
   onCall(method, params, tile) {
     const dir = isDir(params.dir) ? params.dir : os.homedir();
-    const project = store.projectOf(tile) ?? dir;
+    const from = terminals.all.get(tile);
+    keepTo(from?.thread, method, params.id);
+    const project = projectOf(from, tile) ?? dir;
     const told = (a) => apps.describe(a, project);
     switch (method) {
       case 'prepare_ion_app': terminals.prepare(tile, params.ask); return 'There is room for it. Now write the app and call create_ion_app.';
@@ -78,7 +88,9 @@ const bridge = openBridge({
     }
   },
 });
-const terminals = new Terminals({ send, env: bridge.env, changed: store.save });
+// A thread can be taken along to another project, even one opened after it began. Most of those are in the home folder.
+const limited = (dir) => bridge.limited([dir, os.homedir(), ...store.state.projects.map((p) => p.dir)]);
+const terminals = new Terminals({ send, env: bridge.env, limited, changed: store.save });
 // Tests must not fetch a real update; those about updates bring a place of their own to get one from.
 const from = process.env.ION_UPDATES;
 const updates = new Updates({
@@ -88,6 +100,7 @@ const updates = new Updates({
 if (from && !updates.state.why) autoUpdater.setFeedURL({ provider: 'generic', url: from });
 
 store.seatApps((id) => apps.all.has(id));
+for (const id of Object.keys(store.state.threads)) if (!apps.all.has(id)) threads.forget(id);
 
 async function pickFolder() {
   const { canceled, filePaths } = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] });
@@ -106,7 +119,7 @@ function refreshMenu() {
   Menu.setApplicationMenu(buildMenu({ names, send, openFolder, showLog: () => shell.showItemInFolder(logFile()) }));
 }
 
-answerCalls({ win: () => win, send, store, agents, apps, terminals, updates, background, refreshMenu, pickFolder, asked: () => { listening = true; return wanted; } });
+answerCalls({ win: () => win, send, store, agents, apps, terminals, threads, updates, background, refreshMenu, pickFolder, asked: () => { listening = true; return wanted; } });
 
 // ---------- start and end ----------
 app.whenReady().then(() => {
