@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { Agents } = require('./agents.js');
 const { Apps } = require('./apps.js');
-const { openBridge } = require('./bridge.js');
+const { keepTo, openBridge } = require('./bridge.js');
 const { answerCalls } = require('./calls.js');
 const { openKeys } = require('./keys.js');
 const { about, log, logFile, openLog } = require('./log.js');
@@ -60,6 +60,7 @@ const bridge = openBridge({
   onCall(method, params, tile) {
     const dir = isDir(params.dir) ? params.dir : os.homedir();
     const project = store.projectOf(tile) ?? dir;
+    keepTo(terminals.all.get(tile)?.thread, method, params.id);
     const told = (a) => apps.describe(a, project);
     switch (method) {
       case 'prepare_ion_app': terminals.prepare(tile, params.ask); return 'There is room for it. Now write the app and call create_ion_app.';
@@ -78,7 +79,7 @@ const bridge = openBridge({
     }
   },
 });
-const terminals = new Terminals({ send, env: bridge.env, changed: store.save });
+const terminals = new Terminals({ send, env: bridge.env, limited: bridge.limited, changed: store.save });
 // Tests must not fetch a real update; those about updates bring a place of their own to get one from.
 const from = process.env.ION_UPDATES;
 const updates = new Updates({

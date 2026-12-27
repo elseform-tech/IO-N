@@ -176,10 +176,10 @@ const change = (t) => ({
     if (here.length) return here.map((a) => ({ id: a.id, agent: a.agent, name: alike(a).length > 1 ? `${AGENT[a.agent]} ${alike(a).indexOf(a) + 1}` : AGENT[a.agent] }));
     return known.filter((a) => !status.missing(a.id)).sort((a, b) => (b.id === agent) - (a.id === agent)).map((a) => ({ fresh: true, agent: a.id, name: `New ${a.short}` }));
   },
+  // The app is named by its id, which Ion made. Its title is an agent's words, and would be sent as if they were the user's.
   send(to, text) {
-    const { id, title } = B.appOf(t.id);
     if (to.fresh) launch(to.agent);
-    courier.send(t.id, to.fresh ? B.now.focus : to.id, `Change the Ion app "${title}" (${id}): ${text}`);
+    courier.send(t.id, to.fresh ? B.now.focus : to.id, `About the Ion app ${B.appOf(t.id).id}: ${text}`);
   },
   recall: () => courier.recall(t.id),
   aim: (id) => B.tiles.forEach((x) => x.el.classList.toggle('aimed', x.id === id)),

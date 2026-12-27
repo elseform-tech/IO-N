@@ -56,23 +56,31 @@ function pickShell() {
 }
 
 class Terminals {
-  constructor({ send, env, changed }) {
+  constructor({ send, env, limited, changed }) {
     this.send = send;
     this.env = env; // variables the shell files use to attach Ion to claude
+    this.limited = limited; // the settings of an agent that may not change the folder it is in
     this.changed = changed;
     this.running = new Map(); // every shell not yet ended, closed or not -> what to do when it has
     this.all = new Map(); // id -> { pty, dir, agent, session, state, interrupted }
     this.shell = pickShell();
   }
 
+  /** What an app's own thread adds: the app it is about, and what the user asks, given as the agent starts. It ends with its agent. */
+  thread(env, first, { thread, ask, cwd }) {
+    if (!thread || !first) return first;
+    Object.assign(env, { ION_THREAD: thread, ION_ASK: String(ask ?? '').trim().replace(/^-+/, ''), ION_SETTINGS: this.limited(cwd) });
+    return `${first}${env.ION_ASK ? ' "$ION_ASK"' : ''}; exit`;
+  }
+
   /** install: an agent to install or, by task, to sign in to. */
-  start({ id, dir, agent, session, install, task, PATH, key, cols, rows }) {
+  start({ id, dir, agent, session, install, task, thread, ask, PATH, key, cols, rows }) {
     const cwd = isDir(dir) ? dir : os.homedir();
     const env = { ...process.env, ...this.env, ION_TILE: id, ION_KEY: key, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'ion' };
     for (const k of OUTER) delete env[k];
     // The agent runs first when asked for, then the same tile carries on as a normal shell.
     const known = Object.hasOwn(AGENTS, agent ?? '') ? agent : null;
-    const first = opening(known, session);
+    const first = this.thread(env, opening(known, session), { thread, ask, cwd });
     let args;
     if (install) {
       if (!Object.hasOwn(AGENTS, install)) throw new Error('unknown agent');
@@ -88,7 +96,7 @@ class Terminals {
       if (first) env.ION_FIRST = first;
     }
     const p = pty.spawn(this.shell, args, { name: 'xterm-256color', cols, rows, cwd, env });
-    const t = { pty: p, dir: cwd, agent: known, session: session || null, state: null };
+    const t = { pty: p, dir: cwd, agent: known, session: session || null, thread: thread || null, state: null };
     this.all.set(id, t);
     p.onData((data) => { t.heard = Date.now(); this.send('term:data', { id, data }); });
     this.running.set(p, null);

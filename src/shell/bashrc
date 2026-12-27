@@ -27,7 +27,7 @@ unset _ion_a _ion_n
 . "${ION_RC%/*}/agents.sh"
 
 _ion_cwd() { [ "$PWD" = "$_ion_pwd" ] || { _ion_pwd=$PWD; printf '\e]7;%s;%s\a' "$_ion_key" "$PWD"; }; }
-PROMPT_COMMAND="_ion_cwd${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
+PROMPT_COMMAND="_ion_cwd; _ion_back${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
 if [ -n "$ION_FIRST" ]; then
   _ion_first=$ION_FIRST; unset ION_FIRST
   _ion_cwd; eval "$_ion_first"; unset _ion_first

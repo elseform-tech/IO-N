@@ -20,6 +20,6 @@ source "$ION_SHELL_DIR/agents.sh"
 
 # Tell Ion which folder this shell is in.
 _ion_cwd() { printf '\e]7;%s;%s\a' "$_ion_key" "$PWD" }
-autoload -Uz add-zsh-hook && add-zsh-hook chpwd _ion_cwd
+autoload -Uz add-zsh-hook && add-zsh-hook chpwd _ion_cwd && add-zsh-hook precmd _ion_back
 _ion_cwd
 [[ -o login ]] && ZDOTDIR="$ION_SHELL_DIR" # .zlogin still has to run

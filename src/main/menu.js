@@ -28,7 +28,7 @@ function buildMenu({ names, send, openFolder, showLog }) {
       ...names.map((name, i) => ({ label: name.replaceAll('&', '&&'), accelerator: key(i + 1), click: () => send('goto', i) })),
     ] },
     { label: 'Tile', submenu: [
-      { label: 'Change App', accelerator: key('L'), click: () => send('change') },
+      { label: 'Ask About App', accelerator: key('L'), click: () => send('change') },
       act('Fill Window', key('Return'), 'zoom'), { type: 'separator' },
       ...['Left', 'Right', 'Up', 'Down'].map((d) => act(`Focus ${d}`, mac ? `Cmd+Alt+${d}` : `Ctrl+Alt+${d}`, d.toLowerCase())),
       { type: 'separator' },

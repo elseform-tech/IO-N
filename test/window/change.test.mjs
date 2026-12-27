@@ -10,6 +10,7 @@ const BOX = `const fs = require('fs'); let text = '';
 const draw = () => process.stdout.write('\\r\\x1b[K\\u276f ' + (text || '\\x1b[2mTry something\\x1b[0m   \u2801  \u2802') + '\\r\\x1b[' + (text.length + 2) + 'C');
 process.stdin.setRawMode(true); process.stdin.on('data', (d) => { for (const c of d.toString()) {
   if (c === '\\x04') process.exit();
+  if (c === '\\x1a') { process.kill(process.pid, 'SIGSTOP'); continue; }
   if (c === '\\x15') text = ''; else if (c === '\\r') { fs.appendFileSync(process.argv[2] || 'sent.txt', text + '\\n'); text = ''; } else text += c; } draw(); }); draw();`;
 
 // Started by its name only where that matters: people's own shell files may lead `claude` to the real one.
@@ -33,7 +34,7 @@ async function withAgent(t, agent, byName) {
 for (const agent of ['claude', 'codex']) {
   test(`${agent}: a change is asked for on the app itself`, async (t) => {
     const { w, errors, snap, sent, write, made, hook } = await withAgent(t, agent);
-    const line = (text) => `Change the Ion app "Tide clock" (${made.id}): ${text}`;
+    const line = (text) => `About the Ion app ${made.id}: ${text}`;
     await hook('SessionStart', { source: 'startup' });
     await wait(200);
     await snap(`change-face-${agent}`);
@@ -107,6 +108,19 @@ test('without its hooks an agent gets the text, and Enter is the user\'s', async
   await wait(600);
   await w.click('.change .ask');
   assert.equal(await w.locator('.tile.aimed').count(), 0);
+  await w.keyboard.press('Escape');
+  // Nor while the agent is only suspended, though it has not ended.
+  await w.locator('.tile:has(.term)').click();
+  await w.keyboard.type('codex\n');
+  await wait(1500);
+  await w.click('.change .ask');
+  assert.equal(await w.locator('.tile.aimed').count(), 1, 'it is back');
+  await w.keyboard.press('Escape');
+  await w.locator('.tile:has(.term)').click();
+  await w.keyboard.press('Control+z');
+  await wait(800);
+  await w.click('.change .ask');
+  assert.equal(await w.locator('.tile.aimed').count(), 0, 'its shell is in front');
   assert.deepEqual(errors, []);
 });
 

@@ -17,7 +17,7 @@ export class Change {
   constructor(el, app, calls) {
     Object.assign(this, { calls, draft: '', box: null, letter: null });
     this.face = new Face(20, wearOf(app.id));
-    this.button = h('button', { className: 'ask', ariaLabel: 'Change this app', title: 'Change this app' }, this.face.el);
+    this.button = h('button', { className: 'ask', ariaLabel: 'Ask about this app', title: 'Ask about this app' }, this.face.el);
     this.button.onclick = () => this.press();
     this.says = h('p');
     this.says.setAttribute('role', 'status');
@@ -39,7 +39,7 @@ export class Change {
     if (this.box) { this.focus(); return; }
     if (this.letter?.stage === 'held') { this.calls.recall(); this.told(null); }
     const agents = this.calls.agents();
-    const text = h('textarea', { rows: 2, value: this.draft, ariaLabel: 'What should change', placeholder: 'What should change?' });
+    const text = h('textarea', { rows: 2, value: this.draft, ariaLabel: 'What do you need?', placeholder: 'What do you need?' });
     const go = h('button', { type: 'button', className: 'go', ariaLabel: 'Send' }, icon(ICON.send));
     const name = h('span');
     const choices = agents.map((a) => {
@@ -91,7 +91,7 @@ export class Change {
     const says = SAYS[stage]?.(this.calls.nameOf(letter.agent), letter.why) ?? '';
     if (stage && stage !== 'held' && stage !== 'lost') this.draft = '';
     this.says.textContent = says;
-    this.button.title = says || 'Change this app';
+    this.button.title = says || 'Ask about this app';
     this.el.className = `change ${stage ?? ''}`;
     this.face.mood(MOOD[stage] ?? null);
     if (stage === 'done') this.face.feel('glad');

@@ -60,3 +60,26 @@ test('no installer waits for an answer that nobody sees is wanted, or fails in s
   }
   assert.equal(withCurl('true'), 'true');
 });
+
+test('the thread of an app changes only that app', () => {
+  const { keepTo } = bridge;
+  for (const [method, id] of [['update_ion_app', 'b'], ['revert_ion_app', 'b'], ['update_ion_app'], ['create_ion_app'], ['prepare_ion_app']]) assert.throws(() => keepTo('a', method, id), /only that one/, method);
+  for (const [method, id] of [['update_ion_app', 'a'], ['revert_ion_app', 'a'], ['get_ion_app', 'b'], ['list_ion_apps']]) keepTo('a', method, id);
+  keepTo(null, 'create_ion_app');
+});
+
+test('the thread of an app is started unable to change the project, and an ordinary agent is not', () => {
+  const b = bridge.openBridge({ onHook() {}, onCall() {} });
+  b.close();
+  const limit = { claude: /--disallowedTools=Edit,Write,NotebookEdit/, codex: /sandbox_mode="read-only"[\s\S]*approval_policy="never"/ };
+  for (const id of Object.keys(agents.AGENTS)) {
+    const run = (more) => execFileSync('/bin/bash', ['-c', `_ion_${id}() { printf '%s\\n' "$@"; }; . ${src}/shell/agents.sh; ${id} "$ION_ASK"`], { env: { ...process.env, ...b.env, ION_THREAD: '', ION_ASK: 'why "red"; $(x)?', ...more }, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+    assert.match(run({ ION_THREAD: 'a' }), limit[id], `src/shell/agents.sh: ${id} is limited`);
+    assert.match(run({ ION_THREAD: 'a' }), /why "red"; \$\(x\)\?\n$/, 'what is asked arrives as it was written');
+    assert.doesNotMatch(run({}), limit[id]);
+  }
+  const { sandbox, hooks } = JSON.parse(b.limited(src));
+  assert.ok(hooks.Stop);
+  assert.deepEqual([sandbox.enabled, sandbox.allowUnsandboxedCommands, sandbox.failIfUnavailable], [true, false, true]);
+  assert.ok(sandbox.filesystem.denyWrite.includes(src));
+});
