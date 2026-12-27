@@ -61,21 +61,27 @@ function openBridge({ onHook, onCall }) {
     /**
      * What limits an app's own thread, as variables for the wrapper. Its commands write only in a scratch folder of that
      * app, and read nothing of the user's but the project: not the rest of the home folder, nor what .env files hold.
-     * reads: the folders it is about. closed: those it must not write in, wherever else it may.
+     * reads: the folders it is about. closed: those it must not write in, wherever else it may. passed: an agent asks, not
+     * the user. That agent may have no internet itself, and could be tricked into sending things out this way, so there is none.
      */
-    limited({ app, reads, closed }) {
+    limited({ app, reads, closed, passed }) {
       const own = path.join(scratch, app);
       fs.mkdirSync(own, { recursive: true });
-      const [open, shut] = [reads, closed].map((all) => [...new Set(all.flatMap((f) => [f, real(f)]))]);
+      const home = os.homedir();
+      const both = (all) => [...new Set(all.flatMap((f) => [f, real(f)]))];
+      const shut = both(closed);
+      const open = both(reads).filter((f) => !`${home}/`.startsWith(`${f}/`.replace('//', '/'))); // a project that holds the home folder does not open it
       const secret = open.map((f) => path.join(f, '**/.env*'));
-      const files = { [os.homedir()]: 'deny', ...Object.fromEntries([...open.map((f) => [f, 'read']), ...secret.map((f) => [f, 'deny'])]), [own]: 'write' };
-      if (open.includes(os.homedir())) files[os.homedir()] = 'deny'; // then it does without
+      const files = { [home]: 'deny', ...Object.fromEntries([...open.map((f) => [f, 'read']), ...secret.map((f) => [f, 'deny'])]), [own]: 'write' };
+      // Claude's own tools for files do not go through its sandbox. Keys and accounts are in the hidden files of the home folder.
+      const hidden = open.some((f) => f.startsWith(`${home}/.`)) ? [] : [`${home}/.*`, `${home}/.*/**`];
       return {
         ION_SCRATCH: own,
         ION_FILES: `{${Object.entries(files).map(([f, may]) => `${JSON.stringify(f)}="${may}"`).join(',')}}`,
-        ION_SETTINGS: JSON.stringify({ ...JSON.parse(claudeSettings), sandbox: {
-          enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false,
-          filesystem: { allowWrite: [own], denyWrite: shut, denyRead: [os.homedir(), ...secret], allowRead: open },
+        ION_PASSED: passed ? '1' : '',
+        ION_SETTINGS: JSON.stringify({ ...JSON.parse(claudeSettings), permissions: { deny: [...secret, ...hidden].map((f) => `Read(/${f})`) }, sandbox: {
+          enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false, ...(passed ? { network: { deniedDomains: ['*'] } } : {}),
+          filesystem: { allowWrite: [own], denyWrite: shut, denyRead: [home, ...secret], allowRead: open },
         } }),
         GIT_CONFIG_GLOBAL: '/dev/null', // git gives up on one it may not read
       };

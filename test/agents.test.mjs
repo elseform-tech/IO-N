@@ -83,7 +83,7 @@ test('the thread of an app is started unable to change the project, and an ordin
   }
   // A Codex that does not know these limits must not fall back to what the user's own settings allow.
   const old = execFileSync('/bin/bash', ['-c', `_ion_codex() { case "$*" in sandbox*) return 1 ;; *'mcp list --json') echo '[]' ;; *) printf '%s\\n' "$@" ;; esac; }; . ${src}/shell/agents.sh; codex hi`], { env: { ...process.env, ...b.env, ION_THREAD: 'a' }, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
-  assert.match(old, /approval_policy="never"\n-c\nsandbox_mode="read-only"\n-c\nfeatures\.plugins=false\n-c\nfeatures\.apps=false\nhi\n$/);
+  assert.match(old, /approval_policy="never"\n-c\nweb_search="disabled"\n-c\nsandbox_mode="read-only"\n-c\nfeatures\.plugins=false\n-c\nfeatures\.apps=false\nhi\n$/);
   assert.doesNotMatch(old, /default_permissions/);
   const it = b.limited({ app: 'tide-1', reads: [src], closed: [src, '/no/such/folder'] });
   const { sandbox, hooks } = JSON.parse(it.ION_SETTINGS);
@@ -91,13 +91,23 @@ test('the thread of an app is started unable to change the project, and an ordin
   assert.ok(sandbox.filesystem.denyRead.includes(home) && sandbox.filesystem.allowRead.includes(src));
   for (const part of [`"${home}"="deny"`, `"${src}"="read"`, `"${src}/**/.env*"="deny"`, `"${it.ION_SCRATCH}"="write"`]) assert.ok(it.ION_FILES.includes(part), part);
   assert.match(b.limited({ app: 'x', reads: [home], closed: [] }).ION_FILES, new RegExp(`"${home}"="deny"`), 'the home folder is not opened as a project');
+  for (const reads of [[home], [path.dirname(home)], ['/']]) assert.deepEqual(JSON.parse(b.limited({ app: 'x', reads, closed: [] }).ION_SETTINGS).sandbox.filesystem.allowRead, [], `nor by ${reads}`);
+  const rules = (reads) => JSON.parse(b.limited({ app: 'x', reads, closed: [] }).ION_SETTINGS).permissions.deny;
+  assert.deepEqual(rules(['/a/b']), ['Read(//a/b/**/.env*)', `Read(/${home}/.*)`, `Read(/${home}/.*/**)`]);
+  assert.equal(rules([`${home}/.config/x`]).length, 1, 'a project in a hidden folder can still be read');
+  const gone = b.limited({ app: 'x', reads: [src], closed: [], passed: true });
+  assert.deepEqual([JSON.parse(gone.ION_SETTINGS).sandbox.network, gone.ION_PASSED, sandbox.network, it.ION_PASSED], [{ deniedDomains: ['*'] }, '1', undefined, '']);
   assert.notEqual(b.limited({ app: 'x', reads: [src], closed: [] }).ION_SCRATCH, it.ION_SCRATCH);
   assert.deepEqual([['sh', `${it.ION_SCRATCH}/a.sh`], ['sh', '-c', '$ION_SCRATCH/a.sh'], ['git', 'log']].map(b.scratchy), [true, true, false]);
   const net = (more) => execFileSync('/bin/bash', ['-c', `_ion_codex() { case "$*" in *'mcp list --json') echo '[{"name":"repl"},{"name":"ion"}]' ;; *) printf '%s\\n' "$@" ;; esac; }; . ${src}/shell/agents.sh; codex hi`], { env: { ...process.env, ...b.env, ...it, ION_THREAD: 'a', ION_PASSED: '', ...more }, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
   assert.match(net({}), /network\.enabled=true/);
   assert.match(net({}), /features\.plugins=false[\s\S]*mcp_servers\.repl\.enabled=false/, 'other tool servers would be outside its limits');
   assert.doesNotMatch(net({}), /mcp_servers\.ion\.enabled=false/);
-  assert.match(net({ ION_PASSED: '1' }), /network\.enabled=false/);
+  assert.match(net({ ION_PASSED: '1' }), /web_search="disabled"[\s\S]*network\.enabled=false/);
+  assert.doesNotMatch(net({}), /web_search/);
+  const claude = (more) => execFileSync('/bin/bash', ['-c', `_ion_claude() { printf '%s\\n' "$@"; }; . ${src}/shell/agents.sh; claude hi`], { env: { ...process.env, ...b.env, ION_THREAD: 'a', ...more }, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+  assert.match(claude({ ION_PASSED: '1' }), /NotebookEdit,WebFetch,WebSearch\n/);
+  assert.match(claude({ ION_PASSED: '' }), /NotebookEdit\n/);
   assert.ok(hooks.Stop);
   assert.deepEqual([sandbox.enabled, sandbox.allowUnsandboxedCommands, sandbox.failIfUnavailable], [true, false, true]);
   assert.deepEqual(sandbox.filesystem.allowWrite, [it.ION_SCRATCH]);

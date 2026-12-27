@@ -69,7 +69,7 @@ class Terminals {
   /** What an app's own thread adds: the app it is about, and what the user asks, given as the agent starts. It ends with its agent. */
   thread(env, first, { thread, ask, cwd, project, passed }) {
     if (!thread || !first) return first;
-    Object.assign(env, { ION_THREAD: thread, ION_ASK: String(ask ?? '').trim().replace(/^-+/, ''), ION_PASSED: passed ? '1' : '', ...this.limited(thread, [cwd, ...(isDir(project) ? [project] : [])]) });
+    Object.assign(env, { ION_THREAD: thread, ION_ASK: String(ask ?? '').trim().replace(/^-+/, ''), ...this.limited(thread, [cwd, ...(isDir(project) ? [project] : [])], passed) });
     return `${first}${env.ION_ASK ? ' "$ION_ASK"' : ''}; exit`;
   }
 

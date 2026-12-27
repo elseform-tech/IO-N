@@ -19,7 +19,8 @@ claude() {
   esac
   _ion_ran claude
   # An app's own thread may read the project but not change it. What its commands may write is in ION_SETTINGS: see limited in bridge.js.
-  [ -n "$ION_THREAD" ] && set -- --strict-mcp-config --disallowedTools=Edit,Write,NotebookEdit "$@"
+  # What an agent passed on gets no internet, by Claude's own tools either.
+  [ -n "$ION_THREAD" ] && set -- --strict-mcp-config "--disallowedTools=Edit,Write,NotebookEdit${ION_PASSED:+,WebFetch,WebSearch}" "$@"
   _ion_claude "--mcp-config=$ION_MCP" "--settings=$ION_SETTINGS" "--plugin-dir=$ION_PLUGIN" "--allowedTools=$ION_TOOLS" "$@"
   r=$?
   _ion_ran ''
@@ -51,7 +52,7 @@ codex() {
     set -- -c features.plugins=false -c features.apps=false "$@"
     # What it may read and write is in ION_FILES: see limited in bridge.js. The internet goes through Codex's own filter:
     # without that, commands could also reach other programs on this computer, such as Docker, and change the project through them.
-    # What an agent passed on gets none: that agent may have no internet itself, and could be tricked into sending things out this way.
+    # What an agent passed on gets none, by Codex's own search either.
     # Codex starts itself again within its limits, so its own program is open to it, and it is started from where that really
     # is: the links that lead there stay closed.
     local net=true files="$ION_FILES" _ion_self
@@ -64,7 +65,8 @@ codex() {
       -c "permissions.ion.network.enabled=$net" -c 'features.network_proxy=true' -c 'permissions.ion.network.allow_local_binding=false' \
       -c 'permissions.ion.network.domains={"*"="allow","localhost"="deny","127.0.0.1"="deny"}' "$@"
     # A Codex that does not know such limits would go by the user's own settings instead. Then it gets the older, tighter ones.
-    _ion_limits "$@" || { shift 14; set -- -c 'sandbox_mode="read-only"' "$@"; }
+    _ion_limits "$@" || { shift 14; net=false; set -- -c 'sandbox_mode="read-only"' "$@"; }
+    [ $net = false ] && set -- -c 'web_search="disabled"' "$@"
     set -- -c 'approval_policy="never"' "$@"
     export TMPDIR="$ION_SCRATCH"
   fi
