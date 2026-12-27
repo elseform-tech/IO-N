@@ -20,8 +20,13 @@ claude() {
   _ion_ran claude
   # An app's own thread may read the project but not change it. What its commands may write is in ION_SETTINGS: see limited in bridge.js.
   # What an agent passed on gets no internet, by Claude's own tools either.
-  [ -n "$ION_THREAD" ] && set -- --strict-mcp-config "--disallowedTools=Edit,Write,NotebookEdit${ION_PASSED:+,WebFetch,WebSearch}" "$@"
-  _ion_claude "--mcp-config=$ION_MCP" "--settings=$ION_SETTINGS" "--plugin-dir=$ION_PLUGIN" "--allowedTools=$ION_TOOLS" "$@"
+  # It writes the app itself, so it goes without /ion, which tells an agent to pass that on.
+  if [ -n "$ION_THREAD" ]; then
+    set -- --strict-mcp-config "--disallowedTools=Edit,Write,NotebookEdit${ION_PASSED:+,WebFetch,WebSearch}" "$@"
+  else
+    set -- "--plugin-dir=$ION_PLUGIN" "$@"
+  fi
+  _ion_claude "--mcp-config=$ION_MCP" "--settings=$ION_SETTINGS" "--allowedTools=$ION_TOOLS" "$@"
   r=$?
   _ion_ran ''
   return $r

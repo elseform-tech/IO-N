@@ -120,6 +120,8 @@ test('the thread of an app is started unable to change the project, and an ordin
   const claude = (more) => execFileSync('/bin/bash', ['-c', `_ion_claude() { printf '%s\\n' "$@"; }; . ${src}/shell/agents.sh; claude hi`], { env: { ...process.env, ...b.env, ION_THREAD: 'a', ...more }, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
   assert.match(claude({ ION_PASSED: '1' }), /NotebookEdit,WebFetch,WebSearch\n/);
   assert.match(claude({ ION_PASSED: '' }), /NotebookEdit\n/);
+  assert.doesNotMatch(claude({}), /--plugin-dir/, 'it writes the app itself, where /ion says to pass that on');
+  assert.match(claude({ ION_THREAD: '' }), /--plugin-dir/);
   assert.ok(hooks.Stop);
   assert.deepEqual([sandbox.enabled, sandbox.allowUnsandboxedCommands, sandbox.failIfUnavailable], [true, false, true]);
   assert.deepEqual(sandbox.filesystem.allowWrite, [it.ION_SCRATCH]);
