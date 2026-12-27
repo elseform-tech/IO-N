@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { folder, launch, tileSocket, until, wait } from './helper.mjs';
+import { folder, fresh, launch, tileSocket, until, wait } from './helper.mjs';
 
 test('agents: versions, an update by hand, a failure, one that is missing', async (t) => {
-  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ionbin-'));
+  const bin = fresh('ionbin-');
   const feed = (v) => `data:application/json,{"latest":"${v}"}`;
   const list = path.join(bin, 'agents.json');
   fs.writeFileSync(list, JSON.stringify({

@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { folder, launch, tileSocket, until, wait } from './helper.mjs';
+import { folder, fresh, launch, tileSocket, until, wait } from './helper.mjs';
 
 // Behaves like Codex's message box: it refuses commands it does not know, unless a space comes first.
 const BOX = `const fs = require('fs'); let text = '', at = 0;
@@ -106,7 +105,7 @@ test('one inbox for every project and both agents', async (t) => {
 
 test('agents are answered from the inbox, one after another, without leaving the project', async (t) => {
   const dirs = ['harbour', 'lantern', 'orchard'].map(folder);
-  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ionbin-'));
+  const bin = fresh('ionbin-');
   fs.writeFileSync(path.join(bin, 'box.js'), BOX);
   fs.writeFileSync(path.join(bin, 'odd'), 'rm 文件夹文件夹文件夹 && rm TAIL\nrm a\u202eb\n');
   const { app, w, errors, snap } = await launch({ env: { ION_DIR: dirs[0] } });
