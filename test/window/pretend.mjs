@@ -1,7 +1,7 @@
 // Claude and Codex as far as Ion can tell, for tests that must not start the real ones.
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
+import { fresh } from './helper.mjs';
 
 // Tells Ion what it does as the agents' hooks do, and notes how it was started. Asked to "wait" it goes on working,
 // asked to "ask" it wants an answer, and otherwise it does what it was asked, which is to change the app, and finishes.
@@ -43,7 +43,7 @@ async function turn(prompt) {
   await hook('SessionStart', { source: old ? 'resume' : 'startup' }); if (process.env.ION_THREAD) await turn(ask); })();`;
 
 export function pretend() {
-  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ionbin-'));
+  const bin = fresh('ionbin-');
   fs.writeFileSync(path.join(bin, 'agent.js'), AGENT);
   const list = {};
   for (const id of ['claude', 'codex']) {

@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { launch } from './helper.mjs';
+import { fresh, launch } from './helper.mjs';
 
 test('a damaged layout is kept, and Ion starts at the beginning', async (t) => {
-  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'iontest-'));
+  const data = fresh('iontest-');
   const file = path.join(data, 'state.json');
   fs.writeFileSync(file, '{"projects":[{"id":');
   const { app, w, errors } = await launch({ data, env: { ION_DIR: '' }, expect: '#welcome .one' });

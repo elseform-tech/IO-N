@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { folder, launch, until, wait } from './helper.mjs';
+import { folder, fresh, launch, until, wait } from './helper.mjs';
 
 // Asks whether the terminal tells more keys apart, as agents do, then notes down exactly what it is sent.
 const EAR = `const fs = require('fs'); process.stdin.setRawMode(true); fs.writeFileSync('heard.txt', ''); process.stdout.write('\\x1b[?u');
@@ -13,11 +12,11 @@ process.stdin.on('data', (d) => { fs.appendFileSync('heard.txt', d); if (d.inclu
 for (const [agent, ctrl] of [['claude', '\x1b[13;5u'], ['codex', '\r']]) {
   test(`${agent}: Enter held with Shift or Ctrl arrives as such, and the shell still gets a plain Enter`, async (t) => {
     const dir = folder('keys');
-    const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ionbin-'));
+    const bin = fresh('ionbin-');
     fs.writeFileSync(path.join(bin, 'ear.js'), EAR);
     fs.writeFileSync(path.join(bin, agent), `#!/bin/sh\nexec "${process.execPath}" ${bin}/ear.js\n`, { mode: 0o755 });
     // An empty ZDOTDIR, so that nothing in the user's own shell files can start the real one.
-    const { app, w, errors } = await launch({ env: { ION_DIR: dir, ZDOTDIR: fs.mkdtempSync(path.join(os.tmpdir(), 'ionrc-')), SHELL: '/bin/zsh' } });
+    const { app, w, errors } = await launch({ env: { ION_DIR: dir, ZDOTDIR: fresh('ionrc-'), SHELL: '/bin/zsh' } });
     t.after(() => app.close());
     const file = path.join(dir, 'heard.txt');
     const heard = () => { try { return fs.readFileSync(file, 'utf8'); } catch { return null; } };

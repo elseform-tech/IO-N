@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { folder, launch, until, wait } from './helper.mjs';
+import { folder, fresh, launch, until, wait } from './helper.mjs';
 
 test('getting started: install an agent, name a project, begin', async (t) => {
   // Pretend agents and installers: one installs, one fails to at first.
-  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ionbin-'));
+  const bin = fresh('ionbin-');
   const list = path.join(bin, 'agents.json');
   // Once installed, this one is signed out until its sign-in command has run.
   fs.writeFileSync(path.join(bin, 'fresh'), `#!/bin/sh
@@ -119,7 +118,7 @@ case "$1" in --version) echo 0.9.1 ;; esac
 });
 
 test('getting started holds still for those who ask for less motion', async (t) => {
-  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ionbin-'));
+  const bin = fresh('ionbin-');
   const list = path.join(bin, 'agents.json');
   fs.writeFileSync(path.join(bin, 'claude'), '#!/bin/sh\necho 2.1.9\n', { mode: 0o755 });
   fs.writeFileSync(list, JSON.stringify({ claude: { name: 'Claude Code', install: 'true' } }));
