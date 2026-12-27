@@ -34,6 +34,7 @@ Ion has no AI of its own.
 - `src/main/agents.js` the agents Ion knows, their versions, and how to install or update them
 - `src/main/updates.js` Ion's own updates: found and fetched in the background, put in place when the user relaunches
 - `src/main/apps.js` app storage, versions, approval, and approved commands on a timer; `app-page.js` the sandboxed page an app runs in
+- `src/main/picture.js` a picture of an app for the agent that writes it, taken of a copy with made-up data that can reach nothing
 - `src/main/net.js` requests made for apps, to the sites the user allowed
 - `src/main/keys.js` the user's API keys, encrypted
 - `src/main/trouble.js` why a command failed, in plain words

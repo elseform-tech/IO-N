@@ -11,6 +11,7 @@ const { answerCalls } = require('./calls.js');
 const { openKeys } = require('./keys.js');
 const { about, log, logFile, openLog } = require('./log.js');
 const { buildMenu } = require('./menu.js');
+const { endPicture, picture } = require('./picture.js');
 const { openState } = require('./state.js');
 const { folderIn, Terminals, isDir, pickShell } = require('./terminals.js');
 const { Threads } = require('./threads.js');
@@ -88,23 +89,30 @@ function projectOf(from, tile) {
   if (!from && String(tile).startsWith('h-')) throw new Error('This conversation has ended.');
   return from?.thread ? from.project : store.projectOf(tile);
 }
+/** An app with its code, or an earlier version of it. */
+function whole(a, version, told) {
+  if (version) return { id: a.id, ...apps.earlier(a, version) };
+  return { ...told(a), glyph: a.glyph, html: a.html, earlierVersions: apps.versions(a).map(({ n, at, title }) => ({ version: n, title, at: new Date(at).toISOString() })) };
+}
+
 const bridge = openBridge({
   onHook(tile, event, agent) { terminals.hook(tile, event, agent); threads.heard(terminals.all.get(tile), event); },
   onCall(method, params, tile) {
     const dir = isDir(params.dir) ? params.dir : os.homedir();
     const from = terminals.all.get(tile);
     keepTo(from?.thread, method, params.id);
-    if (params.feeds?.some((f) => bridge.scratchy(f.command))) throw new Error('A command of an app cannot use the scratch folder: it is gone when Ion closes, and the user could not tell what they allow.');
+    if (params.feeds?.some((f) => f.command && bridge.scratchy(f.command))) throw new Error('A command of an app cannot use the scratch folder: it is gone when Ion closes, and the user could not tell what they allow.');
     const project = projectOf(from, tile) ?? dir;
     const told = (a) => apps.describe(a, project);
     switch (method) {
+      case 'look_at_ion_app': return picture(apps.need(params.id), params);
       case 'read_conversation': return conversationIn(project);
       case 'ask_ion': return handOver(params, project, tile);
       case 'create_ion_app': return told(apps.create({ ...params, dir, project, origin: tile }));
       case 'update_ion_app': return told(apps.update({ ...params, project, origin: tile }));
       case 'open_ion_app': return told(openHere(params.id, project, tile));
       case 'close_ion_app': { const a = apps.need(params.id); send('app:hide', { id: a.id, project }); return told(a); }
-      case 'get_ion_app': { const a = apps.need(params.id); return params.version ? { id: a.id, ...apps.earlier(a, params.version) } : { ...told(a), glyph: a.glyph, html: a.html, earlierVersions: apps.versions(a).map(({ n, at, title }) => ({ version: n, title, at: new Date(at).toISOString() })) }; }
+      case 'get_ion_app': return whole(apps.need(params.id), params.version, told);
       case 'revert_ion_app': { const a = apps.need(params.id); apps.revert(a, params.version); return told(a); }
       default: return [...apps.all.values()].map(told);
     }
@@ -156,6 +164,7 @@ app.whenReady().then(() => {
   win.on('close', () => {
     if (closing) return;
     closing = true;
+    endPicture();
     if (!win.isFullScreen()) store.state.bounds = win.getBounds();
     store.stop();
   });

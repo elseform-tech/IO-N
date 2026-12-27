@@ -62,9 +62,9 @@ const material = (hue) => `<style>${FONTS}@layer ion{
 *{box-sizing:border-box}html,body{height:100%}body{margin:0;color:var(--ink);font:13px/1.5 "Commit Mono",monospace}
 :focus-visible{outline:1.5px solid var(--light);outline-offset:3px}button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}}</style>`;
 
-/** hue: that of the project it is shown in. */
-function page(a, hue) {
-  return new Response(`<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="dark">${material(Number(hue) || 0)}${bridge(a.pass)}\n${a.html}`, {
+/** hue: that of the project it is shown in. first: a script that has to be there before the app's bridge to Ion. */
+function page(a, hue, first = '') {
+  return new Response(`<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="dark">${material(Number(hue) || 0)}${first}${bridge(a.pass)}\n${a.html}`, {
     headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP, 'cache-control': 'no-store' },
   });
 }

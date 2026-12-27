@@ -24,6 +24,11 @@ async function turn(prompt) {
   // An agent in the project passes on what is for Ion, "/ion <app>: <what>" for an app that exists, and carries on.
   const [, app, what] = /^\\/ion (?:([a-z0-9-]+): )?(.*)/.exec(prompt) || [];
   if (what) { const r = await call('ask_ion', { id: app, ask: what }); fs.appendFileSync(dir + '/passed.txt', JSON.stringify(r) + '\\n'); return; }
+  if (/look/.test(prompt)) {
+    for (const more of JSON.parse(fs.readFileSync(dir + '/look.json', 'utf8'))) fs.appendFileSync(dir + '/looked.txt', JSON.stringify(await call('look_at_ion_app', { id: process.env.ION_THREAD, ...more })) + '\\n');
+    await hook('Stop', { last_assistant_message: 'Looked.' });
+    return;
+  }
   if (/wait/.test(prompt)) return;
   if (/ask/.test(prompt)) { console.log('\\r\\nMay I?'); await hook('PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'look' } }); return; }
   if (/crash/.test(prompt)) process.exit(1);

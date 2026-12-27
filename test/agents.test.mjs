@@ -67,6 +67,9 @@ test('the thread of an app changes only that app', () => {
   for (const [method, id] of [['update_ion_app', 'b'], ['revert_ion_app', 'b'], ['update_ion_app'], ['open_ion_app', 'b'], ['close_ion_app', 'b'], ['create_ion_app'], ['ask_ion']]) assert.throws(() => keepTo('a', method, id), /only that one/, method);
   for (const [method, id] of [['update_ion_app', 'a'], ['revert_ion_app', 'a'], ['get_ion_app', 'b'], ['list_ion_apps']]) keepTo('a', method, id);
   keepTo('a', 'read_conversation');
+  keepTo('a', 'look_at_ion_app', 'a');
+  assert.throws(() => keepTo('a', 'look_at_ion_app', 'b'), /only that one/);
+  assert.throws(() => keepTo(null, 'look_at_ion_app', 'a'), /own thread/);
   keepTo(null, 'ask_ion');
   assert.throws(() => keepTo(null, 'read_conversation'), /own thread/);
 });

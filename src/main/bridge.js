@@ -5,16 +5,16 @@ const os = require('node:os');
 const path = require('node:path');
 const { AGENTS } = require('./agents.js');
 
-const TOOLS = ['create', 'update', 'open', 'close', 'get', 'revert'].map((v) => `${v}_ion_app`).concat('list_ion_apps', 'read_conversation', 'ask_ion');
+const TOOLS = ['create', 'update', 'open', 'close', 'get', 'revert'].map((v) => `${v}_ion_app`).concat('list_ion_apps', 'look_at_ion_app', 'read_conversation', 'ask_ion');
 // Codex remembers that these were allowed by their exact text, so anything that varies must stay in variables.
 const CODEX_EVENTS = ['SessionStart', 'UserPromptSubmit', 'PermissionRequest', 'PostToolUse', 'Interrupt', 'Stop', 'SessionEnd'];
 const EVENTS = ['SessionStart', 'UserPromptSubmit', 'PermissionRequest', 'PostToolUse', 'Notification', 'Stop', 'SessionEnd'];
 
-const CHANGES = ['update_ion_app', 'revert_ion_app', 'open_ion_app', 'close_ion_app'];
+const CHANGES = ['look_at_ion_app', 'update_ion_app', 'revert_ion_app', 'open_ion_app', 'close_ion_app'];
 const MAKES = ['create_ion_app', 'ask_ion'];
 /** An app's own thread changes that app and no other. thread: the id of that app, if this comes from one. */
 function keepTo(thread, method, id) {
-  if (!thread && method === 'read_conversation') throw new Error('Only an app\'s own thread can read this.');
+  if (!thread && ['look_at_ion_app', 'read_conversation'].includes(method)) throw new Error('Only an app\'s own thread can do this.');
   if (thread && (MAKES.includes(method) || (CHANGES.includes(method) && id !== thread))) throw new Error(`This conversation is about the app "${thread}" and can change only that one.`);
 }
 
@@ -58,13 +58,13 @@ function openBridge({ onHook, onCall }) {
   const server = http.createServer((req, res) => {
     const chunks = [];
     req.on('data', (c) => chunks.push(c));
-    req.on('end', () => {
+    req.on('end', async () => {
       const url = new URL(req.url, 'http://ion');
       try {
         const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
         if (url.pathname === '/hook') { const agent = url.searchParams.get('agent'); if (Object.hasOwn(AGENTS, agent ?? '')) onHook(url.searchParams.get('tile'), body, agent); res.end(); return; }
         if (!TOOLS.includes(body.method)) throw new Error(`Unknown tool ${body.method}`);
-        res.end(JSON.stringify({ result: onCall(body.method, body.params || {}, body.tile) }));
+        res.end(JSON.stringify({ result: await onCall(body.method, body.params || {}, body.tile) }));
       } catch (e) { res.end(JSON.stringify({ error: e.message })); }
     });
   });
