@@ -27,6 +27,7 @@ async function turn(prompt) {
   // Slowly, so that others get in between. Refused, it reads the app again, as an agent is told to.
   for (;;) {
     const { result } = await call('get_ion_app', { id: process.env.ION_THREAD });
+    while (/hold/.test(prompt) && !fs.existsSync(dir + '/go')) await new Promise((r) => setTimeout(r, 50));
     if (/slow/.test(prompt)) await new Promise((r) => setTimeout(r, 1500));
     const html = /add/.test(prompt) ? result.html.replace('</p>', ' ' + me + '</p>') : '<p>' + me + ' ' + result.version + '</p>';
     const { error } = await call('update_ion_app', { id: result.id, based_on: result.version, html });
@@ -179,7 +180,7 @@ test('the main agent and the thread change one app at the same time, and neither
 });
 
 test('several apps are worked on at once, each by its own thread', async (t) => {
-  const { w, errors, dir, call, started, app } = await withApp(t);
+  const { w, errors, bin, dir, call, started, app } = await withApp(t);
   const others = [];
   for (const n of [2, 3, 4]) others.push(await call('create_ion_app', { title: `App ${n}`, html: '<p>new</p>' }));
   await until('all there', async () => await w.locator('.change .ask').count() === 4);
@@ -187,10 +188,11 @@ test('several apps are worked on at once, each by its own thread', async (t) => 
   for (let i = 0; i < 4; i += 1) {
     await asks.nth(i).click();
     await w.locator('.change .box:not(.away) > textarea').waitFor();
-    await w.keyboard.type(`slow ${i}`);
+    await w.keyboard.type(`hold ${i}`);
     await w.keyboard.press('Enter');
   }
-  await until('all at work', async () => await w.locator('.change.working').count() === 4);
+  await until('all at work', async () => await w.locator('.change.working').count() === 4, 20000);
+  fs.writeFileSync(path.join(bin, 'go'), '');
   await until('all finished', async () => !(await w.locator('.change:is(.working, .sent)').count()), 15000);
   const apps = await call('list_ion_apps');
   assert.equal(new Set(started().map((s) => s.thread)).size, 4);
