@@ -1,6 +1,6 @@
 # Ion
 
-A quiet tiling workspace for coding agents. Type `/ion` and what you want to see; the agent builds it as a small live app beside the terminal.
+A quiet tiling workspace for coding agents. Press **New app**, or type `/ion` to your agent, and say what you want to see; it is built as a small live app beside the terminal.
 
 ## Install
 
@@ -44,7 +44,8 @@ With the `.deb` it is in `/opt/Ion/resources/app/src/shell/ion`; an AppImage has
 - Every app is under the apps icon (`Cmd+E`), with its name. Type to narrow the list. Pressing one opens it in the project you are in, and it works on that project's folder; it can be open in several. An app that is about one project has that project's name under it, and pressing it goes there. The clock shows an app's earlier versions, up to ten; press one to go back, which can itself be undone. The bin deletes an app permanently, everywhere, after a second press.
 - Claude, Codex and a plain terminal each have an icon at the top right. `Cmd+N` starts the agent you used last.
 - The pulse icon (`Cmd+I`) shows Ion's own version and each agent's version and what it is doing. It lights up when a newer version is out, or when the Ion plugin can be installed or updated in an agent you use here (once for each version of it); Ion only looks, and the update runs when you press Update.
-- To get an app, type `/ion` and what you want, as in `/ion a tide clock`, in Claude Code, or `@Ion a tide clock` in Codex. Installing Codex through Ion installs its plugin, which `@Ion` needs; if you had Codex already, press **Install Ion plugin** once in Getting Started or the Agents panel. When Ion comes with a newer one, the button there says **Update Ion plugin**. Asking for an Ion app in plain words works too.
+- To get an app, press **New app** under the apps icon, or `Cmd+Shift+E`. Ion stands in the middle of a new tile and asks what to make; say it, or press one of its ideas. The app is made there in a thread of its own, so no agent has to be open, and Ion moves to the corner once it is there. A tile closed before that leaves nothing behind.
+- To get one from an agent you are talking to, which then knows what you talked about, type `/ion` and what you want, as in `/ion a tide clock`, in Claude Code, or `@Ion a tide clock` in Codex. Installing Codex through Ion installs its plugin, which `@Ion` needs; if you had Codex already, press **Install Ion plugin** once in Getting Started or the Agents panel. When Ion comes with a newer one, the button there says **Update Ion plugin**. Asking for an Ion app in plain words works too.
 - Every app has a small Ion in its top right corner, wearing something of its own, such as a hat or a sprout. Press it, or `Cmd+L`, and write what you need: a change, a repair or a question.
   - The app's own thread gets it: a conversation with Claude or Codex about that app only, which takes no tile and leaves your other agents alone. It can read the project but not change it. The small Ion works while it does and turns amber when it asks. Press it to see the thread, answer and write on; press it again to put it away.
   - The icons under the text choose the agent. Another can take over an app once the first has finished: it is told what you asked for before, and each keeps its own conversation. After the line come the agents already open in the project, for what needs their conversation or changes the project's own files. Ion hands it over once they are free.

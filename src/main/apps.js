@@ -99,7 +99,7 @@ class Apps {
   approved(a, project) { return !this.needs(a) || (!this.place(a, project).held && this.approvals.has(this.hash(a, project))); }
 
   /** What the window knows of an app wherever it is. */
-  face(a) { return { id: a.id, title: a.title, glyph: a.glyph, dir: a.dir, home: a.home, only: a.only, past: this.past(a).length }; }
+  face(a) { return { id: a.id, title: a.title, glyph: a.glyph, dir: a.dir, home: a.home, only: a.only, blank: !a.html, past: this.past(a).length }; }
 
   view(a, project) {
     const p = this.place(a, project);
@@ -148,10 +148,14 @@ class Apps {
     return a;
   }
 
+  /** An app that is still to be thought of: a tile that asks what it is to be. Its own thread fills it. */
+  blank(project) { return this.create({ title: 'New app', html: '', dir: project }); }
+
   update({ id, title, html, glyph, feeds, access, only_here: only, based_on: base, project, origin }) {
     const a = this.need(id);
     // Two agents may work on one app. The second to finish must not undo what the first did without having seen it.
     if (base !== undefined && base !== this.number(a)) throw new Error(`This app has changed: it is now version ${this.number(a)}, and your change is based on ${base}. Read it again with get_ion_app and make your change to that.`);
+    if (!a.html && !(title && glyph && html)) throw new Error('This app is new and has nothing in it yet. Give its title, glyph and html together.');
     const here = project ?? a.home;
     this.check({ glyph, feeds, access });
     if (only && !a.only) a.home = here;
@@ -168,7 +172,7 @@ class Apps {
     const before = this.hash(a);
     const [needed, online] = [this.needs(a), a.access.length > 0];
     const hold = () => a.places.forEach((p) => { p.held = true; });
-    if (JSON.stringify(next) !== JSON.stringify(pick(a))) { this.retain(a, back); a.at = Date.now(); }
+    if (JSON.stringify(next) !== JSON.stringify(pick(a))) { if (a.html) this.retain(a, back); a.at = Date.now(); } // there is no going back to nothing
     if (JSON.stringify(next.feeds) !== JSON.stringify(a.feeds)) hold(); // even back to commands approved before
     Object.assign(a, next, { version: a.version + 1, pass: newPass() });
     a.places.forEach((p) => Object.assign(p, { errors: [], net: {} }));

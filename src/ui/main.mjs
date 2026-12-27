@@ -76,7 +76,8 @@ const map = createMap($('map'), {
 
 const drawer = createDrawer($('drawer'), {
   ask: () => known.find((a) => a.id === agent)?.ask ?? '/ion',
-  list: () => [...B.apps.values()].map((a) => ({ ...a, shown: !!B.now && L.ids(B.now.tree).includes(B.seatOf(a.id, B.now)) })),
+  make: newApp,
+  list: () => [...B.apps.values()].filter((a) => !a.blank).map((a) => ({ ...a, shown: !!B.now && L.ids(B.now.tree).includes(B.seatOf(a.id, B.now)) })),
   // It opens in the project on show, unless it is about another one.
   async open(id) {
     const app = B.apps.get(id);
@@ -152,6 +153,10 @@ function launch(id) {
   host.call('agent', { id });
   B.openTerm({ agent: id });
 }
+/** A tile that asks what the app is to be. */
+function newApp() {
+  if (known.every((a) => status.missing(a.id))) begin(); else host.call('app:new', { project: B.now.dir });
+}
 for (const [id, d, act] of [
   ['agents', ICON.agents, () => status.open()],
   ['apps', ICON.apps, () => drawer.open()],
@@ -197,7 +202,7 @@ function tileAgents(t, app) {
 function change(t) {
   const app = B.appOf(t.id).id;
   return {
-    agents: () => [...ownAgents(app), ...tileAgents(t, app)],
+    agents: () => [...ownAgents(app), ...(B.apps.get(app).blank ? [] : tileAgents(t, app))],
     // The app is named by its id, which Ion made. Its title is an agent's words, and would be sent as if they were the user's.
     send(to, text) { if (to.own) threads.begin(app, t, to.agent, text); else courier.send(t.id, to.id, `About the Ion app ${app}: ${text}`); },
     recall: () => courier.recall(t.id),
@@ -212,6 +217,15 @@ host.on('change', () => { if (B.now && !welcome && !switcher.busy) { putDown(); 
 
 
 // ---------- events ----------
+const ACTS = {
+  agent() { if (agent === 'shell') B.openTerm({ agent: null }); else launch(agent); },
+  shell: () => B.openTerm({ agent: null }),
+  app: newApp,
+  welcome: () => begin(),
+  projects: () => switcher.open(),
+  close: () => B.closeTile(B.now.focus, 'user'),
+  zoom: B.zoom,
+};
 host.on('do', (what) => {
   if (what === 'larger' || what === 'smaller') { scaleText(what === 'larger' ? 1 : -1); return; }
   if (what === 'close' && welcome) { if (B.now) welcome.onLeave(); else host.call('quit'); return; }
@@ -220,12 +234,7 @@ host.on('do', (what) => {
   const sheet = { apps: drawer, agents: status, inbox }[what];
   if (sheet) { for (const x of [drawer, status, inbox]) if (x !== sheet) x.close(); sheet.open(); return; }
   putDown();
-  if (what === 'agent') { if (agent === 'shell') B.openTerm({ agent: null }); else launch(agent); } else if (what === 'shell') B.openTerm({ agent: null });
-  else if (what === 'welcome') begin();
-  else if (what === 'projects') switcher.open();
-  else if (what === 'close') B.closeTile(B.now.focus, 'user');
-  else if (what === 'zoom') B.zoom();
-  else { const n = L.neighbour(B.measure(B.now).tiles, B.now.focus, what); if (n) B.setFocus(n); }
+  if (ACTS[what]) ACTS[what](); else { const n = L.neighbour(B.measure(B.now).tiles, B.now.focus, what); if (n) B.setFocus(n); }
 });
 function visitFolder({ dir }) {
   if (!welcome && switcher.busy) return;

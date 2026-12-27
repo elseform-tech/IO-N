@@ -57,7 +57,10 @@ function answerCalls({ win, send, store, agents, apps, terminals, threads, updat
   on('term:at', ({ id, project }) => { const t = terminals.all.get(id); if (t?.thread) t.project = project; });
   on('thread:drop', ({ app: id, agent }) => threads.drop(id, agent));
   on('app:open', ({ id, project, by }) => apps.open(apps.need(id), undefined, ['user', 'agent'].includes(by) ? by : 'restore', project));
-  on('app:close', ({ id, project }) => { const a = apps.all.get(id); if (a) apps.close(a, project); });
+  on('app:new', ({ project }) => { if (isDir(project)) apps.blank(project); });
+  const discard = (a) => { apps.discard(a); threads.forget(a.id); };
+  // One put away before there was anything in it leaves nothing behind.
+  on('app:close', ({ id, project }) => { const a = apps.all.get(id); if (a && !a.html) discard(a); else if (a) apps.close(a, project); });
   on('app:versions', ({ id }) => apps.versions(apps.need(id)));
   on('app:revert', ({ id, n }) => apps.revert(apps.need(id), n));
   on('app:approve', ({ id, project, hash, keys }) => apps.approve(apps.need(id), hash, keys, project));
@@ -65,7 +68,7 @@ function answerCalls({ win, send, store, agents, apps, terminals, threads, updat
   on('app:ask', async ({ id, project, pass, what, params }) => { try { return { value: await apps.ask(apps.need(id), pass, what, params, project) }; } catch (e) { return { error: e.message }; } });
   on('app:error', ({ id, project, message }) => apps.report(apps.need(id), message, project));
   on('app:health', ({ id, project, blank, trouble }) => apps.health(apps.need(id), { blank, trouble }, project));
-  on('app:delete', ({ id }) => { apps.discard(apps.need(id)); threads.forget(id); });
+  on('app:delete', ({ id }) => discard(apps.need(id)));
   let asking = false;
   const hushed = new Map();
   on('app:link', async ({ id, url }) => {

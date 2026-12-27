@@ -227,6 +227,21 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 .change .to span { flex: 1; min-width: 0; padding-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .change .to .go, .change .to .go:hover { background: var(--light); color: var(--gutter); }
 .change .to .go:disabled { background: none; color: var(--dim); opacity: 1; }
+/* A new app: Ion is in the middle and asks what it is to be. */
+.change:not(.new) :is(h2, .ideas) { display: none; }
+.change.new { flex-direction: column; align-items: center; justify-content: safe center; gap: 16px; padding: 12px; overflow: auto; }
+.change.new .ask { order: -2; width: auto; height: auto; padding: 10px; background: none; cursor: default; }
+.change.new .face { width: 84px; height: 84px; }
+.change.new h2 { order: -1; margin: 0 0 6px; font-size: 17px; font-weight: 400; text-align: center; }
+.change.new .box { position: relative; right: 0; flex: none; width: min(440px, 100%); box-shadow: none; }
+.change.new p:not(:empty) { display: block; margin: 0; flex: none; }
+.change .ideas { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; font-size: 12px; }
+.change .ideas button { padding: 4px 0; color: var(--dim); }
+.change .ideas button:hover { color: var(--light); }
+/* While it is being made Ion is in the middle already, and this one shows when it is looked for or asks something. */
+.change:is(.sent, .working):not(.open):has(~ .waiting) .ask:not(:focus-visible) { opacity: 0; }
+.tile:hover .change:has(~ .waiting) .ask.ask { opacity: 1; }
+@container (max-height: 330px) { .change.new .face { width: 48px; height: 48px; } .change .ideas { display: none; } }
 .tile.aimed { outline: 1.5px solid var(--light); outline-offset: 1px; }
 
 /* ---------- the space an app will fill ---------- */
@@ -257,6 +272,9 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 .app .face-of span { color: var(--ink); font-size: 12px; line-height: 1.35; text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .app .face-of:hover, .app .face-of:focus-visible { background: var(--raised); color: var(--light); }
 .app .face-of:hover svg { transform: scale(1.12) translateY(-1px); }
+.make { height: 108px; padding: 18px 8px 8px; display: flex; flex-direction: column; align-items: center; gap: 10px; border-radius: 10px; color: var(--light); box-shadow: inset 0 0 0 1px var(--faint); transition: background .15s; }
+.make span { color: var(--ink); font-size: 12px; line-height: 1.35; }
+.make:hover, .make:focus-visible { background: var(--raised); }
 .app.shown .face-of::before { content: ""; position: absolute; left: 12px; top: 0; width: 20px; height: 2px; border-radius: 1px; background: var(--light); }
 .app .x, .card .x { position: absolute; right: 5px; top: 5px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; color: var(--dim); opacity: 0; transition: opacity .15s, background .15s, color .15s, transform .2s var(--settle); }
 .app:hover .x, .app:focus-within .x, .card.front:hover .x { opacity: 1; }

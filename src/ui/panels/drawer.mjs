@@ -4,7 +4,7 @@ import { dissolve } from '../tiles/forming.mjs';
 import { ICON, glyphOf, hueOf, icon } from '../look.mjs';
 import { closes } from '../parts.mjs';
 
-export function createDrawer(el, { ask, list, open, versions, revert, remove, onArm, onClose }) {
+export function createDrawer(el, { ask, make, list, open, versions, revert, remove, onArm, onClose }) {
   let typed = '';
   let looking = null; // the app whose earlier versions are on show
   let late = false; // something changed while a deletion was being confirmed
@@ -79,29 +79,37 @@ export function createDrawer(el, { ask, list, open, versions, revert, remove, on
     const all = list().sort((a, b) => a.title.localeCompare(b.title));
     const some = all.filter((a) => a.title.toLowerCase().includes(typed.toLowerCase()));
     const grid = Object.assign(document.createElement('div'), { className: 'grid' });
+    if (!typed) {
+      const plus = Object.assign(document.createElement('button'), { className: 'make', ariaLabel: 'New app', title: 'New app' });
+      plus.append(icon(ICON.plus, 30), Object.assign(document.createElement('span'), { textContent: 'New app' }));
+      plus.onclick = () => { el.close(); make(); };
+      grid.append(plus);
+    }
     grid.append(...some.map(item));
     const line = Object.assign(document.createElement('p'), { className: 'typed', textContent: typed });
-    const none = Object.assign(document.createElement('p'), { className: 'none', textContent: `${ask()} a clock` });
-    el.replaceChildren(...(typed ? [line] : []), all.length ? grid : none);
+    const none = Object.assign(document.createElement('p'), { className: 'none', textContent: `or type ${ask()} a clock to an agent` });
+    el.replaceChildren(...(typed ? [line] : []), grid, ...(all.length ? [] : [none]));
+  }
+
+  /** The keys among an app's earlier versions. */
+  function browse(e) {
+    const rows = [...el.querySelectorAll('.version')];
+    const to = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (to) rows[Math.max(0, Math.min(rows.length - 1, rows.indexOf(document.activeElement) + to))]?.focus();
+    else if (e.key === 'Backspace') rows[0]?.click();
+    else return;
+    e.preventDefault();
   }
 
   el.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (looking) {
-      const rows = [...el.querySelectorAll('.version')];
-      const to = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-      if (to) rows[Math.max(0, Math.min(rows.length - 1, rows.indexOf(document.activeElement) + to))]?.focus();
-      else if (e.key === 'Backspace') rows[0]?.click();
-      else return;
-      e.preventDefault();
-      return;
-    }
-    const faces = [...el.querySelectorAll('.face-of')];
+    if (looking) { browse(e); return; }
+    const faces = [...el.querySelectorAll('.make, .face-of')];
     const at = faces.indexOf(document.activeElement);
     const across = getComputedStyle(el.querySelector('.grid') ?? el).gridTemplateColumns.split(' ').length;
     const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: across, ArrowUp: -across }[e.key];
     if (step) faces[Math.max(0, Math.min(faces.length - 1, at + step))]?.focus();
-    else if ((e.key === 'Delete' || e.key === 'Backspace') && !typed && at >= 0) faces[at].nextSibling.click();
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && !typed && faces[at]?.matches('.face-of')) faces[at].nextSibling.click();
     else if (e.key === 'Backspace') { typed = typed.slice(0, -1); draw(); el.querySelector('.face-of')?.focus(); }
     else if (e.key.length === 1 && (e.key !== ' ' || typed)) { typed += e.key; draw(); (el.querySelector('.face-of') ?? el).focus(); }
     else return;
@@ -110,7 +118,7 @@ export function createDrawer(el, { ask, list, open, versions, revert, remove, on
   closes(el, () => { onArm(false); onClose(); });
 
   return {
-    open() { if (el.open) { el.close(); return; } typed = ''; looking = null; draw(); el.showModal(); },
+    open() { if (el.open) { el.close(); return; } typed = ''; looking = null; draw(); el.showModal(); el.querySelector('.face-of')?.focus(); },
     refresh,
     close() { if (el.open) el.close(); },
   };

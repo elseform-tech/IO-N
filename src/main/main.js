@@ -100,6 +100,8 @@ const updates = new Updates({
 if (from && !updates.state.why) autoUpdater.setFeedURL({ provider: 'generic', url: from });
 
 store.seatApps((id) => apps.all.has(id));
+const seated = JSON.stringify(store.state.projects);
+for (const a of [...apps.all.values()]) if (!a.html && !seated.includes(a.id)) apps.discard(a); // left empty when Ion last ended
 for (const id of Object.keys(store.state.threads)) if (!apps.all.has(id)) threads.forget(id);
 
 async function pickFolder() {

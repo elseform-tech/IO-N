@@ -6,10 +6,11 @@ import { ICON, icon } from '../look.mjs';
 const COUNT = 220;
 
 export class Forming {
-  constructor(el, ask = '', onClose) {
+  /** wear: what Ion wears, if this is the Ion of one app. */
+  constructor(el, ask = '', onClose, wear) {
     this.canvas = document.createElement('canvas');
     Object.assign(this.canvas.style, { position: 'absolute', inset: 0, width: '100%', height: '100%', borderRadius: 'inherit', pointerEvents: 'none' });
-    this.face = new Face(76);
+    this.face = new Face(76, wear);
     this.face.mood('working');
     this.clock = Object.assign(document.createElement('time'), { textContent: '0:00' });
     this.wait = Object.assign(document.createElement('div'), { className: 'waiting', role: 'status', ariaLabel: `Making ${ask || 'an app'}` });

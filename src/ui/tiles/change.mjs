@@ -19,6 +19,7 @@ const PRESSING = ['asking', 'stuck', 'typed', 'lost', 'cut', 'working', 'sent', 
 const MOOD = { sent: 'working', working: 'working', typed: 'asking', stuck: 'asking', asking: 'asking' };
 const FEELS = { done: 'glad', lost: 'worried', cut: 'worried' };
 const ASK = 'Ask about this app';
+const IDEAS = ['A tide clock', 'This project\'s latest commits', 'A focus timer'];
 
 export class Change {
   /**
@@ -26,7 +27,7 @@ export class Change {
    * agents(): who it can go to, the likeliest first: { agent, name }, with an id if it is one in the project, and
    * otherwise own, for the app's thread: live if that runs with this agent, barred if it is busy with another.
    * send(to, text), recall(), aim(id or null) to point one out, visit(id), nameOf(agent), bring() for the thread to come
-   * to this tile, leave() when the box closes, closed() when the tile does.
+   * to this tile, leave() when the box closes, closed() when the tile does, heard(news) for the tile itself.
    */
   constructor(el, app, calls) {
     Object.assign(this, { calls, draft: '', letter: null, letters: { own: null, tile: null } });
@@ -36,7 +37,7 @@ export class Change {
     this.says = h('p');
     this.says.setAttribute('role', 'status');
     this.slot = h('div', { className: 'talk' });
-    this.text = h('textarea', { rows: 2, ariaLabel: 'What do you need?', placeholder: 'What do you need?' });
+    this.text = h('textarea', { rows: 2, ariaLabel: 'What do you need?', placeholder: app.blank ? 'A clock, a chart, a game…' : 'What do you need?' });
     this.text.oninput = () => this.ready();
     this.text.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (!e.repeat) this.send(); } };
     this.go = h('button', { className: 'go', ariaLabel: 'Send' }, icon(ICON.send));
@@ -44,23 +45,53 @@ export class Change {
     this.who = h('div', { className: 'to' });
     // Out of sight rather than gone, so that the screen of a thread keeps its size.
     this.box = h('div', { className: 'box away' }, this.slot, this.text, this.who);
-    this.box.onkeydown = (e) => { if (e.key === 'Escape' && !this.slot.contains(e.target)) { e.preventDefault(); e.stopPropagation(); this.close(); this.calls.leave(); } };
-    this.el = h('div', { className: 'change' }, this.box, this.says, this.button);
+    this.box.onkeydown = (e) => { if (e.key === 'Escape' && !this.fresh && !this.slot.contains(e.target)) { e.preventDefault(); e.stopPropagation(); this.close(); this.calls.leave(); } };
+    this.el = h('div', { className: 'change' }, this.box, this.says, this.button, ...(app.blank ? this.opening() : []));
     el.append(this.el);
   }
 
   get shown() { return !this.box.classList.contains('away'); }
 
+  /** What a new app shows besides the box, while Ion stands in the middle of its tile. */
+  opening() {
+    const idea = (textContent) => {
+      const b = h('button', { textContent });
+      b.onclick = () => { this.text.value = textContent; this.ready(); this.focus(); };
+      return b;
+    };
+    return [h('h2', { textContent: 'What shall we make?' }), h('div', { className: 'ideas' }, ...IDEAS.map(idea))];
+  }
+
+  /** A new app is still to be thought of. said: what was asked before, if that came to nothing. */
+  begin(said) {
+    this.close();
+    this.draft = said ?? this.draft;
+    this.fresh = true;
+    this.el.classList.add('new');
+    this.open(false);
+  }
+
+  /** The app is there, so nothing is to stand before it. */
+  settle() {
+    const had = this.box.contains(document.activeElement);
+    this.fresh = false;
+    this.el.classList.remove('new');
+    this.close();
+    if (had) this.calls.leave();
+  }
+
   press() {
+    if (this.fresh) { this.focus(); return; }
     if (this.shown) { this.close(); this.calls.leave(); return; }
     if (['typed', 'asking'].includes(this.letter?.stage) && this.letter !== this.letters.own) { this.calls.visit(this.letter.to); return; }
     this.open();
   }
 
-  open() {
-    if (this.shown) { this.focus(); return; }
+  /** grab: whether to take the keyboard, which is not Ion's to do unasked. */
+  open(grab = true) {
+    if (this.shown) { if (grab) this.focus(); return; }
     if (this.letters.tile?.stage === 'held') { this.calls.recall(); this.told(null); }
-    if (['lost', 'cut'].includes(this.letters.own?.stage)) this.told(null, 'own');
+    if (!this.fresh && ['lost', 'cut'].includes(this.letters.own?.stage)) this.told(null, 'own');
     this.calls.bring();
     const agents = this.calls.agents();
     const name = h('span');
@@ -83,7 +114,7 @@ export class Change {
     this.el.classList.add('open');
     choose(agents[0]);
     this.button.setAttribute('aria-expanded', true);
-    this.focus();
+    if (grab) this.focus();
   }
 
   ready() { this.draft = this.text.value; this.go.disabled = !this.to || !this.draft.trim(); }
@@ -100,6 +131,7 @@ export class Change {
   send() {
     const { draft, to } = this;
     if (!to || to.live || !draft.trim()) return;
+    this.fresh = false;
     this.close();
     this.calls.leave();
     this.calls.send(to, draft.trim());
@@ -114,13 +146,14 @@ export class Change {
     this.letter = PRESSING.map((s) => both.find((l) => l?.stage === s)).find(Boolean) ?? news;
     this.show(this.letter ?? {});
     if (FEELS[news?.stage]) this.face.feel(FEELS[news.stage]);
+    this.calls.heard(news);
   }
 
   show({ stage, agent, why }) {
     const says = SAYS[stage]?.(this.calls.nameOf(agent), why) ?? '';
     this.says.textContent = says;
     this.button.title = says || ASK;
-    this.el.className = `change ${stage ?? ''}${this.shown ? ' open' : ''}`;
+    this.el.className = `change ${stage ?? ''}${this.shown ? ' open' : ''}${this.fresh ? ' new' : ''}`;
     this.face.mood(MOOD[stage] ?? null);
   }
 

@@ -137,3 +137,15 @@ test('of two agents changing one app, the second has to see what the first did',
   apps.revert(a, 1);
   assert.throws(() => apps.update({ id: a.id, html: '4', based_on: 3 }), /has changed/, 'going back is a change too');
 });
+
+test('a new app is empty until its first version, which must be whole and is not kept as an earlier one', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ionapps-'));
+  const apps = new Apps({ dir, send() {}, env: async () => process.env });
+  const a = apps.blank(dir);
+  assert.equal(apps.face(a).blank, true);
+  assert.throws(() => apps.update({ id: a.id, based_on: 1, html: '<p>tide</p>' }), /title, glyph and html together/);
+  apps.update({ id: a.id, based_on: 1, title: 'Tide', glyph: 'M4 12h16', html: '<p>tide</p>' });
+  assert.deepEqual([apps.face(a).blank, apps.past(a).length, apps.number(a)], [false, 0, 1]);
+  apps.update({ id: a.id, based_on: 1, html: '<p>tides</p>' });
+  assert.equal(apps.past(a).length, 1);
+});

@@ -1,5 +1,7 @@
+import { wearOf } from '../brand.mjs';
 import { ICON, glyphOf, icon } from '../look.mjs';
 import { Change } from './change.mjs';
+import { Forming } from './forming.mjs';
 import { Notice } from './notice.mjs';
 import { h } from '../parts.mjs';
 
@@ -20,7 +22,7 @@ export class AppTile {
     this.frame.setAttribute('sandbox', 'allow-scripts');
     this.frame.onload = onLoad;
     el.append(this.frame);
-    this.change = new Change(el, app, { ...change, leave: () => this.focus() });
+    this.change = new Change(el, app, { ...change, leave: () => this.focus(), heard: (news) => this.forms(news) });
     this.notice = new Notice(el, this.frame);
     this.show(app);
   }
@@ -28,6 +30,10 @@ export class AppTile {
   show(app) {
     this.id = app.id;
     this.project = app.project;
+    const [was, first] = [this.blank, this.blank === undefined];
+    this.blank = app.blank;
+    if (app.blank) { this.frame.style.visibility = 'hidden'; if (first) this.change.begin(); return; }
+    if (was) this.arrive(app);
     // It starts again once it is allowed: what it asked for before then was refused.
     const allowed = app.approved && this.gate;
     if (this.version !== app.version || allowed) {
@@ -45,6 +51,30 @@ export class AppTile {
     this.notice.hold(!app.approved);
     if (!app.approved) this.change.close(); // so that what is asked can be read
     if (app.refused) this.focus();
+  }
+
+  /** A new app, as its thread gets on with it: the space it will fill, or the question again if it came to nothing. */
+  forms(news) {
+    if (!this.blank) return;
+    const stage = news?.stage;
+    if (stage === 'lost' || stage === 'cut') {
+      this.forming?.end();
+      this.forming = null;
+      this.change.begin(news.ask);
+    } else if (!stage || stage === 'done') { // its agent has answered with words, which are there to be read
+      this.forming?.pause();
+      this.change.open(false);
+    } else if (this.forming) this.forming.resume(); else this.forming = new Forming(this.el, news.ask, this.onClose, wearOf(this.id));
+  }
+
+  /** The particles draw its icon, then it appears. */
+  arrive(app) {
+    const { forming, frame } = this;
+    this.forming = null;
+    this.change.settle();
+    if (!forming) return;
+    frame.style.opacity = 0;
+    forming.gather(glyphOf(app)).then(() => { frame.style.transition = 'opacity .45s'; frame.style.opacity = 1; });
   }
 
   // Drawn by Ion, outside the sandbox, so an app cannot cover or imitate it.
@@ -106,5 +136,5 @@ export class AppTile {
     if (this.change.shown) { this.change.focus(); return; }
     (this.gate?.querySelector('input:required') ?? this.gate?.querySelector('.run') ?? this.frame).focus();
   }
-  dispose() { this.change.dispose(); this.notice.dispose(); this.frame.remove(); }
+  dispose() { this.blank = false; this.forming?.end(); this.change.dispose(); this.notice.dispose(); this.frame.remove(); }
 }
