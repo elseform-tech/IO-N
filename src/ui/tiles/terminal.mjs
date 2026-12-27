@@ -139,6 +139,12 @@ export class TermTile {
 
   tint(hue) { this.term.options.theme = terminalTheme(hue); }
   size() { return fontSize; }
+  /** The last thing on the screen, such as why a program ended. */
+  lastLine() {
+    const b = this.term.buffer.active;
+    for (let y = b.length - 1; y >= 0; y -= 1) { const s = b.getLine(y).translateToString(true).trim(); if (s) return s.slice(0, 140); }
+    return '';
+  }
   write(data) { this.term.write(data); }
   focus() { this.term.focus(); }
   dispose() {

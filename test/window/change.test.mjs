@@ -27,7 +27,7 @@ async function withAgent(t, agent, byName) {
   const made = await call('create_ion_app', { title: 'Tide clock', html: '<p>tide</p>' });
   await ion.w.locator('.change .ask').waitFor();
   const sent = () => { try { return fs.readFileSync(path.join(dir, 'sent.txt'), 'utf8').trim().split('\n').filter((l) => !/^(hi)*$/.test(l)); } catch { return []; } };
-  const write = async (text) => { await ion.w.click('.change .ask'); await ion.w.locator('.change textarea').waitFor(); await ion.w.keyboard.type(text); };
+  const write = async (text) => { await ion.w.click('.change .ask'); await ion.w.locator('.change .box > textarea').waitFor(); await ion.w.keyboard.type(text); };
   return { ...ion, dir, bin, sent, write, made, hook: (name, more) => hook(name, more, agent) };
 }
 
@@ -47,7 +47,7 @@ for (const agent of ['claude', 'codex']) {
     await w.keyboard.press('Enter');
     await until('sent', () => sent().length === 1);
     assert.deepEqual(sent(), [line('bigger text')]);
-    assert.equal(await w.locator('.change .box, .tile.aimed').count(), 0);
+    assert.equal(await w.locator('.change .box:not(.away), .tile.aimed').count(), 0);
     await hook('UserPromptSubmit', { prompt: 'x' });
     await until('at work', () => w.locator('.change .face.working').count());
 
@@ -57,7 +57,7 @@ for (const agent of ['claude', 'codex']) {
     await until('held', async () => /Waiting for \w+ to finish/.test(await w.locator('.change p').textContent()));
     await wait(300); await snap(`change-held-${agent}`);
     await write('der');
-    assert.equal(await w.locator('.change textarea').inputValue(), 'redder');
+    assert.equal(await w.locator('.change .box > textarea').inputValue(), 'redder');
     await w.keyboard.press('Enter');
     await hook('PermissionRequest', { tool_name: 'Bash' });
     await until('asking', async () => /your answer/.test(await w.locator('.change p').textContent()));
@@ -90,10 +90,10 @@ test('without its hooks an agent gets the text, and Enter is the user\'s', async
   const { w, errors, sent, write, app } = await withAgent(t, 'codex', true);
   await w.locator('.tile:has(iframe)').click();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('change'));
-  await w.locator('.change textarea').waitFor();
+  await w.locator('.change .box > textarea').waitFor();
   await w.keyboard.type('wider');
   await w.keyboard.press('Escape');
-  assert.equal(await w.locator('.change .box').count(), 0);
+  assert.equal(await w.locator('.change .box:not(.away)').count(), 0);
   await write('!');
   await w.keyboard.press('Enter');
   await until('typed', async () => /Press Enter in Codex/.test(await w.locator('.change p').textContent()));
@@ -139,7 +139,7 @@ for (const other of ['codex', 'claude']) {
     await wait(200);
 
     // The one that made the app comes first, though the other was used last.
-    const names = other === 'codex' ? ['Claude', 'Codex'] : ['Claude 1', 'Claude 2'];
+    const names = other === 'codex' ? ['Claude, in its tile', 'Codex, in its tile'] : ['Claude 1, in its tile', 'Claude 2, in its tile'];
     await write('one');
     assert.deepEqual(await w.locator('.change .to button:not(.go)').evaluateAll((all) => all.map((b) => b.title)), names);
     const aimed = () => w.locator('.tile:has(.term)').evaluateAll((all) => all.map((x) => x.classList.contains('aimed')));

@@ -10,7 +10,7 @@ const TOOLS = ['prepare', 'create', 'update', 'open', 'close', 'get', 'revert'].
 const CODEX_EVENTS = ['SessionStart', 'UserPromptSubmit', 'PermissionRequest', 'PostToolUse', 'Interrupt', 'Stop', 'SessionEnd'];
 const EVENTS = ['SessionStart', 'UserPromptSubmit', 'PermissionRequest', 'PostToolUse', 'Notification', 'Stop', 'SessionEnd'];
 
-const CHANGES = ['update_ion_app', 'revert_ion_app'];
+const CHANGES = ['update_ion_app', 'revert_ion_app', 'open_ion_app', 'close_ion_app'];
 const MAKES = ['prepare_ion_app', 'create_ion_app'];
 /** An app's own thread changes that app and no other. thread: the id of that app, if this comes from one. */
 function keepTo(thread, method, id) {

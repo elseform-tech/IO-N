@@ -63,7 +63,7 @@ test('no installer waits for an answer that nobody sees is wanted, or fails in s
 
 test('the thread of an app changes only that app', () => {
   const { keepTo } = bridge;
-  for (const [method, id] of [['update_ion_app', 'b'], ['revert_ion_app', 'b'], ['update_ion_app'], ['create_ion_app'], ['prepare_ion_app']]) assert.throws(() => keepTo('a', method, id), /only that one/, method);
+  for (const [method, id] of [['update_ion_app', 'b'], ['revert_ion_app', 'b'], ['update_ion_app'], ['open_ion_app', 'b'], ['close_ion_app', 'b'], ['create_ion_app'], ['prepare_ion_app']]) assert.throws(() => keepTo('a', method, id), /only that one/, method);
   for (const [method, id] of [['update_ion_app', 'a'], ['revert_ion_app', 'a'], ['get_ion_app', 'b'], ['list_ion_apps']]) keepTo('a', method, id);
   keepTo(null, 'create_ion_app');
 });

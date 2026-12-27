@@ -10,7 +10,7 @@ const leaves = (t) => (t?.id ? [t.id] : t ? [...leaves(t.a), ...leaves(t.b)] : [
 /** snapshot: what is known of the terminals running now. */
 function openState({ dir, snapshot }) {
   const stateFile = path.join(dir, 'state.json');
-  const state = { projects: [], now: null, agent: null, folders: [], terms: {}, bounds: null, quiet: false };
+  const state = { projects: [], now: null, agent: null, folders: [], terms: {}, bounds: null, quiet: false, threads: {} };
   Object.assign(state, files.read(stateFile)); // nothing on a first run
   // Before projects there was one board, and Claude was the only agent.
   for (const t of Object.values(state.terms)) if (t.claude !== undefined) { t.agent = t.claude ? 'claude' : null; delete t.claude; }

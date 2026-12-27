@@ -43,7 +43,7 @@ export class AppTile {
     this.frame.style.visibility = app.approved ? '' : 'hidden';
     if (!app.approved) this.el.append(this.gate = this.ask(app));
     this.notice.hold(!app.approved);
-    this.change.hold(!app.approved);
+    if (!app.approved) this.change.close(); // so that what is asked can be read
     if (app.refused) this.focus();
   }
 
@@ -103,7 +103,7 @@ export class AppTile {
 
   tint() {}
   focus() {
-    if (this.change.box) { this.change.focus(); return; }
+    if (this.change.shown) { this.change.focus(); return; }
     (this.gate?.querySelector('input:required') ?? this.gate?.querySelector('.run') ?? this.frame).focus();
   }
   dispose() { this.change.dispose(); this.notice.dispose(); this.frame.remove(); }

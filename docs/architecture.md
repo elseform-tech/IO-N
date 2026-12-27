@@ -38,12 +38,13 @@ Ion has no AI of its own.
 - `src/main/keys.js` the user's API keys, encrypted
 - `src/main/trouble.js` why a command failed, in plain words
 - `src/main/bridge.js` the private socket, and the per-session MCP and hook settings
+- `src/main/threads.js` the conversation each app has with an agent, and what another agent is told when it takes over
 - `src/main/projects.js` projects by name, in `~/ion/projects`, each with git
 - `src/main/preload.js` the only calls the window can make to the main process
 - `src/shell/` runs the user's own zsh or bash files, then attaches Ion to `claude` and `codex`; global config is never changed. `ion` there opens a folder from any terminal
 - `src/agent/` the MCP server, the plugins that hold the `/ion` command, and `design.md`, the design language apps follow
 - `src/ui/` the interface. `main.mjs` is the top edge and what arrives from the main process; `board.mjs` holds the projects
-  and their tiles, and is the only file that changes them; `courier.mjs` takes what is written on an app's tile to an agent, once it is free; `previews.mjs` takes pictures of apps. Then there is tiling in `layout.mjs`, colours and icons in `look.mjs`, what panels and tiles are put together from in `parts.mjs`, small live drawings in `mini.mjs`, the
+  and their tiles, and is the only file that changes them; `courier.mjs` takes what is written on an app's tile to an agent, once it is free; `threads.mjs` runs the agent of an app's own thread, out of sight; `says.mjs` shows what agents report; `previews.mjs` takes pictures of apps. Then there is tiling in `layout.mjs`, colours and icons in `look.mjs`, what panels and tiles are put together from in `parts.mjs`, small live drawings in `mini.mjs`, the
   face in `brand.mjs`, what fills a tile in `tiles/`, what opens over the board in `panels/`, and Getting Started in `welcome/`
 
 ## How an agent and Ion talk
@@ -72,6 +73,9 @@ Both ways use the same socket, which only the user can reach.
 - **An approval covers exactly what was shown:** the commands, how often, the folder and the sites. Any change asks
   again. Where an app has a key, may send, or has both commands and a site, its code is covered too.
 - **An app cannot speak to an agent.** The small Ion on its tile is drawn outside the sandbox, and only what the user writes there is sent.
+- **An app's own thread is kept to that app.** Ion refuses its changes to any other (`keepTo` in `bridge.js`), and the agent's own sandbox keeps the project as it is.
+- **An app's own thread ends with its limits.** What still arrives from one that was closed is refused.
+- **Nobody's change to an app is lost.** An agent says which version its change is based on, and Ion refuses it if the app has changed since.
 - **An agent cannot approve.** When an agent opens an app that needs leave, it waits for the user.
 - **Keys are added as a request leaves.** Neither the app nor the agent sees them.
 - **Terminals are not sandboxed.** An agent there can do what the user can, within its own permission questions.
@@ -82,7 +86,7 @@ In `~/Library/Application Support/ion-workspace`, or `~/.config/ion-workspace` o
 
 | | |
 |---|---|
-| `state.json` | Projects, tiles, sessions, and the few preferences |
+| `state.json` | Projects, tiles, sessions, the few preferences, and for each app's thread the last twelve things you asked in it |
 | `apps/<id>/` | An app's code, what it needs, its notes, and up to ten earlier versions |
 | `approvals.json` | What the user has allowed |
 | `keys.json` | API keys, encrypted by the system |

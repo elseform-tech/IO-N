@@ -74,7 +74,7 @@ class Terminals {
   }
 
   /** install: an agent to install or, by task, to sign in to. */
-  start({ id, dir, agent, session, install, task, thread, ask, PATH, key, cols, rows }) {
+  start({ id, dir, agent, session, install, task, thread, project, ask, PATH, key, cols, rows }) {
     const cwd = isDir(dir) ? dir : os.homedir();
     const env = { ...process.env, ...this.env, ION_TILE: id, ION_KEY: key, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'ion' };
     for (const k of OUTER) delete env[k];
@@ -96,7 +96,7 @@ class Terminals {
       if (first) env.ION_FIRST = first;
     }
     const p = pty.spawn(this.shell, args, { name: 'xterm-256color', cols, rows, cwd, env });
-    const t = { pty: p, dir: cwd, agent: known, session: session || null, thread: thread || null, state: null };
+    const t = { pty: p, dir: cwd, agent: known, session: session || null, thread: thread || null, project: project ?? null, state: null };
     this.all.set(id, t);
     p.onData((data) => { t.heard = Date.now(); this.send('term:data', { id, data }); });
     this.running.set(p, null);
@@ -233,7 +233,7 @@ class Terminals {
   }
 
   snapshot() {
-    return Object.fromEntries([...this.all].map(([id, t]) => [id, { dir: t.dir, agent: t.agent, session: t.session }]));
+    return Object.fromEntries([...this.all].filter(([, t]) => !t.thread).map(([id, t]) => [id, { dir: t.dir, agent: t.agent, session: t.session }]));
   }
 }
 
