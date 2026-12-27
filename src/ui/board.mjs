@@ -25,7 +25,7 @@ let home = '';
 let mac = false;
 const tilde = (d) => (d === home || d.startsWith(`${home}/`) ? `~${d.slice(home.length)}` : d);
 
-/** What has to follow when a board changes: { map, drawer, status, face, photograph, tally, begin, agentOf, nameOf }. */
+/** What has to follow when a board changes: { map, drawer, status, face, photograph, tally, begin, agentOf, nameOf, change }. */
 let ui;
 export function connect(parts) { ui = parts; }
 
@@ -115,6 +115,7 @@ export function setFocus(id, { grab = true } = {}) {
   const b = t.board;
   const before = b.focus;
   b.focus = id;
+  t.used = Date.now();
   if (b !== now) return; // it will have the focus when its project is next on show
   if (b.zoom && b.zoom !== id) { b.zoom = null; draw(b); }
   dye(t.hue);
@@ -184,7 +185,7 @@ function fillApp(t, app) {
   t.hue = hueOf(app.dir);
   t.el.style.setProperty('--h', t.hue);
   t.body = new AppTile({
-    el: t.fill, app, hue: t.hue, home,
+    el: t.fill, app, hue: t.hue, home, change: ui.change(t),
     onLoad: () => { if (t.board === now) ui.photograph(); }, // one taken before then may show nothing
     onClose: () => closeTile(t.id, 'user'),
   });

@@ -16,6 +16,7 @@ things in Ion**. Where an agent cannot do something itself, Ion makes up the dif
 | `/ion a tide clock` | A command where the agent allows one; otherwise `slash` in the catalog |
 | Working, asking and finished: the face, the tile's edge, the inbox, notifications | Hooks, `src/main/bridge.js`, read in `src/main/terminals.js`. The inbox shows the agent's own screen and passes on what is typed (`src/ui/panels/peek.mjs`), so any kind of question can be answered there |
 | Room for a new app from the moment the agent starts on it, which rests when the agent is stopped. None for a change, a list or a question | The agent calls `prepare_ion_app`, as only it can tell what a prompt wants; the hooks pause the room and take it back. If it forgets, the app still opens when it is ready |
+| Changing an app from its own tile | Ion types into the agent's message box (`src/ui/courier.mjs`), only when the hooks say it is free and the box is seen to be empty (`clear` in `terminal.mjs`: `›`, `❯` or `>`, the cursor right after it, then at most dim text). If the hooks say nothing, as in Codex before its first prompt or untrusted, Ion leaves Enter to the user |
 | The conversation back after a restart | `resume` in the catalog, with the session id from the hooks |
 | Its likeness in Getting Started | `src/ui/welcome/likeness.mjs` |
 
@@ -74,7 +75,7 @@ things in Ion**. Where an agent cannot do something itself, Ion makes up the dif
 4. **`src/ui/look.mjs`** and **`src/ui/welcome/likeness.mjs`**: its icon (one path, 24 by 24) and how it looks. Colours of its own go under "Likenesses" in `style.css`.
 5. **This file**: a row under "How the agents differ".
 6. **Tests**: run `npm test`, add the id to the loop in `test/window/inbox.test.mjs`, then run `npm run test:app`.
-7. **Try the real program**, which no test here does. In a tile: ask for an app with `/ion`; make it ask permission while you are in another project; press Esc while an app is being made; quit Ion and open it again; start it from its button and by typing its name. Use a separate settings folder for the agent, such as `CODEX_HOME`, so that your own is not touched.
+7. **Try the real program**, which no test here does. In a tile: ask for an app with `/ion`; make it ask permission while you are in another project; press Esc while an app is being made; quit Ion and open it again; start it from its button and by typing its name; ask for a change on an app's tile, with its box empty and with a draft in it. Use a separate settings folder for the agent, such as `CODEX_HOME`, so that your own is not touched.
 
 The buttons, setup, the status panel, the inbox, notifications and the menu need no changes.
 

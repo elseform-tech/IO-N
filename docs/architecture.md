@@ -43,7 +43,7 @@ Ion has no AI of its own.
 - `src/shell/` runs the user's own zsh or bash files, then attaches Ion to `claude` and `codex`; global config is never changed. `ion` there opens a folder from any terminal
 - `src/agent/` the MCP server, the plugins that hold the `/ion` command, and `design.md`, the design language apps follow
 - `src/ui/` the interface. `main.mjs` is the top edge and what arrives from the main process; `board.mjs` holds the projects
-  and their tiles, and is the only file that changes them; `previews.mjs` takes pictures of apps. Then there is tiling in `layout.mjs`, colours and icons in `look.mjs`, what panels and tiles are put together from in `parts.mjs`, small live drawings in `mini.mjs`, the
+  and their tiles, and is the only file that changes them; `courier.mjs` takes what is written on an app's tile to an agent, once it is free; `previews.mjs` takes pictures of apps. Then there is tiling in `layout.mjs`, colours and icons in `look.mjs`, what panels and tiles are put together from in `parts.mjs`, small live drawings in `mini.mjs`, the
   face in `brand.mjs`, what fills a tile in `tiles/`, what opens over the board in `panels/`, and Getting Started in `welcome/`
 
 ## How an agent and Ion talk
@@ -71,6 +71,7 @@ Both ways use the same socket, which only the user can reach.
 - **Whatever comes from a tile is not.** Any program there can write to the socket.
 - **An approval covers exactly what was shown:** the commands, how often, the folder and the sites. Any change asks
   again. Where an app has a key, may send, or has both commands and a site, its code is covered too.
+- **An app cannot speak to an agent.** The small Ion on its tile is drawn outside the sandbox, and only what the user writes there is sent.
 - **An agent cannot approve.** When an agent opens an app that needs leave, it waits for the user.
 - **Keys are added as a request leaves.** Neither the app nor the agent sees them.
 - **Terminals are not sandboxed.** An agent there can do what the user can, within its own permission questions.

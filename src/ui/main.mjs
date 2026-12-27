@@ -1,6 +1,7 @@
 // The window: its top edge, the panels, and what reaches it from the main process. The board itself is in board.mjs.
 import * as B from './board.mjs';
 import { Face } from './brand.mjs';
+import { candidates, createCourier } from './courier.mjs';
 import * as L from './layout.mjs';
 import { ICON, glyphOf, hueOf, icon } from './look.mjs';
 import { createDrawer } from './panels/drawer.mjs';
@@ -164,7 +165,30 @@ function agentButtons() {
   }
 }
 
-B.connect({ map, drawer, status, face, photograph, tally, begin, agentOf: (id) => known.find((a) => a.id === id), nameOf: (id) => AGENT[id] });
+// ---------- asking an agent to change an app ----------
+const makers = new Map(); // app -> the terminal whose agent last worked on it, as far as is known since Ion started
+const courier = createCourier({ tiles: B.tiles, told: (from, letter) => B.tiles.get(from).body?.change.told(letter) });
+/** What the face on an app's tile can do. With no agent in the project, one is started: the last used, if it is here. */
+const change = (t) => ({
+  agents() {
+    const here = candidates(B.tiles.values(), t.board, makers.get(B.appOf(t.id).id));
+    const alike = (a) => [...B.tiles.values()].filter((x) => here.includes(x) && x.agent === a.agent); // numbered as they were opened, whichever comes first now
+    if (here.length) return here.map((a) => ({ id: a.id, agent: a.agent, name: alike(a).length > 1 ? `${AGENT[a.agent]} ${alike(a).indexOf(a) + 1}` : AGENT[a.agent] }));
+    return known.filter((a) => !status.missing(a.id)).sort((a, b) => (b.id === agent) - (a.id === agent)).map((a) => ({ fresh: true, agent: a.id, name: `New ${a.short}` }));
+  },
+  send(to, text) {
+    const { id, title } = B.appOf(t.id);
+    if (to.fresh) launch(to.agent);
+    courier.send(t.id, to.fresh ? B.now.focus : to.id, `Change the Ion app "${title}" (${id}): ${text}`);
+  },
+  recall: () => courier.recall(t.id),
+  aim: (id) => B.tiles.forEach((x) => x.el.classList.toggle('aimed', x.id === id)),
+  visit,
+  nameOf: (id) => AGENT[id],
+});
+host.on('change', () => { if (B.now && !welcome && !switcher.busy) { putDown(); B.tiles.get(B.now.focus)?.body?.change?.open(); } });
+
+B.connect({ change, map, drawer, status, face, photograph, tally, begin, agentOf: (id) => known.find((a) => a.id === id), nameOf: (id) => AGENT[id] });
 
 // ---------- events ----------
 host.on('do', (what) => {
@@ -208,7 +232,7 @@ host.on('switch', (what) => {
 host.on('agent', B.agentSays);
 host.on('term:data', ({ id, data }) => { if (B.tiles.has(id)) B.tiles.get(id).body?.write(data); else welcome?.write(id, data); });
 host.on('term:exit', ({ id, code }) => { if (B.tiles.has(id)) B.closeTile(id); else welcome?.ended(id, code); });
-host.on('app:show', B.showApp);
+host.on('app:show', (shown) => { if (shown.origin) makers.set(shown.app.id, shown.origin); B.showApp(shown); });
 host.on('app:face', ({ app }) => B.renewApp(app));
 host.on('app:hide', ({ id, project }) => { const b = B.boardOf(project); if (b) B.putAway(id, b); });
 host.on('app:gone', ({ id }) => B.forgetApp(id));
