@@ -58,11 +58,33 @@ function openBridge({ onHook, onCall }) {
 
   return {
     settings: claudeSettings,
-    /** Claude's settings for an app's own thread: its commands can write in none of these folders, only in one for scratch, nor leave the sandbox that sees to it. */
-    limited: (folders) => JSON.stringify({ ...JSON.parse(claudeSettings), sandbox: { enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false, filesystem: { allowWrite: [scratch], denyWrite: [...new Set(folders.flatMap((f) => [f, real(f)]))] } } }),
+    /**
+     * What limits an app's own thread, as variables for the wrapper. Its commands write only in a scratch folder of that
+     * app, and read nothing of the user's but the project: not the rest of the home folder, nor what .env files hold.
+     * reads: the folders it is about. closed: those it must not write in, wherever else it may.
+     */
+    limited({ app, reads, closed }) {
+      const own = path.join(scratch, app);
+      fs.mkdirSync(own, { recursive: true });
+      const [open, shut] = [reads, closed].map((all) => [...new Set(all.flatMap((f) => [f, real(f)]))]);
+      const secret = open.map((f) => path.join(f, '**/.env*'));
+      const files = { [os.homedir()]: 'deny', ...Object.fromEntries([...open.map((f) => [f, 'read']), ...secret.map((f) => [f, 'deny'])]), [own]: 'write' };
+      if (open.includes(os.homedir())) files[os.homedir()] = 'deny'; // then it does without
+      return {
+        ION_SCRATCH: own,
+        ION_FILES: `{${Object.entries(files).map(([f, may]) => `${JSON.stringify(f)}="${may}"`).join(',')}}`,
+        ION_SETTINGS: JSON.stringify({ ...JSON.parse(claudeSettings), sandbox: {
+          enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false,
+          filesystem: { allowWrite: [own], denyWrite: shut, denyRead: [os.homedir(), ...secret], allowRead: open },
+        } }),
+        GIT_CONFIG_GLOBAL: '/dev/null', // git gives up on one it may not read
+      };
+    },
+    /** Whether a command leans on a scratch folder: what is there could change after the user has allowed it. */
+    scratchy: (command) => command.some((c) => c.includes(path.basename(dir)) || c.includes('ION_SCRATCH')),
     env: {
       ION_AGENT_IDS: Object.keys(AGENTS).join(' '), ION_SOCKET: socket, ION_MCP: mcp, ION_SETTINGS: settings, ION_PLUGIN: path.join(__dirname, '../agent/plugin'),
-      ION_NODE: process.execPath, ION_MCP_SCRIPT: script, ION_SCRATCH: scratch,
+      ION_NODE: process.execPath, ION_MCP_SCRIPT: script,
       ION_CODEX_HOOKS: `hooks={${CODEX_EVENTS.map((e) => `${e}=[{hooks=[{type="command",command=${JSON.stringify(tell('codex'))},timeout=3}]}]`).join(',')}}`,
       ION_TOOLS: TOOLS.map((t) => `mcp__ion__${t}`).join(','),
     },

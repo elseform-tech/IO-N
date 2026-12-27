@@ -26,8 +26,14 @@ claude() {
   return $r
 }
 
-# Whether Codex keeps to the limits given first in "$@": seven settings, each after a -c.
-_ion_limits() { _ion_codex sandbox -P ion "${@:1:14}" -- /usr/bin/true >/dev/null 2>&1; }
+# The user's other tool servers, by name. They run outside an agent's limits, so an app's own thread goes without them.
+_ion_others() {
+  _ion_codex -c features.plugins=false -c features.apps=false mcp list --json 2>/dev/null |
+    ELECTRON_RUN_AS_NODE=1 "$ION_NODE" -e 'for (const { name } of JSON.parse(require("fs").readFileSync(0, "utf8"))) if (name !== "ion") console.log(name)' 2>/dev/null
+}
+
+# Whether Codex keeps to the limits given first in "$@", seven settings, each after a -c, and can run within them.
+_ion_limits() { _ion_codex sandbox -P ion "${@:1:14}" -- "${_ion_self:-/usr/bin/true}" --version >/dev/null 2>&1; }
 
 codex() {
   local r
@@ -37,11 +43,25 @@ codex() {
   esac
   _ion_ran codex
   if [ -n "$ION_THREAD" ]; then
-    # It may read, use the internet, and write in the scratch folder only. The internet goes through Codex's own filter:
+    local others name
+    others=$(_ion_others) || { echo "Codex did not say which tool servers it has, so they could not be left out."; _ion_ran ''; return 1; }
+    while IFS= read -r name; do
+      [ -n "$name" ] && set -- -c "mcp_servers.$name.enabled=false" "$@"
+    done <<< "$others"
+    set -- -c features.plugins=false -c features.apps=false "$@"
+    # What it may read and write is in ION_FILES: see limited in bridge.js. The internet goes through Codex's own filter:
     # without that, commands could also reach other programs on this computer, such as Docker, and change the project through them.
+    # What an agent passed on gets none: that agent may have no internet itself, and could be tricked into sending things out this way.
+    # Codex starts itself again within its limits, so its own program is open to it, and it is started from where that really
+    # is: the links that lead there stay closed.
+    local net=true files="$ION_FILES" _ion_self
+    _ion_self=$( { unset -f codex; unalias codex; } 2>/dev/null; command -v codex)
+    _ion_self=$(readlink -f "$_ion_self" 2>/dev/null)
+    [ -n "$_ion_self" ] && PATH="${_ion_self%/*}:$PATH" files="${files%\}},\"$_ion_self\"=\"read\"}"
+    [ -n "$ION_PASSED" ] && net=false
     set -- -c 'default_permissions="ion"' -c 'permissions.ion.extends=":read-only"' \
-      -c "permissions.ion.filesystem={\"$ION_SCRATCH\"=\"write\",\"$HOME/.ssh\"=\"deny\",\"$HOME/.aws\"=\"deny\",\"$HOME/.gnupg\"=\"deny\"}" \
-      -c 'permissions.ion.network.enabled=true' -c 'features.network_proxy=true' -c 'permissions.ion.network.allow_local_binding=false' \
+      -c "permissions.ion.filesystem=$files" \
+      -c "permissions.ion.network.enabled=$net" -c 'features.network_proxy=true' -c 'permissions.ion.network.allow_local_binding=false' \
       -c 'permissions.ion.network.domains={"*"="allow","localhost"="deny","127.0.0.1"="deny"}' "$@"
     # A Codex that does not know such limits would go by the user's own settings instead. Then it gets the older, tighter ones.
     _ion_limits "$@" || { shift 14; set -- -c 'sandbox_mode="read-only"' "$@"; }

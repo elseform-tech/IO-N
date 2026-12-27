@@ -9,9 +9,10 @@ const AGENT = `const fs = require('fs'), http = require('http');
 const [,, me, ...args] = process.argv; const dir = __dirname;
 if (args[0] === '--version') { console.log('1.0.0'); process.exit(); }
 if (args[0] === 'sandbox') process.exit();
+if (args.includes('mcp')) { console.log('[]'); process.exit(); }
 if (args[0] === 'auth' || args[0] === 'login') { console.log('{"loggedIn":true}'); process.exit(); }
 const ask = args.at(-1); const at = args.findIndex((a) => a === '--resume' || a === 'resume'); const old = at < 0 ? null : args[at + 1];
-fs.appendFileSync(dir + '/started.txt', JSON.stringify({ me, ask, old, cwd: process.cwd(), thread: process.env.ION_THREAD, limited: args.some((a) => /disallowedTools|:read-only/.test(a)) }) + '\\n');
+fs.appendFileSync(dir + '/started.txt', JSON.stringify({ me, ask, old, cwd: process.cwd(), thread: process.env.ION_THREAD, online: !process.env.ION_PASSED, limited: args.some((a) => /disallowedTools|:read-only/.test(a)) }) + '\\n');
 if (old && fs.existsSync(dir + '/forgotten')) { console.log('No conversation found'); process.exit(1); }
 if (fs.existsSync(dir + '/broken')) { console.log('This needs bubblewrap'); process.exit(1); }
 const session = old || me + '-' + process.pid;

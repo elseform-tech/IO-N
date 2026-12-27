@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import agents from '../src/main/agents.js';
@@ -75,18 +76,30 @@ test('the thread of an app is started unable to change the project, and an ordin
   b.close();
   const limit = { claude: /--disallowedTools=Edit,Write,NotebookEdit/, codex: /approval_policy="never"[\s\S]*extends=":read-only"[\s\S]*network_proxy=true/ };
   for (const id of Object.keys(agents.AGENTS)) {
-    const run = (more) => execFileSync('/bin/bash', ['-c', `_ion_${id}() { printf '%s\\n' "$@"; }; . ${src}/shell/agents.sh; ${id} "$ION_ASK"`], { env: { ...process.env, ...b.env, ION_THREAD: '', ION_ASK: 'why "red"; $(x)?', ...more }, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+    const run = (more) => execFileSync('/bin/bash', ['-c', `_ion_${id}() { case "$*" in *'mcp list --json') echo '[]' ;; *) printf '%s\\n' "$@" ;; esac; }; . ${src}/shell/agents.sh; ${id} "$ION_ASK"`], { env: { ...process.env, ...b.env, ION_THREAD: '', ION_ASK: 'why "red"; $(x)?', ...more }, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
     assert.match(run({ ION_THREAD: 'a' }), limit[id], `src/shell/agents.sh: ${id} is limited`);
     assert.match(run({ ION_THREAD: 'a' }), /why "red"; \$\(x\)\?\n$/, 'what is asked arrives as it was written');
     assert.doesNotMatch(run({}), limit[id]);
   }
   // A Codex that does not know these limits must not fall back to what the user's own settings allow.
-  const old = execFileSync('/bin/bash', ['-c', `_ion_codex() { [ "$1" != sandbox ] && printf '%s\\n' "$@"; }; . ${src}/shell/agents.sh; codex hi`], { env: { ...process.env, ...b.env, ION_THREAD: 'a' }, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
-  assert.match(old, /approval_policy="never"\n-c\nsandbox_mode="read-only"\nhi\n$/);
+  const old = execFileSync('/bin/bash', ['-c', `_ion_codex() { case "$*" in sandbox*) return 1 ;; *'mcp list --json') echo '[]' ;; *) printf '%s\\n' "$@" ;; esac; }; . ${src}/shell/agents.sh; codex hi`], { env: { ...process.env, ...b.env, ION_THREAD: 'a' }, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+  assert.match(old, /approval_policy="never"\n-c\nsandbox_mode="read-only"\n-c\nfeatures\.plugins=false\n-c\nfeatures\.apps=false\nhi\n$/);
   assert.doesNotMatch(old, /default_permissions/);
-  const { sandbox, hooks } = JSON.parse(b.limited([src, '/no/such/folder']));
+  const it = b.limited({ app: 'tide-1', reads: [src], closed: [src, '/no/such/folder'] });
+  const { sandbox, hooks } = JSON.parse(it.ION_SETTINGS);
+  const home = os.homedir();
+  assert.ok(sandbox.filesystem.denyRead.includes(home) && sandbox.filesystem.allowRead.includes(src));
+  for (const part of [`"${home}"="deny"`, `"${src}"="read"`, `"${src}/**/.env*"="deny"`, `"${it.ION_SCRATCH}"="write"`]) assert.ok(it.ION_FILES.includes(part), part);
+  assert.match(b.limited({ app: 'x', reads: [home], closed: [] }).ION_FILES, new RegExp(`"${home}"="deny"`), 'the home folder is not opened as a project');
+  assert.notEqual(b.limited({ app: 'x', reads: [src], closed: [] }).ION_SCRATCH, it.ION_SCRATCH);
+  assert.deepEqual([['sh', `${it.ION_SCRATCH}/a.sh`], ['sh', '-c', '$ION_SCRATCH/a.sh'], ['git', 'log']].map(b.scratchy), [true, true, false]);
+  const net = (more) => execFileSync('/bin/bash', ['-c', `_ion_codex() { case "$*" in *'mcp list --json') echo '[{"name":"repl"},{"name":"ion"}]' ;; *) printf '%s\\n' "$@" ;; esac; }; . ${src}/shell/agents.sh; codex hi`], { env: { ...process.env, ...b.env, ...it, ION_THREAD: 'a', ION_PASSED: '', ...more }, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+  assert.match(net({}), /network\.enabled=true/);
+  assert.match(net({}), /features\.plugins=false[\s\S]*mcp_servers\.repl\.enabled=false/, 'other tool servers would be outside its limits');
+  assert.doesNotMatch(net({}), /mcp_servers\.ion\.enabled=false/);
+  assert.match(net({ ION_PASSED: '1' }), /network\.enabled=false/);
   assert.ok(hooks.Stop);
   assert.deepEqual([sandbox.enabled, sandbox.allowUnsandboxedCommands, sandbox.failIfUnavailable], [true, false, true]);
-  assert.deepEqual(sandbox.filesystem.allowWrite, [b.env.ION_SCRATCH]);
+  assert.deepEqual(sandbox.filesystem.allowWrite, [it.ION_SCRATCH]);
   for (const dir of [src, '/no/such/folder']) assert.ok(sandbox.filesystem.denyWrite.includes(dir));
 });

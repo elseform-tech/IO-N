@@ -24,7 +24,7 @@ test('an app has a thread of its own: out of sight, limited, and shown on the ap
   const { w, errors, snap, started, dir, made, ask, shows, choice } = await withApp(t);
   await ask('bigger');
   await until('changed', async () => await shows() === 'claude 1');
-  assert.deepEqual(started(), [{ me: 'claude', ask: `About the Ion app ${made.id}: bigger`, old: null, cwd: fs.realpathSync(dir), thread: made.id, limited: true }]);
+  assert.deepEqual(started(), [{ me: 'claude', ask: `About the Ion app ${made.id}: bigger`, old: null, cwd: fs.realpathSync(dir), thread: made.id, online: true, limited: true }]);
   assert.equal(await w.locator('.tile').count(), 2, 'it takes no room of its own');
   assert.equal(await w.locator('.change .box:not(.away)').count(), 0);
   await until('finished', async () => !(await w.locator('.change.working').count()));
@@ -208,6 +208,7 @@ test('an agent in the project passes on what is for an app: a new one, or a chan
   await wait(300); await snap('passed-on');
   assert.deepEqual([started()[1].me, started()[1].limited, started()[1].thread], ['codex', true, passed()[0].result.id], 'with the agent it was asked of');
   assert.match(started()[1].ask, /: a buoy$/);
+  assert.equal(started()[1].online, false, 'an agent cannot get out to the internet through it');
   assert.equal(await w.evaluate(() => !document.activeElement.closest('.change')), true, 'the keyboard stays where the user is');
   await until('made', async () => (await call('get_ion_app', { id: passed()[0].result.id })).html === '<p>codex 1</p>');
 

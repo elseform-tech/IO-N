@@ -17,7 +17,7 @@ export function scaleText(step) {
 
 /** A shell in a tile. onDir runs when the shell changes folder. running: the agent in it now, if any, as the catalog has it. */
 export class TermTile {
-  constructor({ id, el, dir, agent, session, install, task, thread, ask, hue, onDir, onAgent, running }) {
+  constructor({ id, el, dir, agent, session, install, task, thread, ask, passed, hue, onDir, onAgent, running }) {
     this.id = id;
     this.running = running;
     this.el = el;
@@ -58,7 +58,7 @@ export class TermTile {
       if (e.type === 'keydown') { e.preventDefault(); this.term.input(data, true); }
       return false;
     });
-    this.start = { id, dir, agent, session, install, task, thread, ask, key };
+    this.start = { id, dir, agent, session, install, task, thread, ask, passed, key };
     this.observer = new ResizeObserver(() => this.fitSoon());
     this.observer.observe(el);
     if (thread) this.fitSoon(); // nothing reports a size while its project is out of sight

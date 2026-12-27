@@ -20,7 +20,7 @@ export class Change {
   /**
    * app: decides what the face wears.
    * agents(): who the app's thread can be with, the likeliest first: { agent, name }, live if it runs with this one,
-   * barred if it is busy with another. send(agent, text), nameOf(agent), bring() for the thread to come to this tile,
+   * barred if it is busy with another. send(agent, text, passed) with passed if an agent asks, nameOf(agent), bring() for the thread to come to this tile,
    * leave() when the box closes, closed() when the tile does, heard(news) for the tile itself.
    */
   constructor(el, app, calls) {
@@ -126,10 +126,10 @@ export class Change {
   }
 
   /** What is asked goes to the thread: written here, or passed on by an agent in the project. */
-  give(agent, text) {
+  give(agent, text, passed = false) {
     this.fresh = false;
     this.close();
-    this.calls.send(agent, text);
+    this.calls.send(agent, text, passed);
   }
 
   /** How what was sent is doing, from threads.mjs. What never arrived is still in the box. */
