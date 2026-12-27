@@ -13,7 +13,9 @@ const SAYS = {
 };
 const MOOD = { sent: 'working', working: 'working', stuck: 'asking', asking: 'asking' };
 const FEELS = { done: 'glad', lost: 'worried', cut: 'worried' };
-const ASK = 'Ask about this app';
+const ASK = 'Change, fix or ask about this app';
+const BROKEN = 'Press Ion to fix this';
+const FIX = 'Fix what is wrong with this app';
 const IDEAS = ['A tide clock', 'This project\'s latest commits', 'A focus timer'];
 
 export class Change {
@@ -25,7 +27,7 @@ export class Change {
    */
   constructor(el, app, calls) {
     Object.assign(this, { calls, draft: '', stage: null });
-    this.face = new Face(20, wearOf(app.id));
+    this.face = new Face(22, wearOf(app.id));
     this.button = h('button', { className: 'ask', ariaLabel: ASK, title: ASK }, this.face.el);
     this.button.onclick = () => this.press();
     this.says = h('p');
@@ -100,7 +102,9 @@ export class Change {
       this.ready();
     };
     this.who.replaceChildren(...choices, name, this.go);
+    if (this.bad && !this.draft) this.draft = FIX;
     this.text.value = this.draft;
+    if (this.draft === FIX) this.text.select(); // writing something else replaces it
     this.box.classList.remove('away');
     this.el.classList.add('open');
     choose(agents[0]);
@@ -137,17 +141,27 @@ export class Change {
     // What was written stays until it has arrived, and what an agent passed on is not it. Something new may be in the box by the time it is done.
     if (news?.stage === 'lost') this.draft = news.ask ?? this.draft; else if (news?.stage === 'sent' && news.ask === this.draft.trim()) this.draft = '';
     this.stage = news?.stage;
-    this.show(news ?? {});
+    this.news = news;
+    this.show();
     if (FEELS[news?.stage]) this.face.feel(FEELS[news.stage]);
     this.calls.heard(news);
   }
 
-  show({ stage, agent, why }) {
-    const says = SAYS[stage]?.(this.calls.nameOf(agent), why) ?? '';
+  /** The app itself broke, or no longer is. */
+  broken(bad) {
+    if (!bad && this.draft === FIX && !this.shown) this.draft = '';
+    this.bad = bad;
+    this.show();
+  }
+
+  show() {
+    const { stage, agent, why } = this.news ?? {};
+    const bad = this.bad && !MOOD[stage];
+    const says = SAYS[stage]?.(this.calls.nameOf(agent), why) ?? (bad ? BROKEN : '');
     this.says.textContent = says;
     this.button.title = says || ASK;
     this.el.className = `change ${stage ?? ''}${this.shown ? ' open' : ''}${this.fresh ? ' new' : ''}`;
-    this.face.mood(MOOD[stage] ?? null);
+    this.face.mood(MOOD[stage] ?? (bad ? 'hurt' : null));
   }
 
   dispose() { this.calls.closed(); this.face.end(); this.el.remove(); }

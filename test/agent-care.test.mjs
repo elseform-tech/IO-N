@@ -32,7 +32,7 @@ test('one that is missing is offered, and one that is here says its version and 
   assert.deepEqual([a.installed, a.version, a.latest, a.signedOut, a.behind], [true, '1.0.0', '2.0.0', true, true]);
   fs.writeFileSync(path.join(bin, 'codex'), 'not a program', { mode: 0o644 });
   assert.equal(of(await agents.list(), 'codex').installed, false);
-  assert.equal(face(['codex', AGENTS.codex]).ask, '@Ion', 'what an agent is stays, whatever runs in its place');
+  assert.equal(face(['codex', AGENTS.codex]).slash, 'space', 'what an agent is stays, whatever runs in its place');
 });
 
 test('an update runs once, and says how it went', async () => {

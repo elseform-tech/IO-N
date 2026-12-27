@@ -1,6 +1,6 @@
 # Ion
 
-A quiet tiling workspace for coding agents. Press **New app**, or type `/ion` to your agent, and say what you want to see; it is built as a small live app beside the terminal.
+A quiet tiling workspace for coding agents. Press **New app** and tell Ion what you want to see; it is built as a small live app beside the terminal. To change or fix it, press the Ion on it.
 
 ## Install
 
@@ -45,11 +45,11 @@ With the `.deb` it is in `/opt/Ion/resources/app/src/shell/ion`; an AppImage has
 - Claude, Codex and a plain terminal each have an icon at the top right. `Cmd+N` starts the agent you used last.
 - The pulse icon (`Cmd+I`) shows Ion's own version and each agent's version and what it is doing. It lights up when a newer version is out, or when the Ion plugin can be installed or updated in an agent you use here (once for each version of it); Ion only looks, and the update runs when you press Update.
 - To get an app, press **New app** under the apps icon, or `Cmd+Shift+E`. Ion stands in the middle of a new tile and asks what to make; say it, or press one of its ideas. The app is made there in a thread of its own, so no agent has to be open, and Ion moves to the corner once it is there. A tile closed before that leaves nothing behind.
-- `/ion a tide clock`, typed to Claude, or `@Ion a tide clock` to Codex, does the same: the agent passes it on, a tile opens where the app is made in its own thread, and the agent goes on with your work. Installing Codex through Ion installs its plugin, which `@Ion` needs; if you had Codex already, press **Install Ion plugin** once in Getting Started or the Agents panel. When Ion comes with a newer one, the button there says **Update Ion plugin**. Asking for an Ion app in plain words works too.
-- Every app has a small Ion in its top right corner, wearing something of its own, such as a hat or a sprout. Press it, or `Cmd+L`, and write what you need: a change, a repair or a question.
+- Every app has a small Ion in its top right corner, always in sight and wearing something of its own, such as a hat or a sprout. It is the one place to change an app, fix it or ask about it: press it, or `Cmd+L`, and write what you need. On an app that broke it looks hurt, and pressing it has the request to fix it already written.
   - The app's own thread gets it: a conversation with Claude or Codex about that app only, which takes no tile and leaves your other agents alone. It can read the project and use the internet, but not change the project. When you mention something you told another agent, such as "the numbers we talked about", it reads the latest of what you and the agent you last wrote to in this project said to each other. The small Ion works while it does and turns amber when it asks. Press it to see the thread, answer and write on; press it again to put it away.
   - The icons under the text choose the agent. Another can take over an app once the first has finished: it is told what you asked for before, and each keeps its own conversation.
   - A thread starts when you first write, is ended after ten minutes of rest, and is taken up again when you next need it, also after a restart.
+- `/ion a tide clock`, typed to Claude, or `@Ion a tide clock` to Codex, is a shortcut for those who like to type: the agent passes it on, a tile opens where the app is made in its own thread, and the agent goes on with your work. Installing Codex through Ion installs its plugin, which `@Ion` needs; if you had Codex already, press **Install Ion plugin** once in Getting Started or the Agents panel. When Ion comes with a newer one, the button there says **Update Ion plugin**. Asking for an Ion app in plain words works too.
 - Codex asks once whether to trust Ion's hooks, which it passes for the session only. Without them Codex and its Ion tools still work, but Ion cannot tell when it is working or asking.
 - A folder's colour is its identity. `cd` changes it.
 - The bright line marks the tile that is listening. A line sweeping along a tile means an agent is working there, amber means it is asking, and a steady line means it has finished.

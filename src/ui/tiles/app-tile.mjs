@@ -23,7 +23,7 @@ export class AppTile {
     this.frame.onload = onLoad;
     el.append(this.frame);
     this.change = new Change(el, app, { ...change, leave: () => this.focus(), heard: (news) => this.forms(news) });
-    this.notice = new Notice(el, this.frame);
+    this.notice = new Notice(el, this.frame, (bad) => this.change.broken(bad));
     this.show(app);
   }
 

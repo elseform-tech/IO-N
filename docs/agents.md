@@ -60,7 +60,6 @@ What an agent in the project passed on (`$ION_PASSED`) gets no internet from any
    | `update` | Arguments that update it |
    | `feed`, `channel` | JSON with the newest version (`latest` or `version`), and which release channel this user follows. Optional: `channel` |
    | `resume` | The command that goes back to a session |
-   | `ask` | How it is asked for an app in Getting Started, if not `/ion` |
    | `plugin` | How to put Ion in the agent's own list, if that needs an install. Installing the agent through Ion, or signing in to it there, does this too: `id`, `version`, `files` (a folder in `src/agent`), `list` and `add`. Raise `version` here and in the plugin when it changes, and users are offered it again |
    | `slash` | `'space'` if it refuses unknown commands but accepts them after a space. |
    | `ctrlEnter` | `true` if Ctrl+Enter means something other than Enter, as Claude's "send now". It is then passed on as such; Shift+Enter always is |

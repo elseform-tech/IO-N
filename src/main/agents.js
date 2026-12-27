@@ -26,7 +26,6 @@ const AGENTS = {
     install: 'curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh', signin: 'codex login', login: ['login', 'status'], update: ['update'],
     feed: 'https://registry.npmjs.org/@openai/codex/latest',
     resume: (session) => `codex resume ${session}`,
-    ask: '@Ion', // how it is asked for an app, where that is not /ion
     // Its @ list shows only installed plugins, so Ion's is installed with Codex's own commands, when the user asks for it.
     plugin: { id: 'ion@ion', version: '1.3.0', files: 'codex', list: ['plugin', 'list', '--json'], add: [['plugin', 'marketplace', 'add', '{files}'], ['plugin', 'add', 'ion@ion']] },
     slash: 'space', // it refuses commands it does not know, so Ion sends /ion with a space before it
@@ -35,7 +34,7 @@ const AGENTS = {
   },
 };
 /** The part the window needs. */
-const face = ([id, a]) => ({ id, name: a.name, short: a.short ?? a.name, account: a.account ?? a.name, slash: a.slash, ctrlEnter: a.ctrlEnter, note: a.note, ask: a.ask ?? '/ion' });
+const face = ([id, a]) => ({ id, name: a.name, short: a.short ?? a.name, account: a.account ?? a.name, slash: a.slash, ctrlEnter: a.ctrlEnter, note: a.note });
 // Tests point this at pretend agents, so nothing real is ever installed or updated by them.
 if (process.env.ION_AGENTS) {
   for (const [id, a] of Object.entries(JSON.parse(fs.readFileSync(process.env.ION_AGENTS, 'utf8')))) {

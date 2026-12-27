@@ -1,4 +1,4 @@
-// How Ion works, shown by a small Ion that plays itself: asking for an app, arranging, switching projects,
+// How Ion works, shown by a small Ion that plays itself: having an app made, arranging, switching projects,
 // and answering an agent in another project. It uses the real face and the real particles, so what it shows is what happens.
 import { Face } from '../brand.mjs';
 import { Forming } from '../tiles/forming.mjs';
@@ -24,9 +24,7 @@ function tideClock() {
 }
 
 export class Tour {
-  /** asks: how each agent is asked for an app, by id. */
-  constructor(agent, asks) {
-    this.asks = asks;
+  constructor(agent) {
     this.fast = matchMedia('(prefers-reduced-motion: reduce)').matches; // then each part is a still picture
     this.agent = agent;
     this.versions = {};
@@ -36,11 +34,13 @@ export class Tour {
     this.stage = h('div', { className: 't-stage' });
     this.pointer = h('div', { className: 't-pointer' }, icon('M5 3l13 10-6 .8L9 20z', 30));
     this.keys = h('div', { className: 't-keys' }, h('kbd', { textContent: 'ctrl' }), h('kbd', { textContent: 'tab' }));
+    this.tools = Object.fromEntries(['agents', 'apps', ...Object.keys(LOOKS), 'shell', 'projects'].map((k) => [k, icon(ICON[k], 12)]));
+    this.small = []; // the Ion of each app that is shown
     this.screen = h('div', { className: 't-screen', ariaHidden: 'true' },
       h('div', { className: 't-top' }, this.face.el, icon(ICON.folder, 12), this.name),
-      h('div', { className: 't-tools' }, ...['agents', 'apps', ...Object.keys(LOOKS), 'shell', 'projects'].map((k) => icon(ICON[k], 12))), this.stage, this.map, this.keys, this.pointer);
+      h('div', { className: 't-tools' }, ...Object.values(this.tools)), this.stage, this.map, this.keys, this.pointer);
     this.parts = [
-      ['Ask for an app', this.line, 11000, () => this.ask()],
+      ['Make an app', 'Press New app, then Ion to change it', 15000, () => this.make()],
       ['Arrange', 'Drag the picture', 7000, () => this.arrange()],
       ['Switch projects', 'Ctrl + Tab', 6500, () => this.change()],
       ['When it needs you', 'Press the face', 11500, () => this.answer()],
@@ -61,13 +61,10 @@ export class Tour {
     if (on) this.play(0); else { this.run = null; this.clear(); }
   }
 
-  get line() { return `${this.asks[this.agent] ?? '/ion'} a tide clock`; }
-
   /** The small Ion shows whichever agent is picked. */
   for(agent) {
     if (agent === 'shell' || agent === this.agent) return;
     this.agent = agent;
-    this.parts[0].hint.textContent = this.line;
     if (!this.el.hidden) this.play(0);
   }
 
@@ -100,6 +97,7 @@ export class Tour {
     this.forming?.end();
     this.forming = null;
     this.face.mood(null);
+    this.small.splice(0).forEach((f) => f.end());
     this.stage.replaceChildren();
     this.map.replaceChildren();
     this.map.classList.remove('open');
@@ -145,41 +143,81 @@ export class Tour {
     return it;
   }
 
-  /** A project with its agent and the app it made, as the first part leaves it. */
+  /** The small Ion of an app, big while there is nothing else on the tile yet. */
+  ion(className = 't-ion') {
+    const face = new Face(20, 'sprout');
+    this.small.push(face);
+    return h('div', { className }, face.el);
+  }
+
+  async write(el, text) { for (const c of text) { el.textContent += c; await this.wait(62); } }
+
+  async press(el, at = 0.5) {
+    await this.point(el, at, at);
+    this.pointer.classList.add('down');
+    await this.wait(200);
+    this.pointer.classList.remove('down');
+  }
+
+  /** A project with its agent and an app, as the first part leaves it. */
   harbour() {
     const b = this.board(HERE);
     const coder = this.coder(b, 0, 49.4);
-    coder.enter(this.line);
-    coder.reply('Your tide clock is open.');
-    const app = this.tile(b, 50.6, 49.4, tideClock());
+    coder.enter('tidy the charts');
+    coder.reply('The charts are tidy.');
+    const app = this.tile(b, 50.6, 49.4, tideClock(), this.ion());
     return { b, term: coder.tile, app };
   }
 
   // ---------- the parts ----------
-  async ask() {
+  /** An app is made beside an agent, which goes on with its own work, and is then changed. */
+  async make() {
     const b = this.board(HERE);
     const coder = this.coder(b, 0, 100);
     const one = this.piece(0, 100, true);
-    await this.wait(1100);
-    for (const c of this.line) { coder.type(c); await this.wait(62); }
-    await this.wait(600);
-    coder.enter();
+    coder.enter('tidy the charts');
     coder.busy();
     this.face.mood('working');
-    const split = () => { this.put(coder.tile, 0, 49.4); this.put(one, 0, 48); this.piece(52, 48, false, TIDE); };
+    await this.wait(700);
+    await this.press(this.tools.apps);
+    this.pointer.classList.remove('shown');
+    this.put(coder.tile, 0, 49.4);
+    this.put(one, 0, 48);
+    this.piece(52, 48, false, TIDE);
     const app = this.tile(b, 50.6, 49.4);
-    split();
-    this.forming = new Forming(app, 'a tide clock');
-    await this.wait(3400);
+    const said = h('p', { className: 't-said' });
+    app.append(this.ion('t-new'), h('p', { textContent: 'What shall we make?' }), said);
+    app.classList.add('asks');
+    await this.wait(700);
+    await this.write(said, 'a tide clock');
+    await this.wait(500);
+    app.classList.remove('asks');
+    app.replaceChildren();
+    this.forming = new Forming(app, 'a tide clock', undefined, 'sprout');
+    await this.wait(2600);
     const { run } = this;
     await this.forming.gather(TIDE);
     if (this.run !== run) throw run; // being stopped ends the gathering too, and what plays now is not this
     this.forming = null;
-    app.append(tideClock());
+    const ion = this.ion();
+    app.append(tideClock(), ion);
+    coder.reply('The charts are tidy.');
     this.face.mood(null);
     this.face.feel('glad', 1800);
+    if (this.fast) return;
+    await this.wait(1100);
+    await this.press(ion, 0.8);
+    const more = h('p', { className: 't-said more' });
+    app.append(more);
+    await this.write(more, 'now in amber');
     await this.wait(500);
-    coder.reply('Your tide clock is open.');
+    more.remove();
+    this.pointer.classList.remove('shown');
+    this.small.at(-1).mood('working');
+    await this.wait(1100);
+    app.classList.add('amber');
+    this.small.at(-1).mood(null);
+    this.small.at(-1).feel('glad', 1500);
   }
 
   async arrange() {

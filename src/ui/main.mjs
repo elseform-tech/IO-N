@@ -74,7 +74,6 @@ const map = createMap($('map'), {
 });
 
 const drawer = createDrawer($('drawer'), {
-  ask: () => known.find((a) => a.id === agent)?.ask ?? '/ion',
   make: newApp,
   list: () => [...B.apps.values()].filter((a) => !a.blank).map((a) => ({ ...a, shown: !!B.now && L.ids(B.now.tree).includes(B.seatOf(a.id, B.now)) })),
   // It opens in the project on show, unless it is about another one.

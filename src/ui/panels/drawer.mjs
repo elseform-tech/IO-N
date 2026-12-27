@@ -4,7 +4,7 @@ import { dissolve } from '../tiles/forming.mjs';
 import { ICON, glyphOf, hueOf, icon } from '../look.mjs';
 import { closes } from '../parts.mjs';
 
-export function createDrawer(el, { ask, make, list, open, versions, revert, remove, onArm, onClose }) {
+export function createDrawer(el, { make, list, open, versions, revert, remove, onArm, onClose }) {
   let typed = '';
   let looking = null; // the app whose earlier versions are on show
   let late = false; // something changed while a deletion was being confirmed
@@ -87,7 +87,7 @@ export function createDrawer(el, { ask, make, list, open, versions, revert, remo
     }
     grid.append(...some.map(item));
     const line = Object.assign(document.createElement('p'), { className: 'typed', textContent: typed });
-    const none = Object.assign(document.createElement('p'), { className: 'none', textContent: `or type ${ask()} a clock to an agent` });
+    const none = Object.assign(document.createElement('p'), { className: 'none', textContent: 'Press + and say what you want' });
     el.replaceChildren(...(typed ? [line] : []), grid, ...(all.length ? [] : [none]));
   }
 
