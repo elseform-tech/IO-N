@@ -21,6 +21,20 @@ function keepTo(thread, method, id) {
 /** Where a folder really is, if it is there. */
 const real = (dir) => { try { return fs.realpathSync(dir); } catch { return dir; } };
 
+const both = (all) => [...new Set(all.flatMap((f) => [f, real(f)]))];
+const within = (f, dir) => `${f}/`.startsWith(dir === '/' ? dir : `${dir}/`);
+
+/** The hidden files of a home folder, where keys and accounts are: all but what leads to an open folder, and that itself. */
+function hiddenIn(home, open) {
+  const beside = (dir, names) => names.flatMap((n) => {
+    const f = path.join(dir, n);
+    if (open.includes(f)) return [];
+    return open.some((o) => within(o, f)) ? beside(f, fs.readdirSync(f)) : [f, `${f}/**`];
+  });
+  if (!open.some((f) => f.startsWith(`${home}/.`))) return [`${home}/.*`, `${home}/.*/**`];
+  return beside(home, fs.readdirSync(home).filter((n) => n.startsWith('.')));
+}
+
 function openBridge({ onHook, onCall }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ion-')); // mode 0700: only this user can reach the socket
   const socket = path.join(dir, 's');
@@ -67,21 +81,20 @@ function openBridge({ onHook, onCall }) {
     limited({ app, reads, closed, passed }) {
       const own = path.join(scratch, app);
       fs.mkdirSync(own, { recursive: true });
-      const home = os.homedir();
-      const both = (all) => [...new Set(all.flatMap((f) => [f, real(f)]))];
+      const homes = both([os.homedir()]);
       const shut = both(closed);
-      const open = both(reads).filter((f) => !`${home}/`.startsWith(`${f}/`.replace('//', '/'))); // a project that holds the home folder does not open it
-      const secret = open.map((f) => path.join(f, '**/.env*'));
-      const files = { [home]: 'deny', ...Object.fromEntries([...open.map((f) => [f, 'read']), ...secret.map((f) => [f, 'deny'])]), [own]: 'write' };
-      // Claude's own tools for files do not go through its sandbox. Keys and accounts are in the hidden files of the home folder.
-      const hidden = open.some((f) => f.startsWith(`${home}/.`)) ? [] : [`${home}/.*`, `${home}/.*/**`];
+      const open = both(reads).filter((f) => !homes.some((home) => within(home, f) || within(home, real(f)))); // a project that holds the home folder does not open it
+      const secret = both(reads).map((f) => path.join(f, '**/.env*'));
+      const files = { ...Object.fromEntries(homes.map((f) => [f, 'deny'])), ...Object.fromEntries([...open.map((f) => [f, 'read']), ...secret.map((f) => [f, 'deny'])]), [own]: 'write' };
+      // Claude's own tools for files do not go through its sandbox.
+      const hidden = homes.flatMap((home) => hiddenIn(home, open));
       return {
         ION_SCRATCH: own,
         ION_FILES: `{${Object.entries(files).map(([f, may]) => `${JSON.stringify(f)}="${may}"`).join(',')}}`,
         ION_PASSED: passed ? '1' : '',
         ION_SETTINGS: JSON.stringify({ ...JSON.parse(claudeSettings), permissions: { deny: [...secret, ...hidden].map((f) => `Read(/${f})`) }, sandbox: {
           enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false, ...(passed ? { network: { deniedDomains: ['*'] } } : {}),
-          filesystem: { allowWrite: [own], denyWrite: shut, denyRead: [home, ...secret], allowRead: open },
+          filesystem: { allowWrite: [own], denyWrite: shut, denyRead: [...homes, ...secret], allowRead: open },
         } }),
         GIT_CONFIG_GLOBAL: '/dev/null', // git gives up on one it may not read
       };

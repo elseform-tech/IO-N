@@ -94,7 +94,19 @@ test('the thread of an app is started unable to change the project, and an ordin
   for (const reads of [[home], [path.dirname(home)], ['/']]) assert.deepEqual(JSON.parse(b.limited({ app: 'x', reads, closed: [] }).ION_SETTINGS).sandbox.filesystem.allowRead, [], `nor by ${reads}`);
   const rules = (reads) => JSON.parse(b.limited({ app: 'x', reads, closed: [] }).ION_SETTINGS).permissions.deny;
   assert.deepEqual(rules(['/a/b']), ['Read(//a/b/**/.env*)', `Read(/${home}/.*)`, `Read(/${home}/.*/**)`]);
-  assert.equal(rules([`${home}/.config/x`]).length, 1, 'a project in a hidden folder can still be read');
+  assert.ok(rules([home]).includes(`Read(/${home}/**/.env*)`), 'also where it is not opened');
+  // A home folder reached by a link, with a project inside a hidden folder: only the way to that is open.
+  const at = fs.mkdtempSync(path.join(os.tmpdir(), 'ionhome-'));
+  for (const d of ['true/.ssh', 'true/.config/gh', 'true/.config/mine']) fs.mkdirSync(path.join(at, d), { recursive: true });
+  fs.symlinkSync(path.join(at, 'true'), path.join(at, 'link'));
+  const was = process.env.HOME;
+  process.env.HOME = path.join(at, 'link');
+  try {
+    const away = rules([path.join(at, 'link/.config/mine')]).join(' ');
+    for (const f of ['true/.ssh', 'link/.ssh', 'true/.config/gh', 'link/.config/gh']) assert.ok(away.includes(`${f})`), f);
+    assert.doesNotMatch(away, /mine\)|mine\/\*\*\)/);
+    for (const d of ['link', 'true']) assert.deepEqual(JSON.parse(b.limited({ app: 'x', reads: [path.join(at, d)], closed: [] }).ION_SETTINGS).sandbox.filesystem.allowRead, []);
+  } finally { process.env.HOME = was; }
   const gone = b.limited({ app: 'x', reads: [src], closed: [], passed: true });
   assert.deepEqual([JSON.parse(gone.ION_SETTINGS).sandbox.network, gone.ION_PASSED, sandbox.network, it.ION_PASSED], [{ deniedDomains: ['*'] }, '1', undefined, '']);
   assert.notEqual(b.limited({ app: 'x', reads: [src], closed: [] }).ION_SCRATCH, it.ION_SCRATCH);
