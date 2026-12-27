@@ -232,6 +232,8 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 .change.new .face { width: 84px; height: 84px; }
 .change.new h2 { order: -1; margin: 0 0 6px; font-size: 17px; font-weight: 400; text-align: center; }
 .change.new .box { position: relative; right: 0; flex: none; width: min(440px, 100%); box-shadow: none; }
+/* Out of sight it reaches up, not down, where there would be something to scroll to. */
+.change.new .box:not(.talking) .talk { top: auto; bottom: 0; }
 .change.new p:not(:empty) { display: block; margin: 0; flex: none; }
 .change .ideas { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; font-size: 12px; }
 .change .ideas button { padding: 4px 0; color: var(--dim); }

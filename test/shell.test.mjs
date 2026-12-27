@@ -7,7 +7,7 @@ import test from 'node:test';
 const src = path.join(import.meta.dirname, '../src');
 
 test('claude is given /ion as a plugin, never a folder it would have to ask about', () => {
-  const said = execFileSync('/bin/sh', ['-c', `_ion_claude() { echo "$@"; }; . ${src}/shell/agents.sh; claude hello; claude mcp list`], { env: { ...process.env, ION_PLUGIN: '/p' } }).toString();
+  const said = execFileSync('/bin/bash', ['-c', `_ion_claude() { echo "$@"; }; . ${src}/shell/agents.sh; claude hello; claude mcp list`], { env: { ...process.env, ION_PLUGIN: '/p' } }).toString();
   assert.match(said, /--plugin-dir=\/p .*hello/);
   assert.doesNotMatch(said, /--add-dir/);
   assert.match(said, /^mcp list$/m);

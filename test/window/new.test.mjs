@@ -23,6 +23,7 @@ test('a new app: Ion asks what it is to be, makes room while it is made, and ste
   await wait(500); await snap('new-ask');
   const [face, tile] = await Promise.all([w.locator('.change.new .face').boundingBox(), w.locator('.tile:has(.change)').boundingBox()]);
   assert.ok(face.width > 60 && Math.abs(face.x + face.width / 2 - tile.x - tile.width / 2) < 4, 'Ion is in the middle');
+  assert.ok(await w.locator('.change.new').evaluate((e) => e.scrollHeight <= e.clientHeight), 'with nothing below it to scroll to');
   await w.keyboard.press('Escape');
   assert.equal(await text.isVisible(), true, 'there is nothing behind it to go back to');
   await w.click('.ideas button');

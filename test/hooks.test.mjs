@@ -36,7 +36,7 @@ test('what codex is asked to trust reads the same every time, so it asks once', 
   const [a, b] = [1, 2].map(() => { const x = bridge.openBridge({ onHook() {}, onCall() {} }); x.close(); return x.env; });
   assert.notEqual(a.ION_SOCKET, b.ION_SOCKET);
   assert.equal(a.ION_CODEX_HOOKS, b.ION_CODEX_HOOKS);
-  const run = (args) => execFileSync('/bin/sh', ['-c', `_ion_codex() { printf '%s\\n' "$@"; }; . ${path.join(import.meta.dirname, '../src/shell/agents.sh')}; codex ${args}`], { env: { ...process.env, ...a } }).toString();
+  const run = (args) => execFileSync('/bin/bash', ['-c', `_ion_codex() { printf '%s\\n' "$@"; }; . ${path.join(import.meta.dirname, '../src/shell/agents.sh')}; codex ${args}`], { env: { ...process.env, ...a } }).toString();
   assert.ok(run('').includes(a.ION_CODEX_HOOKS));
   assert.ok(!run('').includes('bypass-hook-trust'), 'that would also trust hooks from any project');
   assert.equal(run('mcp list').trim(), 'mcp\nlist');
