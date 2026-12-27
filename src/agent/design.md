@@ -10,6 +10,7 @@ The rules of the family:
   The data is the picture. Draw the subject itself with SVG or canvas; do not put numbers in boxes. Let quantity become length, density, weight, orbit, depth, tide or erosion.
   Space separates. No cards, panels, borders around groups, pills, gradients as decoration, shadows, or emoji.
   Nothing explains itself in words. No app title, subtitle, legend, tooltip, help text, "last updated" or placeholder. If a control needs a label, change its shape. Text is only for content the user came to read.
+  One corner is taken. Ion's face stands in the top right, 44 by 44px, for the user to ask for changes. Put nothing there that has to be read or pressed.
   Direct handling. Act on the thing itself: drag it, scrub it, click it. Avoid button rows, tab bars, dropdowns and search boxes unless the task truly needs one.
 
 Work like this, silently, before writing code:

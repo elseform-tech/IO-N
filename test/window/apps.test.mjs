@@ -4,24 +4,17 @@ import path from 'node:path';
 import test from 'node:test';
 import { folder, launch, tileSocket, until, wait } from './helper.mjs';
 
-test('apps: waiting tile, approval, sandbox, agent state, drawer, deletion', async (t) => {
+test('apps: approval, sandbox, agent state, drawer, deletion', async (t) => {
   const dir = folder('apps');
   const { app, w, errors, snap, data } = await launch({ env: { ION_DIR: dir } });
   t.after(() => app.close());
   const { hook, call } = await tileSocket(w, dir);
 
-  // Asking about apps makes no room. The agent does when it starts on a new one, and the app lands in that place.
   await hook('SessionStart', { source: 'startup' });
   await hook('UserPromptSubmit', { prompt: '/ion list my apps' });
   await call('list_ion_apps');
   await wait(300);
   assert.equal(await w.locator('.tile').count(), 1);
-  await hook('UserPromptSubmit', { prompt: '/ion a probe' });
-  await call('prepare_ion_app', { ask: 'a probe' });
-  await until('forming tile', async () => await w.locator('.tile').count() === 2);
-  assert.equal(await w.locator('.waiting p').textContent(), 'a probe');
-  await until('clock runs', async () => (await w.locator('.waiting time').textContent()) !== '0:00');
-  await snap('forming');
   const html = `<pre id=o>waiting</pre><pre id=s></pre><script>
     ion.onFeed('n', (d, e) => { o.textContent = e || JSON.stringify(d); });
     (async () => { const r = {};
@@ -57,11 +50,7 @@ test('apps: waiting tile, approval, sandbox, agent state, drawer, deletion', asy
   await call('update_ion_app', { id: made.id, title: 'Probe' });
   await wait(300);
   assert.equal(await w.locator('.tile').count(), 2, 'a change to an app needs no room');
-  await call('prepare_ion_app', { ask: 'the weather' });
-  await until('second forming', async () => await w.locator('.tile').count() === 3);
   await hook('Stop');
-  await until('forming let go', async () => await w.locator('.tile').count() === 2);
-
 
   // One icon holds every app by name; deleting takes two presses and leaves nothing on disk.
   const files = () => fs.readdirSync(path.join(data, 'apps'));

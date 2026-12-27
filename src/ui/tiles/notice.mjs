@@ -7,7 +7,8 @@ const CRACK = 'M-2 12.4L5.3 11l4.3 2.7 4.1-4.3 3.6 2.6 8.7-1.4';
 const HARMLESS = /ResizeObserver loop|NotAllowedError|AbortError/;
 
 export class Notice {
-  constructor(el, frame) { Object.assign(this, { el, frame, bad: new Map(), good: new Set(), dismissed: new Set(), feeds: [], shown: '' }); }
+  /** broken(bad): told whether the app itself is broken, which its agent can mend. */
+  constructor(el, frame, broken) { Object.assign(this, { el, frame, broken, bad: new Map(), good: new Set(), dismissed: new Set(), feeds: [], shown: '' }); }
 
   /** The app starts afresh. */
   reset(app) {
@@ -54,10 +55,13 @@ export class Notice {
   }
   told(text) { this.set('app', typeof text === 'string' ? text : null); }
 
+  /** The whole tile only if there is nothing behind it: it drew nothing, or everything it runs on failed from the start. */
+  get whole() { return this.empty || (this.feeds.length > 0 && !this.good.size && this.feeds.every((id) => this.bad.has(`feed ${id}`))); }
+
   draw() {
+    const { whole } = this;
+    this.broken(!this.held && this.bad.size > 0 && (whole || this.bad.has('code')));
     const all = [...new Map([...this.bad.values()].map((b) => [b.why, b])).values()];
-    // The whole tile only if there is nothing behind it: it drew nothing, or everything it runs on failed from the start.
-    const whole = this.empty || (this.feeds.length > 0 && !this.good.size && this.feeds.every((id) => this.bad.has(`feed ${id}`)));
     const some = whole ? all : all.filter((b) => !this.dismissed.has(b.why));
     const next = this.held || !some.length ? '' : JSON.stringify([whole, some]);
     if (next === this.shown) return; // the same failure every few seconds is said once

@@ -1,60 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { folder, launch, tileSocket, until, wait } from './helper.mjs';
+import { pretend } from './pretend.mjs';
 
-// Tells Ion what it does as the agents' hooks do, and notes how it was started. Asked to "wait" it goes on working,
-// asked to "ask" it wants an answer, and otherwise it does what it was asked, which is to change the app, and finishes.
-const AGENT = `const fs = require('fs'), http = require('http');
-const [,, me, ...args] = process.argv; const dir = __dirname;
-if (args[0] === '--version') { console.log('1.0.0'); process.exit(); }
-if (args[0] === 'auth' || args[0] === 'login') { console.log('{"loggedIn":true}'); process.exit(); }
-const ask = args.at(-1); const at = args.findIndex((a) => a === '--resume' || a === 'resume'); const old = at < 0 ? null : args[at + 1];
-fs.appendFileSync(dir + '/started.txt', JSON.stringify({ me, ask, old, cwd: process.cwd(), thread: process.env.ION_THREAD, limited: args.some((a) => /disallowedTools|read-only/.test(a)) }) + '\\n');
-if (old && fs.existsSync(dir + '/forgotten')) { console.log('No conversation found'); process.exit(1); }
-if (fs.existsSync(dir + '/broken')) { console.log('This needs bubblewrap'); process.exit(1); }
-const session = old || me + '-' + process.pid;
-const post = (path, body) => new Promise((done) => { const r = http.request({ socketPath: process.env.ION_SOCKET, path, method: 'POST' }, (res) => { let b = ''; res.on('data', (d) => { b += d; }).on('end', () => done(b && JSON.parse(b))); }); r.on('error', done).end(JSON.stringify(body)); });
-const hook = (hook_event_name, more) => post('/hook?tile=' + process.env.ION_TILE + '&agent=' + me, { hook_event_name, session_id: session, ...more });
-const call = (method, params) => post('/call', { method, tile: process.env.ION_TILE, params: { dir: process.cwd(), ...params } });
-async function turn(prompt) {
-  await hook('UserPromptSubmit', { prompt });
-  if (/wait/.test(prompt)) return;
-  if (/ask/.test(prompt)) { console.log('\\r\\nMay I?'); await hook('PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'look' } }); return; }
-  if (/crash/.test(prompt)) process.exit(1);
-  // Slowly, so that others get in between. Refused, it reads the app again, as an agent is told to.
-  for (;;) {
-    const { result } = await call('get_ion_app', { id: process.env.ION_THREAD });
-    while (/hold/.test(prompt) && !fs.existsSync(dir + '/go')) await new Promise((r) => setTimeout(r, 50));
-    if (/slow/.test(prompt)) await new Promise((r) => setTimeout(r, 1500));
-    const html = /add/.test(prompt) ? result.html.replace('</p>', ' ' + me + '</p>') : '<p>' + me + ' ' + result.version + '</p>';
-    const { error } = await call('update_ion_app', { id: result.id, based_on: result.version, html });
-    if (!error) break;
-    fs.appendFileSync(dir + '/refused.txt', error + '\\n');
-  }
-  await hook('Stop', { last_assistant_message: 'Changed it.' });
-}
-(async () => { let text = '';
-  process.stdin.setRawMode(true); process.stdin.on('data', (d) => { for (const c of d.toString()) { if (c === '\\r') { const said = text; text = ''; if (said) turn(said); } else text += c; } process.stdout.write('\\r\\x1b[K> ' + text); });
-  process.stdout.write('This is ' + me + '\\r\\n> ');
-  await hook('SessionStart', { source: old ? 'resume' : 'startup' }); if (process.env.ION_THREAD) await turn(ask); })();`;
-
-function pretend() {
-  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ionbin-'));
-  fs.writeFileSync(path.join(bin, 'agent.js'), AGENT);
-  const list = {};
-  for (const id of ['claude', 'codex']) {
-    fs.writeFileSync(path.join(bin, id), `#!/bin/sh\nexec "${process.execPath}" ${bin}/agent.js ${id} "$@"\n`, { mode: 0o755 });
-    list[id] = { name: id, install: 'true', login: ['login', 'status'] };
-  }
-  fs.writeFileSync(path.join(bin, 'agents.json'), JSON.stringify(list));
-  // The user's own shell files could lead these names to the real programs.
-  for (const f of ['.zshrc', '.bash_profile', '.bashrc']) fs.writeFileSync(path.join(bin, f), `export PATH="${bin}:$PATH"\n`);
-  const started = () => { try { return fs.readFileSync(path.join(bin, 'started.txt'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)); } catch { return []; } };
-  return { bin, started, env: { ION_AGENTS: path.join(bin, 'agents.json'), ZDOTDIR: bin, PATH: `${bin}:${process.env.PATH}` } };
-}
 async function withApp(t, { agents = pretend(), dir = folder('harbour'), data } = {}) {
   const ion = await launch({ data, env: { ION_DIR: dir, ...agents.env } });
   t.after(() => ion.app.close().catch(() => {}));
@@ -65,7 +15,7 @@ async function withApp(t, { agents = pretend(), dir = folder('harbour'), data } 
   const ask = async (text) => { await w.click('.change .ask'); await w.locator('.change .box > textarea').waitFor(); await w.keyboard.type(text); await w.keyboard.press('Enter'); };
   // While the app is replaced by its next version there is nothing to read.
   const shows = async () => w.frames().find((f) => f.url().includes(made.id))?.locator('p').textContent().catch(() => null);
-  const choice = (name) => w.locator(`.change .to button[aria-label="${name}, for this app"]`);
+  const choice = (name) => w.locator(`.change .to button[aria-label="${name}"]`);
   return { ...ion, ...agents, agents, dir, call, made, ask, shows, choice };
 }
 const says = (w) => w.locator('.change p').textContent();
@@ -74,7 +24,7 @@ test('an app has a thread of its own: out of sight, limited, and shown on the ap
   const { w, errors, snap, started, dir, made, ask, shows, choice } = await withApp(t);
   await ask('bigger');
   await until('changed', async () => await shows() === 'claude 1');
-  assert.deepEqual(started(), [{ me: 'claude', ask: `About the Ion app ${made.id}: bigger`, old: null, cwd: fs.realpathSync(dir), thread: made.id, limited: true }]);
+  assert.deepEqual(started(), [{ me: 'claude', ask: `About the Ion app ${made.id}: bigger`, old: null, cwd: fs.realpathSync(dir), thread: made.id, online: true, limited: true }]);
   assert.equal(await w.locator('.tile').count(), 2, 'it takes no room of its own');
   assert.equal(await w.locator('.change .box:not(.away)').count(), 0);
   await until('finished', async () => !(await w.locator('.change.working').count()));
@@ -128,8 +78,8 @@ test('another agent can take over, each takes up its own conversation, and Ion r
   await w2.locator('.change .ask').waitFor();
   assert.equal(started().length, 2, 'nothing starts by itself');
   await w2.click('.change .ask');
-  assert.equal(await w2.locator('.change .to button').first().getAttribute('aria-label'), 'Codex, for this app', 'the one it was last with');
-  await w2.locator('.change .to button[aria-label="Claude, for this app"]').click();
+  assert.equal(await w2.locator('.change .to button').first().getAttribute('aria-label'), 'Codex', 'the one it was last with');
+  await w2.locator('.change .to button[aria-label="Claude"]').click();
   await w2.keyboard.type('red');
   await w2.keyboard.press('Enter');
   await until('claude again', () => started().length === 3);
@@ -246,23 +196,48 @@ test('a thread that breaks off says so, and one app keeps one thread in two proj
   assert.deepEqual(errors, []);
 });
 
-test('the thread and an agent in the project are asked at once, and the one that needs the user is shown', async (t) => {
-  const { w, errors, ask, choice, started } = await withApp(t);
-  await w.click('#new-claude');
+test('an agent in the project passes on what is for an app: a new one, or a change, and carries on', async (t) => {
+  const { w, errors, made, started, passed, shows, call, snap, app, dir } = await withApp(t);
+  await w.click('#new-codex');
   await until('an agent in the project', () => started().length === 1);
-  await ask('wait');
-  await w.click('.change .ask');
-  assert.equal(await choice('Codex').isDisabled(), true, 'what was just asked is not dropped for another agent');
-  await w.click('.change .ask');
-  await until('at work', () => w.locator('.change.working').count());
-  await w.click('.change .ask');
-  await w.click('.change .to button[aria-label="Claude, in its tile"]');
-  await w.keyboard.type('ask');
+  await wait(500);
+  const main = w.locator('.tile:has(> .fill.term)').last();
+  const say = async (text) => { await main.click(); await w.keyboard.type(text); await w.keyboard.press('Enter'); };
+  await say('/ion a buoy');
+  await until('its own agent', () => started().length === 2);
+  await wait(300); await snap('passed-on');
+  assert.deepEqual([started()[1].me, started()[1].limited, started()[1].thread], ['codex', true, passed()[0].result.id], 'with the agent it was asked of');
+  assert.match(started()[1].ask, /: a buoy$/);
+  assert.equal(started()[1].online, false, 'an agent cannot get out to the internet through it');
+  assert.equal(await w.evaluate(() => !document.activeElement.closest('.change')), true, 'the keyboard stays where the user is');
+  await until('made', async () => (await call('get_ion_app', { id: passed()[0].result.id })).html === '<p>codex 1</p>');
+
+  // A change goes the same way, keeps the agent the app was with.
+  const tile = w.locator('.tile', { has: w.locator(`iframe[src*="${made.id}"]`) });
+  await tile.locator('.ask').click();
+  await tile.locator('.to button[aria-label="Claude"]').click();
+  await w.keyboard.type('bigger');
   await w.keyboard.press('Enter');
-  await until('asking', async () => await w.locator('.change.asking').count() && /asking you/.test(await says(w)), 12000);
-  await w.click('.change .ask');
-  assert.equal(await w.locator('.change .box:not(.away)').count(), 0, 'it leads to the one that asks');
-  assert.equal(await w.evaluate(() => !!document.activeElement.closest('.tile') && !document.activeElement.closest('.change')), true);
-  assert.equal(started().length, 2);
+  await until('changed', async () => await shows() === 'claude 1');
+  await until('finished', async () => !(await w.locator('.change.working').count()));
+  await say(`/ion ${made.id}: wait for me`);
+  await until('taken up', () => started().length === 4);
+  assert.deepEqual([started()[3].me, !!started()[3].old], ['claude', true]);
+  await until('at work', () => w.locator('.change.working').count());
+  await say(`/ion ${made.id}: red`);
+  await until('refused', () => passed().length === 3);
+  assert.match(passed()[2].error, /being worked on/);
+  await say('/ion nothing-here: red');
+  await until('unknown', () => passed().length === 4);
+  assert.match(passed()[3].error, /No Ion app/);
+  assert.equal(started().length, 4);
+
+  // It is made just the same while the user is in another project.
+  await say('/ion slow buoy');
+  await app.evaluate(({ BrowserWindow }, d) => BrowserWindow.getAllWindows()[0].webContents.send('project', { dir: d }), folder('lantern'));
+  await until('away', async () => await w.locator('#where').textContent() === 'lantern');
+  await until('passed', () => passed().length === 5);
+  await until('made out of sight', async () => (await call('get_ion_app', { id: passed()[4].result.id })).html === '<p>codex 1</p>');
+  assert.equal(started().find((s) => s.thread === passed()[4].result.id).cwd, fs.realpathSync(dir));
   assert.deepEqual(errors, []);
 });

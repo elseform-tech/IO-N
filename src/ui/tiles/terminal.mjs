@@ -17,7 +17,7 @@ export function scaleText(step) {
 
 /** A shell in a tile. onDir runs when the shell changes folder. running: the agent in it now, if any, as the catalog has it. */
 export class TermTile {
-  constructor({ id, el, dir, agent, session, install, task, thread, ask, hue, onDir, onAgent, running }) {
+  constructor({ id, el, dir, agent, session, install, task, thread, ask, passed, hue, onDir, onAgent, running }) {
     this.id = id;
     this.running = running;
     this.el = el;
@@ -50,7 +50,7 @@ export class TermTile {
       this.later(data);
     };
     // What is typed while Ion's own part is on its way is held, as it must come after it.
-    this.later = (last, still = () => true) => setTimeout(() => { if (still()) send(last); const after = this.held; this.held = null; after.forEach(typed); }, 200);
+    this.later = (last) => setTimeout(() => { send(last); const after = this.held; this.held = null; after.forEach(typed); }, 200);
     this.term.onData(typed);
     this.term.attachCustomKeyEventHandler((e) => {
       const data = e.key === 'Enter' && !e.isComposing ? this.enter(e) : '\r';
@@ -58,9 +58,10 @@ export class TermTile {
       if (e.type === 'keydown') { e.preventDefault(); this.term.input(data, true); }
       return false;
     });
-    this.start = { id, dir, agent, session, install, task, thread, ask, key };
+    this.start = { id, dir, agent, session, install, task, thread, ask, passed, key };
     this.observer = new ResizeObserver(() => this.fitSoon());
     this.observer.observe(el);
+    if (thread) this.fitSoon(); // nothing reports a size while its project is out of sight
     el.addEventListener('dragover', (e) => e.preventDefault());
     el.addEventListener('drop', (e) => {
       e.preventDefault();
@@ -84,16 +85,20 @@ export class TermTile {
   fitSoon() {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
-      if (!this.el.clientWidth || !this.el.clientHeight) return;
+      if (!this.el.clientWidth || !this.el.clientHeight) {
+        if (this.start?.thread) this.begin(); // an app is made whether or not anyone looks; it gets its size when they do
+        return;
+      }
       this.fit.fit();
       const screen = this.el.querySelector('.xterm-screen');
       this.cell = { w: screen.clientWidth / this.term.cols, h: screen.clientHeight / this.term.rows };
-      const size = { cols: this.term.cols, rows: this.term.rows };
-      if (this.start) {
-        host.call('term:start', { ...this.start, ...size });
-        this.start = null;
-      } else host.call('term:resize', { id: this.id, ...size });
+      if (this.start) this.begin(); else host.call('term:resize', { id: this.id, cols: this.term.cols, rows: this.term.rows });
     }, 90);
+  }
+
+  begin() {
+    host.call('term:start', { ...this.start, cols: this.term.cols, rows: this.term.rows });
+    this.start = null;
   }
 
   /** What Enter sends. xterm.js leaves out Shift and Ctrl, which agents tell apart: a new line, or send now. A shell does not know these. */
@@ -127,14 +132,6 @@ export class TermTile {
       if (c?.getChars().replace(SPECKS, '').trim() && !c.isDim()) return false;
     }
     return true;
-  }
-
-  /** Puts a message in the agent's box and, with enter, sends it: a moment later, as together they would pass for a paste. */
-  say(text, enter) {
-    this.term.paste(text);
-    if (!enter) return;
-    this.held = [];
-    this.later('\r', () => !!this.running?.()); // had it ended meanwhile, Enter would run the text in its shell
   }
 
   tint(hue) { this.term.options.theme = terminalTheme(hue); }

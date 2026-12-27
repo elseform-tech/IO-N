@@ -14,6 +14,7 @@ const { buildMenu } = require('./menu.js');
 const { openState } = require('./state.js');
 const { folderIn, Terminals, isDir, pickShell } = require('./terminals.js');
 const { Threads } = require('./threads.js');
+const { recent } = require('./conversation.js');
 const { stuck, Updates, withoutAppImage } = require('./updates.js');
 const { openWindow, serveUI } = require('./window.js');
 
@@ -57,6 +58,30 @@ const store = openState({ dir: dataDir, snapshot: () => terminals.snapshot() });
 const agents = new Agents(pickShell(), (all) => send('agents', all), dataDir);
 const threads = new Threads(store);
 const apps = new Apps({ dir: dataDir, send, env: () => agents.env, keys: openKeys(dataDir, safeStorage) });
+/** The latest of what was said with the agent the user last wrote to in a project, for an app's own thread. */
+function conversationIn(project) {
+  const [t] = [...terminals.all].filter(([id, x]) => !x.thread && x.asked && x.transcript && store.projectOf(id) === project).map(([, x]) => x).sort((a, b) => b.asked - a.asked);
+  return t ? { with: t.agent, messages: recent(t.transcript) } : 'Nothing has been said to an agent in this project since Ion was opened.';
+}
+
+function openHere(id, project, tile) {
+  const a = apps.need(id);
+  if (a.only && a.home !== project) throw new Error(`This app belongs to ${a.home}. For one like it here, ask for another with create_ion_app.`);
+  if (!apps.place(a, project).open) apps.open(a, tile, 'agent', project);
+  return a;
+}
+
+/** What the user asks an agent in the project about an app, new or not, goes to that app's own thread, as if asked on its tile. */
+function handOver({ id, ask }, project, tile) {
+  const said = String(ask ?? '').trim();
+  if (!said) throw new Error('Say in ask what the user wants.');
+  // One that is starting has no state yet, and has still to do what it was asked.
+  if (id && [...terminals.all.values()].some((t) => t.thread === id && !['idle', 'done'].includes(t.state))) throw new Error('That app is being worked on, or its agent waits for the user. Tell the user to press Ion on its tile and ask there.');
+  const a = id ? openHere(id, project, tile) : apps.blank(project, tile);
+  send('app:asked', { app: a.id, project: apps.place(a, project).project, ask: said, agent: terminals.all.get(tile)?.agent });
+  return { id: a.id, said: 'An agent of its own is at work on it, on its tile, where the user can follow it. Do not wait for it or do any of it yourself.' };
+}
+
 /** The project a call is about: for an app's own thread, the one the app is looked at in. */
 function projectOf(from, tile) {
   // Its limits went with it, so what it still had on the way is not done.
@@ -69,18 +94,15 @@ const bridge = openBridge({
     const dir = isDir(params.dir) ? params.dir : os.homedir();
     const from = terminals.all.get(tile);
     keepTo(from?.thread, method, params.id);
+    if (params.feeds?.some((f) => bridge.scratchy(f.command))) throw new Error('A command of an app cannot use the scratch folder: it is gone when Ion closes, and the user could not tell what they allow.');
     const project = projectOf(from, tile) ?? dir;
     const told = (a) => apps.describe(a, project);
     switch (method) {
-      case 'prepare_ion_app': terminals.prepare(tile, params.ask); return 'There is room for it. Now write the app and call create_ion_app.';
+      case 'read_conversation': return conversationIn(project);
+      case 'ask_ion': return handOver(params, project, tile);
       case 'create_ion_app': return told(apps.create({ ...params, dir, project, origin: tile }));
       case 'update_ion_app': return told(apps.update({ ...params, project, origin: tile }));
-      case 'open_ion_app': {
-        const a = apps.need(params.id);
-        if (a.only && a.home !== project) throw new Error(`This app belongs to ${a.home}. For one like it here, read it with get_ion_app and create another.`);
-        if (!apps.place(a, project).open) apps.open(a, tile, 'agent', project);
-        return told(a);
-      }
+      case 'open_ion_app': return told(openHere(params.id, project, tile));
       case 'close_ion_app': { const a = apps.need(params.id); send('app:hide', { id: a.id, project }); return told(a); }
       case 'get_ion_app': { const a = apps.need(params.id); return params.version ? { id: a.id, ...apps.earlier(a, params.version) } : { ...told(a), glyph: a.glyph, html: a.html, earlierVersions: apps.versions(a).map(({ n, at, title }) => ({ version: n, title, at: new Date(at).toISOString() })) }; }
       case 'revert_ion_app': { const a = apps.need(params.id); apps.revert(a, params.version); return told(a); }
@@ -89,7 +111,7 @@ const bridge = openBridge({
   },
 });
 // A thread can be taken along to another project, even one opened after it began. Most of those are in the home folder.
-const limited = (dir) => bridge.limited([dir, os.homedir(), ...store.state.projects.map((p) => p.dir)]);
+const limited = (app, reads, passed) => bridge.limited({ app, reads, passed, closed: [...reads, os.homedir(), ...store.state.projects.map((p) => p.dir)] });
 const terminals = new Terminals({ send, env: bridge.env, limited, changed: store.save });
 // Tests must not fetch a real update; those about updates bring a place of their own to get one from.
 const from = process.env.ION_UPDATES;
@@ -100,6 +122,8 @@ const updates = new Updates({
 if (from && !updates.state.why) autoUpdater.setFeedURL({ provider: 'generic', url: from });
 
 store.seatApps((id) => apps.all.has(id));
+const seated = JSON.stringify(store.state.projects);
+for (const a of [...apps.all.values()]) if (!a.html && !seated.includes(a.id)) apps.discard(a); // left empty when Ion last ended
 for (const id of Object.keys(store.state.threads)) if (!apps.all.has(id)) threads.forget(id);
 
 async function pickFolder() {

@@ -55,17 +55,16 @@ case "$1" in --version) echo 0.9.1 ;; add) sleep 2; touch ${bin}/added ;; list) 
   await until('put off', () => w.locator('.need .run').filter({ hasText: 'Sign in' }).count());
   assert.equal(await w.locator('.where').isVisible(), true);
 
-  // The small Ion plays by itself, says what this agent needs to hear, and moves on when a part is pressed.
-  const typed = () => w.locator('.l-said span').first().textContent({ timeout: 6000 });
-  await until('claude is asked with /ion', async () => await typed() === '/ion a tide clock');
+  // The small Ion plays by itself, has an app made and changed beside whichever agent is picked, and moves on when a part is pressed.
+  await until('Ion is told what to make', async () => await w.locator('.t-said').textContent({ timeout: 6000 }) === 'a tide clock');
   await until('a place is kept', () => w.locator('.t-screen .waiting').count());
   await until('the app lands', () => w.locator('.t-screen .tide').count(), 9000);
+  await until('and to change it', () => w.locator('.t-tile.amber .t-ion').count(), 9000);
   assert.equal(await w.locator('.likeness.claude .mascot').count(), 1, 'it looks like Claude Code');
   await snap('welcome-tour');
   await w.locator('.one').filter({ hasText: 'Codex' }).click();
   await until('it looks like Codex', () => w.locator('.likeness.codex').count());
-  await until('codex is asked with @Ion', async () => await typed() === '@Ion a tide clock');
-  assert.match(await w.locator('.t-parts .on').textContent(), /@Ion a tide clock/);
+  assert.match(await w.locator('.t-parts .on').textContent(), /Make an app/);
   await w.locator('.t-parts button').filter({ hasText: 'needs you' }).click();
   await until('the small face asks', () => w.locator('.t-top .face.asking').count());
   assert.equal(await w.locator('.t-top span').textContent(), 'greenhouse', 'the one asking is in another project');
@@ -140,8 +139,8 @@ test('getting started holds still for those who ask for less motion', async (t) 
   await w.reload();
   await w.locator('.t-screen .tide').waitFor();
   await wait(1500);
-  assert.match(await w.locator('.t-parts .on').textContent(), /Ask for an app/);
-  for (const part of ['Arrange', 'Switch', 'needs you', 'Ask']) await w.locator('.t-parts button').filter({ hasText: part }).click();
+  assert.match(await w.locator('.t-parts .on').textContent(), /Make an app/);
+  for (const part of ['Arrange', 'Switch', 'needs you', 'Make']) await w.locator('.t-parts button').filter({ hasText: part }).click();
   await w.locator('.t-screen .tide').waitFor();
   assert.deepEqual(errors, []);
 });
@@ -153,7 +152,7 @@ test('the small Ion stops what it was playing, even as an app takes shape', asyn
   const played = await w.evaluate(async () => {
     const { Tour } = await import('./welcome/tour.mjs');
     const { Forming } = await import('./tiles/forming.mjs');
-    const tour = new Tour('claude', { claude: '/ion' });
+    const tour = new Tour('claude');
     document.body.append(tour.el);
     tour.wait = (ms) => Tour.prototype.wait.call(tour, ms / 20);
     tour.parts[0].ms = 0;

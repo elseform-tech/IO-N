@@ -88,6 +88,7 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 .face.glad .glad { opacity: 1; }
 .face.glad { animation: bounce .6s var(--glide) 2; transform-origin: 50% 100%; }
 .face.worried .i, .face.worried .o { transform: scale(.72); }
+.face.hurt .i, .face.hurt .o { transform: scale(.72); }
 .face.worried { animation: shiver .16s linear infinite; }
 /* Asleep: both eyes are lines. */
 .face.asleep .i { transform: rotate(90deg) scaleY(.75); }
@@ -201,16 +202,15 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 /* ---------- Ion's face on an app: what is needed, who is to do it, and the thread they do it in ---------- */
 .change { position: absolute; z-index: 2; inset: 6px; display: flex; align-items: flex-start; justify-content: flex-end; gap: 6px; pointer-events: none; container-type: size; }
 .change > * { pointer-events: auto; }
-.change .ask { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; opacity: .35; transition: opacity .2s, background .2s; }
-.tile:hover .change .ask, .change .ask:focus-visible, .change:is(.open, .held, .typed, .stuck, .sent, .working, .asking, .lost, .cut) .ask { opacity: 1; }
-.change .ask:hover, .change.open .ask { background: var(--raised); }
+.change .ask { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--raised); box-shadow: 0 0 0 1px var(--faint), 0 2px 10px oklch(.08 .02 var(--h) / .35); transition: opacity .2s, transform .2s var(--settle); }
+.change .ask:hover { transform: scale(1.1); }
 .change p { margin: 1px 0 0; padding: 4px 10px; min-width: 0; border-radius: 8px; background: var(--raised); color: var(--ink); font-size: 12px; overflow-wrap: anywhere; }
 .change p:empty, .change.open p { display: none; }
-.change .box { position: absolute; top: 0; right: 36px; width: min(440px, calc(100% - 36px)); padding: 12px 12px 8px; border-radius: 12px; background: var(--raised); box-shadow: 0 10px 40px oklch(.08 .02 var(--h) / .6); }
-.change .box.talking { width: min(720px, calc(100% - 36px)); }
+.change .box { position: absolute; top: 0; right: 42px; width: min(440px, calc(100% - 42px)); padding: 12px 12px 8px; border-radius: 12px; background: var(--raised); box-shadow: 0 10px 40px oklch(.08 .02 var(--h) / .6); }
+.change .box.talking { width: min(720px, calc(100% - 42px)); }
 .change .box.away { visibility: hidden; pointer-events: none; }
 /* The thread's own screen. It keeps its size when it is not on show, so that its agent need not draw everything again. */
-.change .talk { position: absolute; top: 12px; right: 12px; width: calc(min(720px, 100cqw - 36px) - 24px); height: clamp(60px, 100cqh - 70px, 460px); visibility: hidden; border-radius: 8px; overflow: hidden; background: var(--surface); }
+.change .talk { position: absolute; top: 12px; right: 12px; width: calc(min(720px, 100cqw - 42px) - 24px); height: clamp(60px, 100cqh - 70px, 460px); visibility: hidden; border-radius: 8px; overflow: hidden; background: var(--surface); }
 .change .talking .talk { position: relative; top: 0; right: 0; visibility: inherit; }
 .change .talk .screen { height: 100%; }
 .change .box.talking > textarea, .change .talking .go { display: none; }
@@ -221,13 +221,27 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 .change .to button:hover { color: var(--ink); }
 .change .to button[aria-pressed="true"] { color: var(--light); }
 .change .to button:disabled { opacity: .4; }
-/* The app's own thread, then the agents in the project. */
-.change .to .own + button:not(.own, .go) { position: relative; margin-left: 13px; }
-.change .to .own + button:not(.own, .go)::before { content: ""; position: absolute; left: -9px; top: 6px; width: 1px; height: 16px; background: var(--faint); }
 .change .to span { flex: 1; min-width: 0; padding-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .change .to .go, .change .to .go:hover { background: var(--light); color: var(--gutter); }
 .change .to .go:disabled { background: none; color: var(--dim); opacity: 1; }
-.tile.aimed { outline: 1.5px solid var(--light); outline-offset: 1px; }
+/* A new app: Ion is in the middle and asks what it is to be. */
+.change:not(.new) :is(h2, .ideas) { display: none; }
+.change.new { flex-direction: column; align-items: center; justify-content: safe center; gap: 16px; padding: 12px; overflow: auto; }
+.change.new .ask { order: -2; width: auto; height: auto; padding: 10px; background: none; box-shadow: none; cursor: default; }
+.change.new .ask:hover { transform: none; }
+.change.new .face { width: 84px; height: 84px; }
+.change.new h2 { order: -1; margin: 0 0 6px; font-size: 17px; font-weight: 400; text-align: center; }
+.change.new .box { position: relative; right: 0; flex: none; width: min(440px, 100%); box-shadow: none; }
+/* Out of sight it reaches up, not down, where there would be something to scroll to. */
+.change.new .box:not(.talking) .talk { top: auto; bottom: 0; }
+.change.new p:not(:empty) { display: block; margin: 0; flex: none; }
+.change .ideas { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; font-size: 12px; }
+.change .ideas button { padding: 4px 0; color: var(--dim); }
+.change .ideas button:hover { color: var(--light); }
+/* While it is being made Ion is in the middle already, and this one shows when it is looked for or asks something. */
+.change:is(.sent, .working):not(.open):has(~ .waiting) .ask:not(:focus-visible) { opacity: 0; }
+.tile:hover .change:has(~ .waiting) .ask.ask { opacity: 1; }
+@container (max-height: 330px) { .change.new .face { width: 48px; height: 48px; } .change .ideas { display: none; } }
 
 /* ---------- the space an app will fill ---------- */
 .waiting { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; overflow: hidden; }
@@ -257,6 +271,9 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 .app .face-of span { color: var(--ink); font-size: 12px; line-height: 1.35; text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .app .face-of:hover, .app .face-of:focus-visible { background: var(--raised); color: var(--light); }
 .app .face-of:hover svg { transform: scale(1.12) translateY(-1px); }
+.make { height: 108px; padding: 18px 8px 8px; display: flex; flex-direction: column; align-items: center; gap: 10px; border-radius: 10px; color: var(--light); box-shadow: inset 0 0 0 1px var(--faint); transition: background .15s; }
+.make span { color: var(--ink); font-size: 12px; line-height: 1.35; }
+.make:hover, .make:focus-visible { background: var(--raised); }
 .app.shown .face-of::before { content: ""; position: absolute; left: 12px; top: 0; width: 20px; height: 2px; border-radius: 1px; background: var(--light); }
 .app .x, .card .x { position: absolute; right: 5px; top: 5px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; color: var(--dim); opacity: 0; transition: opacity .15s, background .15s, color .15s, transform .2s var(--settle); }
 .app:hover .x, .app:focus-within .x, .card.front:hover .x { opacity: 1; }
@@ -444,6 +461,16 @@ header button, #map, dialog, #switcher, #welcome { -webkit-app-region: no-drag; 
 .t-screen .waiting { gap: 1.4cqh; padding: 2cqw; font-size: max(10px, 1.7cqw); }
 .t-screen .waiting .face { width: 9cqw; height: 9cqw; }
 .t-screen .waiting .x { display: none; }
+.t-ion { position: absolute; z-index: 1; top: .8cqw; right: .8cqw; width: 5.4cqw; height: 5.4cqw; display: grid; place-items: center; border-radius: 50%; background: var(--raised); }
+.t-ion .face { width: 3.5cqw; height: 3.5cqw; translate: 0 .15cqw; }
+.t-tile.asks { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqh; font-size: max(10px, 1.7cqw); }
+.t-tile.asks p, .t-said { margin: 0; }
+.t-new .face { width: 9cqw; height: 9cqw; }
+.t-said { min-width: 26cqw; min-height: 1.5em; padding: 1.2cqh 1.2cqw; box-sizing: content-box; border-radius: 6px; background: var(--raised); font-size: max(10px, 1.7cqw); }
+.t-said::after { content: ""; display: inline-block; width: 2px; height: 1.1em; margin-left: 1px; vertical-align: text-bottom; background: var(--light); }
+.t-said.more { position: absolute; z-index: 1; top: .8cqw; right: 7cqw; }
+.t-tile.amber .now { stroke: var(--ember); }
+.t-tile.amber .hours { stroke: var(--ember); opacity: .55; }
 .tide { position: absolute; inset: 0; width: 100%; height: 100%; padding: 1cqw; animation: born .6s var(--glide); }
 .tide .hours { stroke: var(--dim); stroke-width: .9; }
 .tide .now { stroke: var(--light); stroke-width: 1.7; }

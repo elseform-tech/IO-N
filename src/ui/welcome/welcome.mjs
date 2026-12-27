@@ -33,7 +33,7 @@ export class Welcome {
     this.gate = h('div', { className: 'need' });
     this.where = h('div', { className: 'where' });
     this.el = h('section', { id: 'welcome', ariaLabel: 'Get started' }, h('div', { className: 'setup' }, this.face.el, this.who, this.gate, this.where));
-    this.tour = new Tour(about.some((a) => a.id === agent) ? agent : about[0].id, Object.fromEntries(about.map((a) => [a.id, a.ask])));
+    this.tour = new Tour(about.some((a) => a.id === agent) ? agent : about[0].id);
     this.el.prepend(this.tour.el);
     this.el.append(h('small', { className: 'build', textContent: `Ion ${version}` }));
     if (onLeave) {

@@ -1,9 +1,8 @@
 // The projects and their tiles. Everything about them is kept here and changed only here; other files read it, and ask
 // for changes through the functions below.
 import * as L from './layout.mjs';
-import { glyphOf, hueOf } from './look.mjs';
+import { hueOf } from './look.mjs';
 import { AppTile } from './tiles/app-tile.mjs';
-import { Forming } from './tiles/forming.mjs';
 import { TermTile } from './tiles/terminal.mjs';
 
 const { host } = window;
@@ -15,7 +14,7 @@ const GAP = 8;
 // A project is a folder with a board of tiles. Only one board is on show; the others carry on out of sight.
 export let boards = []; // { id, dir, name, place, hue, el, tree, focus, zoom, asleep }, the latest used first
 export let now = null;
-export const tiles = new Map(); // id -> { id, kind: 'term' | 'app' | 'forming', board, el, edge, body, dir, hue, state }
+export const tiles = new Map(); // id -> { id, kind: 'term' | 'app', board, el, edge, body, dir, hue, state }
 export const apps = new Map(); // every app, open or put away. Its tile in a project is named after both
 export let stored = {}; // terminals from last time, for projects not visited yet
 export const seatOf = (id, b) => `${id}@${b.id}`;
@@ -210,31 +209,9 @@ export function openTerm({ agent: who, dir, board: b = now }) {
   keep();
 }
 
-export function openForming(origin, ask) {
-  const id = `f-${origin}`;
-  if (tiles.has(id)) { tiles.get(id).body.resume(); return; }
-  if (!tiles.has(origin)) return;
-  const b = tiles.get(origin).board;
-  const { tiles: rects } = measure(b);
-  const at = L.hostFor(rects, isApp, origin);
-  const tile = makeTile(b, id, 'forming', tiles.get(origin).dir);
-  join(b, id, at, L.sideFor(rects.get(at)));
-  tile.body = new Forming(tile.fill, ask, () => closeTile(id));
-  draw(b);
-}
-
-export function endForming(origin) {
-  const t = tiles.get(`f-${origin}`);
-  if (!t || t.landing) return;
-  t.body.end();
-  host.call('term:formed', { id: origin });
-  dropTile(t.id);
-}
-
 /** An app has something to show in one project. */
 export function showApp({ app, origin, by = 'agent' }) {
   apps.set(app.id, app);
-  const seed = tiles.get(`f-${origin}`);
   const b = tiles.get(origin)?.board ?? boardOf(app.project);
   if (!b) { ui.drawer.refresh(); return; }
   if (b.asleep) wake(b, by);
@@ -246,34 +223,6 @@ export function showApp({ app, origin, by = 'agent' }) {
       fillApp(there, app);
       if (b === now && b.focus === id) setFocus(id);
     }
-    if (seed) endForming(origin);
-  } else if (seed && !seed.landing) {
-    // The waiting tile becomes the app: particles draw its icon, then it appears.
-    seed.landing = true;
-    host.call('term:formed', { id: origin });
-    tiles.delete(seed.id);
-    b.tree = L.replace(b.tree, seed.id, { id });
-    const particles = seed.body;
-    const el = seed.el;
-    el.remove();
-    const t = makeTile(b, id, 'app', app.dir);
-    t.el.classList.remove('born');
-    t.el.style.cssText += el.style.cssText;
-    t.el.style.setProperty('--h', t.hue);
-    fillApp(t, app);
-    if (b === now) {
-      t.fill.style.opacity = 0;
-      t.el.append(particles.canvas);
-      particles.el = t.el;
-      particles.gather(glyphOf(app)).then(() => {
-        t.fill.style.transition = 'opacity .45s';
-        t.fill.style.opacity = 1;
-      });
-    } else particles.end(); // nobody is watching
-    if (b.focus === seed.id) b.focus = id;
-    if (b.zoom === seed.id) b.zoom = id;
-    draw(b);
-    ui.face.feel('glad');
   } else if (b) {
     const { tiles: rects } = measure(b);
     const at = L.hostFor(rects, isApp, origin ?? b.focus);
@@ -308,7 +257,6 @@ function dropTile(id, by = 'agent') {
 
 function letGo(t) {
   if (t.kind === 'thread') return; // it ends with the app it is about
-  if (t.kind === 'forming') { t.body.end(); return; }
   t.body?.dispose();
   if (t.kind === 'app') host.call('app:close', { id: t.id.split('@')[0], project: t.board.dir });
 }
@@ -316,7 +264,6 @@ function letGo(t) {
 export function closeTile(id, by = 'agent') {
   const t = tiles.get(id);
   if (!t) return;
-  if (t.kind === 'forming') { endForming(id.slice(2)); return; }
   letGo(t);
   dropTile(id, by);
   ui.drawer.refresh();
@@ -404,11 +351,7 @@ function keep() {
   keeping = setTimeout(() => {
     host.call('layout', {
       now: now?.id ?? null,
-      projects: boards.map((b) => {
-        let t = b.tree;
-        for (const id of L.ids(b.tree)) if (tiles.get(id)?.kind === 'forming') t = L.remove(t, id);
-        return { id: b.id, made: b.made, dir: b.dir, tree: t, focus: b.focus };
-      }).filter((p) => p.tree),
+      projects: boards.map((b) => ({ id: b.id, made: b.made, dir: b.dir, tree: b.tree, focus: b.focus })).filter((p) => p.tree),
     });
   }, 200);
 }
