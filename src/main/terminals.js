@@ -212,6 +212,7 @@ class Terminals {
     }
     if (t.live !== e.session_id) return;
     if (name === 'UserPromptSubmit') {
+      t.asked = Date.now();
       t.session = isSession(e.session_id) ? e.session_id : null; // only a session with a prompt can be resumed
       this.set(id, t, 'working', !!t.forming); // only the agent can tell whether a new app is wanted: see prepare
       this.changed();

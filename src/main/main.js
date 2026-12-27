@@ -14,6 +14,7 @@ const { buildMenu } = require('./menu.js');
 const { openState } = require('./state.js');
 const { folderIn, Terminals, isDir, pickShell } = require('./terminals.js');
 const { Threads } = require('./threads.js');
+const { recent } = require('./conversation.js');
 const { stuck, Updates, withoutAppImage } = require('./updates.js');
 const { openWindow, serveUI } = require('./window.js');
 
@@ -57,6 +58,12 @@ const store = openState({ dir: dataDir, snapshot: () => terminals.snapshot() });
 const agents = new Agents(pickShell(), (all) => send('agents', all), dataDir);
 const threads = new Threads(store);
 const apps = new Apps({ dir: dataDir, send, env: () => agents.env, keys: openKeys(dataDir, safeStorage) });
+/** The latest of what was said with the agent the user last wrote to in a project, for an app's own thread. */
+function conversationIn(project) {
+  const [t] = [...terminals.all].filter(([id, x]) => !x.thread && x.asked && x.transcript && store.projectOf(id) === project).map(([, x]) => x).sort((a, b) => b.asked - a.asked);
+  return t ? { with: t.agent, messages: recent(t.transcript) } : 'Nothing has been said to an agent in this project since Ion was opened.';
+}
+
 /** The project a call is about: for an app's own thread, the one the app is looked at in. */
 function projectOf(from, tile) {
   // Its limits went with it, so what it still had on the way is not done.
@@ -72,6 +79,7 @@ const bridge = openBridge({
     const project = projectOf(from, tile) ?? dir;
     const told = (a) => apps.describe(a, project);
     switch (method) {
+      case 'read_conversation': return conversationIn(project);
       case 'prepare_ion_app': terminals.prepare(tile, params.ask); return 'There is room for it. Now write the app and call create_ion_app.';
       case 'create_ion_app': return told(apps.create({ ...params, dir, project, origin: tile }));
       case 'update_ion_app': return told(apps.update({ ...params, project, origin: tile }));

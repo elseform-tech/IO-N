@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { AGENTS } = require('./agents.js');
 
-const TOOLS = ['prepare', 'create', 'update', 'open', 'close', 'get', 'revert'].map((v) => `${v}_ion_app`).concat('list_ion_apps');
+const TOOLS = ['prepare', 'create', 'update', 'open', 'close', 'get', 'revert'].map((v) => `${v}_ion_app`).concat('list_ion_apps', 'read_conversation');
 // Codex remembers that these were allowed by their exact text, so anything that varies must stay in variables.
 const CODEX_EVENTS = ['SessionStart', 'UserPromptSubmit', 'PermissionRequest', 'PostToolUse', 'Interrupt', 'Stop', 'SessionEnd'];
 const EVENTS = ['SessionStart', 'UserPromptSubmit', 'PermissionRequest', 'PostToolUse', 'Notification', 'Stop', 'SessionEnd'];
@@ -14,6 +14,7 @@ const CHANGES = ['update_ion_app', 'revert_ion_app', 'open_ion_app', 'close_ion_
 const MAKES = ['prepare_ion_app', 'create_ion_app'];
 /** An app's own thread changes that app and no other. thread: the id of that app, if this comes from one. */
 function keepTo(thread, method, id) {
+  if (!thread && method === 'read_conversation') throw new Error('Only an app\'s own thread can read this.');
   if (thread && (MAKES.includes(method) || (CHANGES.includes(method) && id !== thread))) throw new Error(`This conversation is about the app "${thread}" and can change only that one.`);
 }
 
