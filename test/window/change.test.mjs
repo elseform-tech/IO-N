@@ -15,6 +15,7 @@ test('Ion on an app is the one place to ask: it opens by key or press, keeps a d
   await w.locator('.change .ask').waitFor();
   assert.deepEqual([await w.locator('.change .wear').count(), await w.locator('#brand .wear').count()], [1, 0], 'it is told from Ion itself');
 
+  await w.frameLocator('.tile iframe').locator('p').waitFor(); // an app that is still loading does not take the keyboard
   await w.locator('.tile:has(iframe)').click();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('change'));
   const text = w.locator('.change .box > textarea');
