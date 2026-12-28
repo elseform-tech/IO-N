@@ -74,6 +74,10 @@ Sites and commands wait until you press run, and any change to them asks again, 
 
 Data lives in `~/Library/Application Support/ion-workspace` or `~/.config/ion-workspace`.
 
+## Join in
+
+Ion is open source, and help is welcome: [CONTRIBUTING.md](CONTRIBUTING.md) says how. For questions and ideas, join the [Discord](https://discord.gg/TuVSS92BzJ).
+
 ## License
 
 [MIT](LICENSE)

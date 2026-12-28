@@ -1,6 +1,6 @@
 # Contributing to Ion
 
-Thank you for helping. Small, clear changes are the easiest to take in. For anything large, open an issue first.
+Thank you for helping. Small, clear changes are the easiest to take in. For anything large, open an issue first. To talk something over, join the [Discord](https://discord.gg/TuVSS92BzJ).
 
 ## Set up
 
