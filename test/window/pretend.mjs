@@ -19,8 +19,9 @@ const session = old || me + '-' + process.pid;
 const post = (path, body) => new Promise((done) => { const r = http.request({ socketPath: process.env.ION_SOCKET, path, method: 'POST' }, (res) => { let b = ''; res.on('data', (d) => { b += d; }).on('end', () => done(b && JSON.parse(b))); }); r.on('error', done).end(JSON.stringify(body)); });
 const hook = (hook_event_name, more) => post('/hook?tile=' + process.env.ION_TILE + '&agent=' + me, { hook_event_name, session_id: session, ...more });
 const call = (method, params) => post('/call', { method, tile: process.env.ION_TILE, params: { dir: process.cwd(), ...params } });
-async function turn(prompt) {
-  await hook('UserPromptSubmit', { prompt });
+async function turn(said) {
+  await hook('UserPromptSubmit', { prompt: said });
+  const prompt = said.replace(/^About the Ion app [^:]*: /, ''); // an app's id can have "add" in it
   if (/wait/.test(prompt)) return;
   if (/ask/.test(prompt)) { console.log('\\r\\nMay I?'); await hook('PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'look' } }); return; }
   if (/crash/.test(prompt)) process.exit(1);
