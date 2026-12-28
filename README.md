@@ -1,6 +1,6 @@
 # Ion
 
-A quiet tiling workspace for coding agents. Press **New app** and tell Ion what you want to see; it is built as a small live app beside the terminal. To change or fix it, press the Ion on it.
+A terminal multiplexer for coding agents, with a home for the small apps they make. Press **New app** and tell Ion what you want to see; it is built as a small live app beside the terminal. To change or fix it, press the Ion on it.
 
 ## Install
 
