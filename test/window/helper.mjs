@@ -65,6 +65,8 @@ export async function launch({ data = fresh('iontest-'), env = {}, args = [], ex
   // Several test windows are open at once and only one can be in front, so each is told it is.
   await (await w.context().newCDPSession(w)).send('Emulation.setFocusEmulationEnabled', { enabled: true });
   const front = (on) => w.evaluate((v) => { document.hasFocus = () => v; }, on);
+  // That is lost, with other windows open, once an app's frame has the keyboard, and Ion would call for what is in plain sight.
+  await front(true);
   await w.locator(expect).first().waitFor();
   await wait(1200);
   const snap = async (n) => { if (process.env.SHOTS) await w.screenshot({ path: path.join(process.env.SHOTS, `${n}.png`) }); };
