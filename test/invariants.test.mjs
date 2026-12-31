@@ -107,10 +107,15 @@ test('a key never reaches another site, nor the app', async (t) => {
 // Few choices, so that things are often changed back to what was once allowed, which is where a mistake would hide.
 const feed = fc.record({ id: fc.constant('f'), command: fc.constantFrom(['a'], ['a', '-x']), every: fc.constant(60) });
 const place = fc.constantFrom('/one', '/two');
-const what = { feeds: fc.array(feed, { maxLength: 1 }), access: fc.array(fc.record({ host: fc.constant('a.example'), send: fc.boolean() }), { maxLength: 1 }), html: fc.constantFrom('1', '2') };
+// Two sites, as what one may do must not hide what the other may.
+const asked = fc.constantFrom({ send: false }, { send: true }, { send: false, key: { name: 'x-key', in: 'header' } });
+const sites = fc.uniqueArray(fc.tuple(fc.constantFrom('a.example', 'b.example'), asked).map(([host, may]) => ({ host, ...may })), { maxLength: 2, selector: (s) => s.host });
+const what = { feeds: fc.array(feed, { maxLength: 1 }), access: sites, html: fc.constantFrom('1', '2') };
 const step = fc.oneof(
   { arbitrary: fc.record({ who: fc.constant('user'), do: fc.constant('approve'), project: place }), weight: 2 },
   fc.record({ who: fc.constant('agent'), do: fc.constant('update'), project: place, with: fc.record(what, { requiredKeys: [] }) }),
+  // New code and nothing else, as that is what may slip by.
+  { arbitrary: fc.record({ who: fc.constant('agent'), do: fc.constant('update'), project: place, with: fc.record({ html: what.html }) }), weight: 2 },
   fc.record({ who: fc.constant('agent'), do: fc.constant('open'), project: place }),
   fc.record({ who: fc.constant('user'), do: fc.constantFrom('close', 'open', 'approve what was shown before'), project: place }),
   fc.record({ who: fc.constant('user'), do: fc.constant('revert'), project: place, n: fc.nat() }),
@@ -125,7 +130,7 @@ test('nothing runs that the user has not been shown and allowed, as it is and wh
       const allowed = new Set();
       let shown = apps.hash(a, '/one');
       // Written out apart from Ion's own rule, so that the two can disagree.
-      const shows = (p) => JSON.stringify([a.feeds, a.access, a.feeds.length ? p : 0, a.access.some((s) => s.send) || (a.feeds.length && a.access.length) ? a.html : 0]);
+      const shows = (p) => JSON.stringify([a.feeds, a.access, a.feeds.length ? p : 0, a.access.some((s) => s.send || s.key) || (a.feeds.length && a.access.length) ? a.html : 0]);
       for (const s of steps) {
         const before = { feeds: JSON.stringify(a.feeds), open: apps.place(a, s.project).open };
         if (s.do === 'update') apps.update({ id: a.id, project: s.project, ...s.with });

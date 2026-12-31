@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import dns from 'node:dns';
 import fs from 'node:fs';
 import http from 'node:http';
+import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -62,6 +64,31 @@ test('an app reaches only the sites it was allowed, in the way it was allowed', 
   await no({ url: `${u}/to?url=/to?url=/to?url=/to?url=/to?url=/to?url=/` }, /./).catch(() => {});
   await no({ url: `${u}/bomb` }, /larger than 10 MB|Could not reach/);
   await no({ url: 'http://localhost:1/' }, /Could not reach localhost:1/, [{ host: 'localhost:1' }]);
+});
+
+test('a public name that leads to a private address is refused, and never connected to', async (t) => {
+  const s = http.createServer();
+  let reached = 0;
+  s.on('connection', (c) => { reached += 1; c.destroy(); });
+  await new Promise((done) => { s.listen(0, '127.0.0.1', done); });
+  t.after(() => s.close());
+  let leads;
+  t.mock.method(dns, 'lookup', (_name, _options, done) => done(null, leads));
+  const host = `public.example:${s.address().port}`;
+  const ask = () => request([{ host }], none, { url: `https://${host}/` });
+  for (const address of ['127.0.0.1', '10.0.0.1', '169.254.169.254', '192.168.1.1', '::1', 'fd00::1', '::ffff:127.0.0.1']) {
+    leads = [{ address, family: address.includes(':') ? 6 : 4 }];
+    await assert.rejects(ask(), /leads to a private address/, address);
+  }
+  assert.equal(reached, 0);
+
+  // Of several addresses only the public ones are offered to the connection, however it asks.
+  leads = [{ address: '127.0.0.1', family: 4 }, { address: '93.184.215.14', family: 4 }];
+  let lookup;
+  t.mock.method(https, 'request', (_url, options) => { lookup = options.lookup; throw new Error('far enough'); });
+  await assert.rejects(ask(), /far enough/);
+  lookup('public.example', { all: true }, (_e, found) => assert.deepEqual(found, [leads[1]]));
+  lookup('public.example', {}, (_e, address) => assert.equal(address, '93.184.215.14'));
 });
 
 test('sending, and what a redirect does to it', async (t) => {

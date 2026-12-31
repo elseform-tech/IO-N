@@ -7,8 +7,9 @@ permissions:
   contents: read
 jobs:
   # What takes too long to do for every change. A failure here is something to look into, not to work around.
+  # On Linux, as GitHub is often short of Macs and then runs none of it.
   deep:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -21,10 +22,6 @@ jobs:
         run: node --test test/invariants.test.mjs
         env:
           FUZZ_RUNS: 5000
-      - name: Startup and memory
-        if: always()
-        continue-on-error: true
-        run: npm run speed
       - name: Mutation
         if: always()
         run: npm run test:mutation
@@ -34,3 +31,18 @@ jobs:
           name: mutation
           path: reports/mutation
           if-no-files-found: ignore
+
+  # Needs a Mac, to be compared with the nights before. Apart, so that waiting for one holds up nothing else.
+  speed:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: Startup and memory
+        run: npm run speed
