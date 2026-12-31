@@ -22,7 +22,8 @@ export class Change {
   /**
    * app: decides what the face wears.
    * agents(): who the app's thread can be with, the likeliest first: { agent, name }, live if it runs with this one,
-   * barred if it is busy with another. send(agent, text), nameOf(agent), bring() for the thread to come to this tile,
+   * barred if it is busy with another, waking while its conversation is opened again. send(agent, text), nameOf(agent),
+   * bring(again) for the thread to come to this tile, again: with the conversation there was, if it has ended,
    * leave() when the box closes, closed() when the tile does, heard(news) for the tile itself.
    */
   constructor(el, app, calls) {
@@ -86,9 +87,11 @@ export class Change {
   open(grab = true) {
     if (this.shown) { if (grab) this.focus(); return; }
     if (!this.fresh && ['lost', 'cut'].includes(this.stage)) this.told(null);
-    this.calls.bring();
+    // What is still to be sent is shown first; sending it goes on with the same conversation.
+    this.calls.bring(grab && !this.fresh && !this.bad && !this.draft);
     const agents = this.calls.agents();
-    const name = h('span');
+    const name = this.name = h('span');
+    this.agents = agents;
     const choices = agents.map((a) => {
       const b = h('button', { ariaLabel: a.name, title: a.barred ? `${a.name}, once this one has finished` : a.name, disabled: !!a.barred }, icon(ICON[a.agent], 18));
       b.onclick = () => { choose(a); this.focus(); };
@@ -97,7 +100,7 @@ export class Change {
     const choose = (a) => {
       this.to = a;
       choices.forEach((b, i) => b.setAttribute('aria-pressed', agents[i] === a));
-      name.textContent = a?.name ?? 'No agent is installed';
+      name.textContent = a?.waking ? `${a.name}, picking up where you left off` : a?.name ?? 'No agent is installed';
       this.box.classList.toggle('talking', !!a?.live);
       this.ready();
     };
@@ -110,6 +113,21 @@ export class Change {
     choose(agents[0]);
     this.button.setAttribute('aria-expanded', true);
     if (grab) this.focus();
+  }
+
+  /** The conversation there was is on its screen again. */
+  woken() {
+    for (const a of this.agents ?? []) a.waking = false;
+    if (this.to) this.name.textContent = this.to.name;
+  }
+
+  /** It could not be opened again, so there is the box to write in instead. held: whether the keyboard was here. */
+  unwoken(why, held) {
+    if (!this.shown) return;
+    this.close();
+    this.open(false);
+    this.name.textContent = this.name.title = `The conversation could not be opened${why ? `: ${why}` : ''}`;
+    if (held) this.focus();
   }
 
   ready() { this.draft = this.text.value; this.go.disabled = !this.to || !this.draft.trim(); }

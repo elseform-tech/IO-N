@@ -185,7 +185,7 @@ function agentsFor(app) {
   const busy = threads.busy(app);
   const first = threads.agentOf(app) ?? agent;
   return known.filter((a) => !status.missing(a.id)).sort((a, b) => (b.id === first) - (a.id === first))
-    .map((a) => ({ agent: a.id, name: a.short, live: at?.agent === a.id, barred: busy && at.agent !== a.id }));
+    .map((a) => ({ agent: a.id, name: a.short, live: at?.agent === a.id, waking: at?.agent === a.id && threads.waking(app), barred: busy && at.agent !== a.id }));
 }
 /** What the face on an app's tile can do. */
 function change(t) {
@@ -193,7 +193,7 @@ function change(t) {
   return {
     agents: () => agentsFor(app),
     send: (who, text) => threads.begin(app, t, who, text),
-    bring: () => threads.bring(app, t),
+    bring: (again) => threads.bring(app, t, again && !status.missing(threads.agentOf(app))),
     nameOf: (id) => AGENT[id],
     closed: () => threads.leave(t.id),
   };
@@ -246,7 +246,7 @@ host.on('switch', (what) => {
 });
 host.on('agent', (said) => { agentSays(said, { face, map, nameOf: (id) => AGENT[id] }); threads.heard(said); });
 host.on('term:data', ({ id, data }) => { if (B.tiles.has(id)) B.tiles.get(id).body?.write(data); else welcome?.write(id, data); });
-host.on('term:exit', ({ id, code }) => { if (B.tiles.get(id)?.kind === 'thread') threads.ended(id); else if (B.tiles.has(id)) B.closeTile(id); else welcome?.ended(id, code); });
+host.on('term:exit', ({ id, code }) => { if (B.tiles.get(id)?.kind === 'thread') threads.ended(id, code); else if (B.tiles.has(id)) B.closeTile(id); else welcome?.ended(id, code); });
 host.on('app:show', B.showApp);
 host.on('app:face', ({ app }) => B.renewApp(app));
 host.on('app:hide', ({ id, project }) => { const b = B.boardOf(project); if (b) B.putAway(id, b); });

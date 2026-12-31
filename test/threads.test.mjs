@@ -30,7 +30,28 @@ test('a thread begins with what is asked, and is taken up again where it was', (
   assert.equal(store.state.threads['tide-1'].asked.at(-1).said, 'red');
   fs.rmSync(dir, { recursive: true });
   assert.deepEqual([open('claude', 'x', elsewhere).session, open('claude', 'x', elsewhere).dir], [null, elsewhere], 'unless that is gone');
-  assert.deepEqual(threads.agents(), { 'tide-1': 'claude' });
+  assert.deepEqual(threads.agents(), { 'tide-1': { agent: 'claude', kept: false } });
+});
+
+test('a conversation is opened again as it was, with nothing asked', () => {
+  const { threads, dir, open, hear } = make();
+  const kept = () => threads.agents()['tide-1'].kept;
+  open('claude', 'bigger');
+  assert.equal(kept(), false, 'nothing has arrived yet');
+  hear('claude', 's1', 'About the Ion app tide-1: bigger');
+  assert.equal(kept(), true);
+  const elsewhere = folder();
+  const back = open('claude', null, elsewhere);
+  assert.deepEqual([back.ask, back.session, back.dir, back.project], ['', 's1', dir, elsewhere]);
+  open('codex', 'blue');
+  assert.equal(kept(), false, 'Codex has yet to be heard');
+  hear('codex', 'c1', 'blue');
+  assert.equal(kept(), true);
+  open('claude', 'red');
+  assert.equal(kept(), false, 'Claude has to be told what it missed');
+  hear('claude', 's1', 'red');
+  fs.rmSync(dir, { recursive: true });
+  assert.equal(kept(), false, 'nor where its folder is gone');
 });
 
 test('another agent is told what it missed, and only that', () => {
