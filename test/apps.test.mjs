@@ -5,7 +5,9 @@ import path from 'node:path';
 import test from 'node:test';
 import { createRequire } from 'node:module';
 
-const { Apps } = createRequire(import.meta.url)('../src/main/apps.js');
+const require = createRequire(import.meta.url);
+const { Apps } = require('../src/main/apps.js');
+const { openKeys } = require('../src/main/keys.js');
 
 test('an agent cannot restart commands the user once approved; the user can', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ionapps-'));
@@ -148,4 +150,30 @@ test('a new app is empty until its first version, which must be whole and is not
   assert.deepEqual([apps.face(a).blank, apps.past(a).length, apps.number(a)], [false, 0, 1]);
   apps.update({ id: a.id, based_on: 1, html: '<p>tides</p>' });
   assert.equal(apps.past(a).length, 1);
+});
+
+test('one site it may send to, or has a key for, is enough for new code to ask again', () => {
+  for (const more of [{ send: true }, { key: { name: 'x-key', in: 'header' } }]) {
+    const apps = new Apps({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'ionapps-')), send() {}, env: async () => process.env });
+    const a = apps.create({ title: 'Two sites', html: '<p>', dir: '/one', access: [{ host: 'reads.example' }, { host: 'more.example', ...more }] });
+    apps.approve(a, apps.hash(a));
+    assert.equal(apps.approved(a, '/one'), true);
+    apps.update({ id: a.id, html: '<p>new' });
+    assert.equal(apps.approved(a, '/one'), false, JSON.stringify(more));
+  }
+});
+
+test('the key for a site an app no longer names is forgotten, and the others are kept', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ionapps-'));
+  const safe = { isEncryptionAvailable: () => true, encryptString: (s) => Buffer.from(s), decryptString: String };
+  const key = { name: 'x-key', in: 'header' };
+  const keys = openKeys(dir, safe);
+  const apps = new Apps({ dir, send() {}, env: async () => process.env, keys });
+  const [stays, goes, plain] = ['stays.example', 'goes.example', 'plain.example'];
+  const a = apps.create({ title: 'Keys', html: '<p>', dir: '/one', access: [stays, goes, plain].map((host) => ({ host, key })) });
+  apps.approve(a, apps.hash(a), { [stays]: 'one', [goes]: 'two', [plain]: 'three' });
+  assert.deepEqual([stays, goes, plain].map((h) => keys.get(a.id, h)), ['one', 'two', 'three']);
+  apps.update({ id: a.id, access: [{ host: stays, key }, { host: plain }] });
+  // Both as Ion runs and as it would find them when next opened.
+  for (const k of [keys, openKeys(dir, safe)]) assert.deepEqual([stays, goes, plain].map((h) => k.get(a.id, h)), ['one', null, null]);
 });
