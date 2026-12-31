@@ -2,22 +2,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { folder, launch, tileSocket, until, wait } from './helper.mjs';
-import { pretend } from './pretend.mjs';
+import { folder, launch, until, wait } from './helper.mjs';
+import { opened, withApp } from './pretend.mjs';
 
-async function withApp(t, { agents = pretend(), dir = folder('harbour'), data } = {}) {
-  const ion = await launch({ data, env: { ION_DIR: dir, ...agents.env } });
-  t.after(() => ion.app.close().catch(() => {}));
-  const { w } = ion;
-  const { call } = await tileSocket(w, dir);
-  const made = await call('create_ion_app', { title: 'Tide clock', html: '<p>tide</p>' });
-  await w.locator('.change .ask').waitFor();
-  const ask = async (text) => { await w.click('.change .ask'); await w.locator('.change .box > textarea').waitFor(); await w.keyboard.type(text); await w.keyboard.press('Enter'); };
-  // While the app is replaced by its next version there is nothing to read.
-  const shows = async () => w.frames().find((f) => f.url().includes(made.id))?.locator('p').textContent().catch(() => null);
-  const choice = (name) => w.locator(`.change .to button[aria-label="${name}"]`);
-  return { ...ion, ...agents, agents, dir, call, made, ask, shows, choice };
-}
 const says = (w) => w.locator('.change p').textContent();
 
 test('an app has a thread of its own: out of sight, limited, and shown on the app when wanted', async (t) => {
@@ -79,12 +66,16 @@ test('another agent can take over, each takes up its own conversation, and Ion r
   assert.equal(started().length, 2, 'nothing starts by itself');
   await w2.click('.change .ask');
   assert.equal(await w2.locator('.change .to button').first().getAttribute('aria-label'), 'Codex', 'the one it was last with');
+  await opened(w2);
+  await until('codex is back', () => started().length === 3);
+  assert.deepEqual([started()[2].me, started()[2].ask, started()[2].limited], ['codex', null, true], 'nothing is asked of it');
+  assert.match(started()[2].old, /^codex-\d+$/);
   await w2.locator('.change .to button[aria-label="Claude"]').click();
   await w2.keyboard.type('red');
   await w2.keyboard.press('Enter');
-  await until('claude again', () => started().length === 3);
-  assert.match(started()[2].old, /^claude-\d+$/);
-  assert.match(started()[2].ask, /: red\n[\s\S]*\n- blue\)$/);
+  await until('claude again', () => started().length === 4);
+  assert.match(started()[3].old, /^claude-\d+$/);
+  assert.match(started()[3].ask, /: red\n[\s\S]*\n- blue\)$/);
   assert.ok(made.id);
   assert.deepEqual([...first.errors, ...errors], []);
 });
@@ -102,7 +93,8 @@ test('a conversation that is gone is begun anew, and an agent that cannot start 
   fs.writeFileSync(path.join(bin, 'forgotten'), '');
   await ask('red');
   await until('changed again', async () => await shows() === 'claude 2');
-  assert.deepEqual(started().map((s) => !!s.old), [false, true, false]);
+  // Opened again, which fails; then tried with what was written; then begun anew.
+  assert.deepEqual(started().map((s) => [!!s.old, !!s.ask]), [[false, true], [true, false], [true, true], [false, true]]);
 
   await until('finished', async () => !(await w.locator('.change.working').count()));
   await call('close_ion_app', { id: made.id });
@@ -170,12 +162,15 @@ test('a thread that breaks off says so, and one app keeps one thread in two proj
   const { w, errors, app, ask, shows, made, started, dir } = await withApp(t);
   await ask('crash');
   await until('said', async () => /stopped before it had finished/.test(await says(w)));
-  await ask('bigger');
+  await w.click('.change .ask');
+  await opened(w);
+  await until('ready', async () => await w.locator('.change .to span').textContent() === 'Claude');
+  await w.keyboard.type('bigger');
+  await w.keyboard.press('Enter');
   await until('changed', async () => await shows() === 'claude 1');
   await until('finished', async () => !(await w.locator('.change.working').count()));
   assert.equal(started().length, 2);
-  await w.click('.change .ask');
-  await until('its screen', () => w.locator('.change .talk .xterm').isVisible());
+  assert.ok(started()[1].old, 'the conversation it broke off in');
 
   const two = folder('lantern');
   await app.evaluate(({ BrowserWindow }, d) => BrowserWindow.getAllWindows()[0].webContents.send('project', { dir: d }), two);
