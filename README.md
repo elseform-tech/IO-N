@@ -81,3 +81,5 @@ Ion is open source, and help is welcome: [CONTRIBUTING.md](CONTRIBUTING.md) says
 ## License
 
 [MIT](LICENSE)
+
+Ion is an independent project, not affiliated with or endorsed by Anthropic or OpenAI.
